@@ -293,15 +293,16 @@ func settle() -> void:
 
 # ---------- 结算细节 ----------
 
-## 落定之后收走槽里的牌。石敢当留着，直到天平归零或倾覆
+## 落定之后收走槽里的牌。石敢当留着，直到天平归零或倾覆；漏壶留满两回合，水滴尽了，下一回合敌方不施压
 func _clear(s: int, result: String) -> void:
 	var x: Dictionary = slots[s]
 	var effect: String = cards[x.id].effect
-	if effect == "stand" and result == "carry":
+	if (effect == "stand" and result == "carry") or (effect == "clock" and x.kept == 0):
 		x.kept += 1
 		return
 	discard.append(x.id)
 	if effect == "void": voids.append(turn + 1 + x.turn)
+	if effect == "clock": voids.append(turn + 1)
 	slots[s] = null
 
 

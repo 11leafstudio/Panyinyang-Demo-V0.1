@@ -396,6 +396,20 @@ func test_incense_weighs_the_heart() -> void:
 	expect_eq(d.preview().chips[0].w, 12, "入魔时心劫满格，再翻倍")
 
 
+## 漏壶：占住一格两回合，倾覆了也不走；滴尽之后，敌方空一回合
+func test_clock_runs_two_turns() -> void:
+	var d = _duel(["ev_clock", "abacus", "jadewall"], {"push": [1, 2, 3, 2]})
+	_put(d, ["ev_clock", "abacus", "jadewall"])
+	expect_eq(d.preview().result, "overturn")
+	d.settle()
+	expect_eq([d.slots[0].id, d.slots[1], d.push], ["ev_clock", null, 2], "第二回合还在滴，敌方照常施压")
+	expect_eq(d.preview().tilt, 2 - 1, "在槽里照旧算一张阴 1")
+	d.settle()
+	expect_eq([d.slots[0], d.push], [null, 0], "第三回合：滴尽，敌方不施压")
+	d.settle()
+	expect_eq(d.push, 2, "只空这一回合")
+
+
 ## 给建议时不去动留在槽里的牌；乱码也只封空着的槽
 func test_kept_cards_hold_their_slot() -> void:
 	for s in range(1, 13):
