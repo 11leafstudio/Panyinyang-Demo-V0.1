@@ -10,7 +10,7 @@ var tabs := {}
 
 func build() -> void:
 	z_index = 80
-	backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.95)
+	backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.97)
 	Hairline.corners(stage, Rect2(90, 120, 1740, 830), 40.0)
 	stage.add_child(body)
 	var x := 540
@@ -77,11 +77,12 @@ func _case() -> void:
 
 
 func _maxims() -> void:
-	Pal.label(body, "对决要诀", Vector2(160, 156), 64, Pal.DISPLAY)
-	Hairline.rule(body, Vector2(440, 202), 1320)
-	var i := 0
-	for m in Words.list("maxims"):
-		var at := Vector2(160 + (i % 2) * 830, 274 + (i / 2) * 212)
-		Pal.label(body, m.name, at, 32, Pal.HEAD)
-		Pal.rich(body, m.text, at + Vector2(0, 58), 26, 740)
-		i += 1
+	for part in [["对决要诀", 148.0], ["探案要诀", 606.0]]:
+		Pal.label(body, part[0], Vector2(160, part[1]), 64, Pal.DISPLAY)
+		Hairline.rule(body, Vector2(440, part[1] + 46), 1320)
+		var i := 0
+		for m in Words.list("maxims").filter(func(x): return x.part == part[0]):
+			var at := Vector2(160 + (i % 2) * 830, part[1] + 106 + (i / 2) * 114)
+			Pal.label(body, m.name, at, 30, Pal.HEAD)
+			Pal.rich(body, m.text, at + Vector2(0, 48), 25, 760)
+			i += 1
