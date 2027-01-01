@@ -269,7 +269,10 @@ func test_foes_do_not_come_back() -> void:
 		r.step = 1
 		expect_true(r.enter(1).foe in ["swarm", "cauldron"], "都交过手了，就换备着的")
 		r.step = 3
-		expect_true(r.enter(-1).foe in ["umbrella", "talisman"])
+		expect_eq(r.enter(-1).foe, "puppet", "会过霜弦，重关里换成无面戏傀")
+		r.start_duel("puppet")
+		r.step = 3
+		expect_true(r.enter(-1).foe in ["umbrella", "talisman"], "两个都会过了，也换备着的")
 
 
 # ---------- 当期 ----------

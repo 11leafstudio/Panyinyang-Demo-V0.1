@@ -17,7 +17,7 @@ const YANG := 1
 const YIN := -1
 ## 一场对决里会变的东西。推演（forecast）靠它存档、退回。
 const STATE := ["seals", "pol", "carry", "push", "heart", "spirit", "form", "form_left", "turn", "draw_pile", "hand",
-	"discard", "slots", "jammed", "over", "strain", "pledged", "grown", "voids", "last_gua", "_calm", "_ease", "_bonus_draw", "_overturned", "_fury", "_still", "_plain"]
+	"discard", "slots", "jammed", "over", "strain", "pledged", "grown", "voids", "last_gua", "_calm", "_ease", "_bonus_draw", "_overturned", "_fury", "_still", "_plain", "_face"]
 ## 点击可以换用法的牌，各有几种：面具两面；铜钱卦挑后三回合里的哪一回合
 const TURNS := {"flip": 2, "void": 3}
 
@@ -57,6 +57,7 @@ var _overturned := 0
 var _fury := false
 var _still := false          ## 惊堂木：这次落定心劫不动
 var _plain := false          ## 钥匙：这次落定到下回合开场，敌方特性失效
+var _face := 0               ## 上回合打出的最重一张牌有多重，无面戏傀照着它施压
 var _hands: Array = []       ## 教学对决排定的手牌，第几回合拿第几手；用完照常抽牌
 
 
@@ -274,6 +275,7 @@ func settle() -> void:
 	var gain := func(effect: String) -> int: return power(v.gua, effect) + power(again, effect)
 	log.push("settle", {"tilt": v.tilt, "result": v.result, "used": used, "gua": v.gua, "again": again})
 	last_gua = v.gua
+	_face = _heaviest(v.chips).w
 	var was := seals
 	_still = _count("still") > 0
 	_plain = _count("unlock") > 0
@@ -439,6 +441,7 @@ func _begin_turn() -> void:
 	if quirk() == "chase" and signi(carry) == pol: w += 1
 	if quirk() == "weight" and _fury: w += 2
 	if quirk() == "swarm": w = maxi(0, w - (int(foe.seals) - seals) / 3)
+	if quirk() == "mimic" and turn > 1: w = maxi(1, _face)
 	_fury = false
 	strain = int(t.taiji_press) if _calm > 1 else 0
 	if form == YIN or voids.has(turn): strain = 0                             # 冰心：敌方被冻住；铜钱卦：算准了这一回合

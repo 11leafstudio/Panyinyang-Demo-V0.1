@@ -278,6 +278,24 @@ func test_quirks() -> void:
 	expect_eq(d.carry, -1, "滑音")
 
 
+## 借面：下回合施压等于这回合打出的最重一张牌，加重过的照加重之后算；一张没出，也压 1。预告和实际一致
+func test_mimic_pushes_with_your_heaviest_card() -> void:
+	var d = _duel(["stele", "jadewall", "ev_fan", "redline"], {"quirk": "mimic", "pol": -1, "limit": 30, "push": [2]})
+	d.hand = ["stele", "jadewall", "ev_fan", "redline"]
+	expect_eq(d.push, -2, "头一回合照常")
+	_put(d, ["jadewall", "ev_fan"])
+	var told: int = d.forecast().push
+	var heavy: int = int(d.cards["jadewall"].weight) + 2
+	d.settle()
+	expect_eq([d.push, told], [-heavy, -heavy], "折扇加重过的玉屏")
+	d.settle()
+	expect_eq(d.push, -1, "一张没出")
+	d.hand = ["ev_keys"]
+	_put(d, ["ev_keys"])
+	d.settle()
+	expect_eq(d.push, -2, "钥匙在场，照它原来的施压")
+
+
 # ---------- 当铺案的证物牌 ----------
 
 ## 木箱：没出的牌留到下回合，另外照常抽满 5 张
