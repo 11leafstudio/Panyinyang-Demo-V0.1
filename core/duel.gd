@@ -350,12 +350,12 @@ func _pledge() -> void:
 	log.push("spirit", {"left": spirit})
 
 
-## 兑卦：拿心劫换定印。最多回落 n 格，每 2 格破 1 印
-func _trade(n: int) -> void:
+## 拿心劫换定印：最多回落 n 格，每 2 格破 1 印。兑卦换 2 格，钟绳有多少换多少
+func _trade(n: int, by := "trade") -> void:
 	if form != 0 or _still: return
 	n = mini(n, absi(heart))
 	_move_heart(-signi(heart) * n)
-	if n >= 2: _break(n / 2, "trade")
+	if n >= 2: _break(n / 2, by)
 
 
 func _after(used: Array, tilt: int) -> void:
@@ -367,6 +367,7 @@ func _after(used: Array, tilt: int) -> void:
 			"grow": grown[id] = mini(int(grown.get(id, 0)) + 1, int(t.grow_max) - int(cards[id].weight))
 	if quirk() == "smoke" and tilt != 0: _move_heart(1)
 	if quirk() == "slide": carry -= 1
+	for id in used: if cards[id].effect == "sever": _trade(absi(heart), "sever")      # 放在最后：这一回合添的心劫也一并换掉
 	if form != 0:
 		form_left -= 1
 		if form_left <= 0:

@@ -617,9 +617,9 @@ func _show_break(p: Dictionary, side: int) -> void:
 		banner("倾覆", Pal.side(side), 0.5, "击破 %d 枚定印" % p.count)
 		foe.hit(1.2)
 		shake(20)
-	elif p.by == "trade":
+	elif p.by in ["trade", "sever"]:
 		vfx("array", at, 700, 0.0, Pal.YANG * 1.3, 0.6)
-		banner("兑", Pal.FROST, 0.4, "心劫回落，击破 %d 枚定印" % p.count)
+		banner("兑" if p.by == "trade" else "断念", Pal.FROST, 0.4, "心劫回落，击破 %d 枚定印" % p.count)
 		foe.hit(0.8)
 	else:
 		hero.cast()

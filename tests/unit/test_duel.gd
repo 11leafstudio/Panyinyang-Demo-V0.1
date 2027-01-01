@@ -362,6 +362,26 @@ func test_stone_stands_until_the_scale_gives() -> void:
 	expect_true(d.discard.has("ev_stone") or d.hand.has("ev_stone"))
 
 
+## 钟绳：心劫归零，每回落 2 格换 1 枚定印。这一回合倾覆添的也算在内，所以临界时不会失控
+func test_rope_trades_the_whole_heart() -> void:
+	for x in [[0, 0], [1, 0], [3, 1], [-5, 2]]:
+		var d = _duel(["ev_rope"], {"push": [0]}, x[0])
+		_put(d, ["ev_rope"])
+		var f: Dictionary = d.forecast()
+		expect_eq([f.heart, f.broken], [0, x[1]], "从 %d 开始" % x[0])
+	var d = _duel(["ev_rope", "burnseal", "burnseal"], {"pol": -1, "push": [0]}, 4)
+	_put(d, ["burnseal", "burnseal", "ev_rope"])
+	expect_eq(d.preview().gua, "gua_dui")
+	d.settle()
+	expect_eq([d.heart, d.form, d.seals], [0, 0, 9 - 3 - 1 - 2], "倾覆破 3，兑换走 2 格，剩下 4 格换 2 枚")
+	d = _duel(["ev_rope"], {"quirk": "smoke", "push": [2]}, 3)
+	_put(d, ["ev_rope"])
+	expect_eq([d.forecast().heart, d.forecast().broken], [0, 2], "熏心添的那一格也换掉")
+	d = _duel(["ev_rope", "pn_judge"], {"push": [0]}, 4)
+	_put(d, ["ev_rope", "pn_judge"])
+	expect_eq([d.forecast().heart, d.forecast().broken], [4, 0], "惊堂木压着，心劫不动，也就没得换")
+
+
 ## 给建议时不去动留在槽里的牌；乱码也只封空着的槽
 func test_kept_cards_hold_their_slot() -> void:
 	for s in range(1, 13):
