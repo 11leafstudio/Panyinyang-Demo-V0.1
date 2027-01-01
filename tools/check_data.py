@@ -2,12 +2,12 @@
 """数据表校验：牌名唯一、引用不悬空、数值合法、写法统一。
 
 读取 data/ 下除 data/rules/ 以外的所有 .json 数据表。每个文件是一个列表（或含列表的对象），
-列表里每一项是一条数据（一张卡、一个角色……）。
+列表里每一项是一条数据（一张卡、一个角色……）。一个文件里可以有好几个列表，第一个是主表。
 
 检查：
-1. 每条数据必须有 id，id 在全部数据里唯一；
-2. 同一个数据表目录里 name 不重复（例如两张卡不能同名）；
-3. 以 _id 结尾的字段 / 以 _ids 结尾的列表，引用的 id 必须存在；
+1. 主表的每条数据必须有 id；写了 id 的（不管嵌在哪一层），在全部数据里唯一；
+2. 同一个数据表目录里，同名列表的 name 不重复（例如两张卡不能同名）；
+3. 以 _id 结尾的字段 / 以 _ids 结尾的列表，不管嵌在哪一层，引用的 id 必须存在；
 4. 数值必须落在 data/rules/ranges.json 规定的范围里；
 5. 文字里不能出现 data/rules/glossary.json 列出的“不允许的写法”。
 
@@ -29,14 +29,24 @@ def load_json(path: Path, problems: list):
         return None
 
 
-def records_of(doc):
+def lists_of(doc):
+    """文件里的各个列表：[(列表名, 条目)]。第一个是主表，其余的只收写了 id 的条目。"""
     if isinstance(doc, list):
-        return doc
-    if isinstance(doc, dict):
-        for value in doc.values():
-            if isinstance(value, list):
-                return value
-    return []
+        return [("", doc)]
+    if not isinstance(doc, dict):
+        return []
+    out = [(k, v) for k, v in doc.items() if isinstance(v, list) and all(isinstance(x, dict) for x in v)]
+    return [(k, v if i == 0 else [x for x in v if "id" in x]) for i, (k, v) in enumerate(out)]
+
+
+def walk_dicts(value):
+    if isinstance(value, dict):
+        yield value
+        for v in value.values():
+            yield from walk_dicts(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from walk_dicts(v)
 
 
 def walk_strings(value):
@@ -63,65 +73,74 @@ def main() -> int:
     replace = glossary_doc.get("replace", {})
 
     tables = sorted(p for p in data_dir.rglob("*.json") if rules_dir not in p.parents)
-    entries = []  # (文件, 表名, 记录)
+    entries = []  # (文件, 表名, 列表名, 记录)
+    docs = []  # (文件, 表名, 整份内容)
     for path in tables:
         doc = load_json(path, problems)
         if doc is None:
             continue
+        rel = path.relative_to(root)
         table = path.relative_to(data_dir).parts[0]
-        for i, rec in enumerate(records_of(doc)):
-            if not isinstance(rec, dict):
-                problems.append(f"{path.relative_to(root)} 第 {i + 1} 项：不是一条完整数据")
-                continue
-            entries.append((path.relative_to(root), table, rec))
+        docs.append((rel, table, doc))
+        for name, rows in lists_of(doc):
+            entries += [(rel, table, name, rec) for rec in rows]
 
-    # 1. id 唯一
+    # 1. 主表必须有 id；凡是写了的，全部唯一
     ids = {}
-    for path, table, rec in entries:
-        rid = rec.get("id")
-        if not isinstance(rid, str) or not ID_PATTERN.match(rid):
-            problems.append(f"{path}：数据 {rec.get('name', '?')} 缺少 id 或格式不对（要求英文小写、数字、下划线）")
-            continue
-        if rid in ids:
-            problems.append(f"{path}：id「{rid}」重复（另一处在 {ids[rid]}）")
-        ids[rid] = path
+    for path, table, _, rec in entries:
+        if not isinstance(rec.get("id"), str):
+            problems.append(f"{path}：数据 {rec.get('name', '?')} 缺少 id")
+    for path, table, doc in docs:
+        for rec in walk_dicts(doc):
+            rid = rec.get("id")
+            if rid is None:
+                continue
+            if not isinstance(rid, str) or not ID_PATTERN.match(rid):
+                problems.append(f"{path}：id「{rid}」格式不对（要求英文小写、数字、下划线）")
+                continue
+            if rid in ids:
+                problems.append(f"{path}：id「{rid}」重复（另一处在 {ids[rid]}）")
+            ids[rid] = path
 
     # 2. 同表 name 唯一
     names = {}
-    for path, table, rec in entries:
+    for path, table, part, rec in entries:
         name = rec.get("name")
+        if name is None and "who_id" in rec:
+            continue  # 某个人物在这桩案子里的戏份，名字在人物表里
         if not isinstance(name, str) or not name.strip():
             problems.append(f"{path}：{rec.get('id', '?')} 缺少 name")
             continue
-        key = (table, name.strip())
+        key = (table, part, name.strip())
         if key in names:
             problems.append(f"{path}：名字「{name}」在 {table} 里重复（另一处是 {names[key]}）")
         names[key] = rec.get("id")
 
     # 3. 引用不悬空 / 4. 数值合法
-    for path, table, rec in entries:
-        who = rec.get("id", "?")
-        for field, value in rec.items():
-            refs = []
-            if field.endswith("_id") and isinstance(value, str):
-                refs = [value]
-            elif field.endswith("_ids") and isinstance(value, list):
-                refs = [v for v in value if isinstance(v, str)]
-            for ref in refs:
-                if ref not in ids:
-                    problems.append(f"{path}：{who} 的 {field} 引用了不存在的「{ref}」")
-            limits = ranges.get(table, {}).get(field)
-            if limits and isinstance(value, (int, float)) and not isinstance(value, bool):
-                lo, hi = limits
-                if not (lo <= value <= hi):
-                    problems.append(f"{path}：{who} 的 {field} = {value}，超出合法范围 [{lo}, {hi}]")
+    for path, table, doc in docs:
+        for rec in walk_dicts(doc):
+            who = rec.get("id", "某一项")
+            for field, value in rec.items():
+                refs = []
+                if field.endswith("_id") and isinstance(value, str):
+                    refs = [value]
+                elif field.endswith("_ids") and isinstance(value, list):
+                    refs = [v for v in value if isinstance(v, str)]
+                for ref in refs:
+                    if ref not in ids:
+                        problems.append(f"{path}：{who} 的 {field} 引用了不存在的「{ref}」")
+                limits = ranges.get(table, {}).get(field)
+                if limits and isinstance(value, (int, float)) and not isinstance(value, bool):
+                    lo, hi = limits
+                    if not (lo <= value <= hi):
+                        problems.append(f"{path}：{who} 的 {field} = {value}，超出合法范围 [{lo}, {hi}]")
 
     # 5. 写法统一
-    for path, table, rec in entries:
-        for text in walk_strings(rec):
+    for path, table, doc in docs:
+        for text in walk_strings(doc):
             for wrong, right in replace.items():
                 if wrong in text:
-                    problems.append(f"{path}：{rec.get('id', '?')} 里出现「{wrong}」，应写作「{right}」")
+                    problems.append(f"{path}：「{text[:20]}」里出现「{wrong}」，应写作「{right}」")
 
     if problems:
         print("✗ 数据表校验未通过：")

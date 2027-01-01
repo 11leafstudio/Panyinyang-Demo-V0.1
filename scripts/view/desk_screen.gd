@@ -1,24 +1,15 @@
 class_name DeskScreen
-extends Screen
-## 阴阳勘案桌：从证物拉线到人。红线和银线各答一问，各限一条；盖印后逐线验证，没解开的可以再连一次。
-## 传了 steps 就是序章里的旧卷，由 CaseLesson 一步步带着做。
+extends BoardScreen
+## 阴阳勘案桌。每件有用的证物留着一道痕迹，左右两列各有一人留得下它。
+## 红线查死因，银线查作伪：各连一件证物，再连到它左右的两个人。盖印后逐线验证，没解开的可以再连一次。
+## 传了 steps 就是序章里的旧卷，由 CaseLesson 带着做。
 
-const ROW := 236.0
-const WORD := {1: "红线", -1: "银线"}
-const TINT := {1: Pal.SEAL, -1: Color("3f7f9c")}
-
-var run
-var puzzle_id: String
-var steps: Array = []
-var coach: CaseLesson
+var scene_id: String
 var p: Dictionary
 var brush := 1
-var links := {}                    ## 颜色 -> {"from", "to", "node"}
+var links := {}                    ## 颜色 -> {"from": 证物, "who": {哪一侧: 人物}, "nodes": {哪一侧: 线}}
 var held := ""
 var rubber: Line2D
-var wires := Node2D.new()
-var pins := {}                     ## id -> 连线端点
-var boxes := {}                    ## id -> 可点的框
 var tools := Control.new()         ## 两支笔和印，连线时才有
 var result := Control.new()        ## 盖印之后的结果
 var hint := Control.new()
@@ -26,140 +17,97 @@ var brush_btn := {}
 var seal: TextureButton
 var sealed := false
 var shown := false                 ## 结果已经摆出来了
-var _note_tw: Tween
 
 
 func build() -> void:
-	p = run.puzzle(puzzle_id)
-	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.94)
-	Hairline.corners(stage, Rect2(70, 130, 1780, 760), 40.0)
-	Pal.label(stage, "勘案", Vector2(84, 4), 104, Pal.DISPLAY)
-	Pal.label(stage, p.name, Vector2(310, 28), 38, Pal.HEAD)
-	Pal.label(stage, "自证物拖向人物，即可连线。两问各限一条。", Vector2(312, 84), 23, Pal.UI, Pal.DIM)
-	for i in p.evidence.size(): _evidence(p.evidence[i], _row(i))
-	for i in p.suspect_ids.size(): _person(_suspect(p.suspect_ids[i]), _row(i))
+	p = run.desk(scene_id)
+	table("勘案")
+	Pal.label(stage, p.name, Vector2(310, 26), 38, Pal.HEAD)
+	facts()
+	persons()
+	for i in p.evidence.size(): paper(p.evidence[i], Rect2(PAPER.position + Vector2(0, i * ROW), PAPER.size))
 	stage.add_child(wires)
-	rubber = _wire(1)
+	rubber = strand(1)
 	rubber.visible = false
 	for c in [tools, result, hint]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stage.add_child(c)
-	brush_btn[1] = Pal.button(tools, p.ask_yang, Rect2(90, 930, 520, 70), func(): _brush(1))
-	brush_btn[-1] = Pal.button(tools, p.ask_yin, Rect2(640, 930, 520, 70), func(): _brush(-1))
-	seal = TextureButton.new()
-	seal.texture_normal = Pal.kit("seal_stamp")
-	seal.self_modulate = Pal.SEAL * 1.1
-	seal.ignore_texture_size = true
-	seal.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	seal.position = Vector2(1612, 876)
-	seal.size = Vector2(124, 192)
-	seal.pivot_offset = seal.size / 2
-	seal.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	seal.pressed.connect(submit)
-	seal.mouse_entered.connect(func(): create_tween().tween_property(seal, "scale", Vector2.ONE * 1.07, 0.12))
-	seal.mouse_exited.connect(func(): create_tween().tween_property(seal, "scale", Vector2.ONE, 0.12))
-	tools.add_child(seal)
+	hint.z_index = 5
+	for k in [1, -1]: brush_btn[k] = Pal.button(tools, ASK[k], Rect2(90 if k > 0 else 560, 934, 400, 66), _press.bind(k))
+	_seal_button()
 	_brush(1)
+	speak()
+	tally()
 	if not steps.is_empty():
 		coach = CaseLesson.new(steps, self)
 		await banner("其四·勘案", Pal.FROST, 0.5, "序章")
 		await coach.run()
 		done.emit(null)
 		return
-	Pal.button(stage, "规则", Rect2(1490, 40, 160, 56), _open_rules)
-	Pal.button(stage, "指点", Rect2(1676, 40, 160, 56), advise)
-	await teach("tip_desk")
+	# 这桩案子以前几局查实的线，替玩家先连好，盖印即可
+	for a in p.answers:
+		if run.known.has(a.id):
+			_brush(a.pol)
+			for who in a.to_ids: link(a.from_id, who)
+	Pal.button(stage, "痕迹谱", Rect2(1352, 40, 150, 56), open_rules.bind("marks"))
+	Pal.button(stage, "规则", Rect2(1534, 40, 130, 56), open_rules)
+	Pal.button(stage, "指点", Rect2(1696, 40, 130, 56), advise)
+	Pal.button(tools, "离开", Rect2(1260, 938, 130, 58), func(): done.emit(null))
+	await teach("tip_trace")
 	await teach("tip_scene")
+	if run.truth_list(true).any(func(a): return not p.answers.has(a)): await teach("tip_cross")
 
 
-## 旧卷只有两排，靠上摆，下面留给说明牌
-func _row(i: int) -> float:
-	return 168.0 + i * ROW
-
-
-## 证物描述是纸面记录：宋体、宣纸
-func _evidence(e: Dictionary, y: float) -> void:
-	var box := _box(e.id, Rect2(130, y, 690, 220))
-	_zoom(box, Pal.pic(box, Pal.tex(run.cards[e.card_id].art), Rect2(6, 12, 200, 196)))
-	Pal.paper(box, Rect2(222, 20, 430, 180))
-	Pal.label(box, e.name, Vector2(258, 38), 30, Pal.HEAD, Pal.PAPER_INK)
-	Pal.label(box, e.note, Vector2(258, 84), 25, Pal.SERIF, Pal.PAPER_INK, 366)
-	_pin(e.id, Vector2(130 + 676, y + 110))
-
-
-func _person(s: Dictionary, y: float) -> void:
-	var box := _box(s.id, Rect2(1090, y, 750, 220))
-	_zoom(box, Pal.pic(box, Pal.tex(s.face), Rect2(46, 0, 218, 218)))
-	Pal.label(box, s.name, Vector2(290, 30), 32, Pal.HEAD)
-	Pal.label(box, "「%s」" % s.say, Vector2(290, 84), 26, Pal.SERIF, Pal.FROST, 456)
-	_pin(s.id, Vector2(1090 + 22, y + 110))
+func _seal_button() -> void:
+	seal = TextureButton.new()
+	seal.texture_normal = Pal.kit("seal_stamp")
+	seal.self_modulate = Pal.SEAL * 1.1
+	seal.ignore_texture_size = true
+	seal.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	seal.position = Vector2(1612, 882)
+	seal.size = Vector2(120, 186)
+	seal.pivot_offset = seal.size / 2
+	seal.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	seal.pressed.connect(submit)
+	seal.mouse_entered.connect(func(): create_tween().tween_property(seal, "scale", Vector2.ONE * 1.07, 0.12))
+	seal.mouse_exited.connect(func(): create_tween().tween_property(seal, "scale", Vector2.ONE, 0.12))
+	tools.add_child(seal)
 
 
 func _spots() -> Dictionary:
-	var bottom := _row(p.evidence.size() - 1) + 230.0
-	var top := _row(0) - 12.0
-	return {"evidence": Rect2(118, top, 714, bottom - top), "suspects": Rect2(1092, top, 752, bottom - top), "brushes": Rect2(78, 918, 1094, 94),
-		"brush_yang": Rect2(66, 918, 560, 94), "brush_yin": Rect2(628, 918, 560, 94), "wires": Rect2(794, top, 340, bottom - top),
-		"stamp": Rect2(1592, 866, 164, 210), "result": Rect2(66, 896, 1560, 150), "help": Rect2(1470, 26, 376, 84)}
+	var h: float = ROW * p.evidence.size() - 24
+	return {"evidence": Rect2(684, TOP - 10, 552, h), "left": Rect2(38, TOP - 10, 456, h), "right": Rect2(1426, TOP - 10, 458, h),
+		"facts": Rect2(300, 76, 1040, 46), "brushes": Rect2(66, 922, 1080, 90), "brush_yang": Rect2(66, 922, 460, 90), "brush_yin": Rect2(536, 922, 460, 90),
+		"stamp": Rect2(1594, 872, 156, 204), "result": Rect2(66, 890, 1440, 180), "help": Rect2(1336, 26, 506, 84)}
 
 
-func _suspect(id: String) -> Dictionary:
-	for s in run.doc.suspects:
-		if s.id == id: return s
-	return {}
-
-
-func _box(id: String, r: Rect2) -> Control:
-	var c := Control.new()
-	c.position = r.position
-	c.size = r.size
-	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	c.gui_input.connect(_input_on.bind(id))
-	stage.add_child(c)
-	boxes[id] = r
-	return c
-
-
-## 停在证物或画像上，图放大细看。往左长，不盖住右边的字
-func _zoom(box: Control, t: TextureRect) -> void:
-	t.pivot_offset = t.size * Vector2(1.0, 0.5)
-	var grow := func(k: float, z: int):
-		box.z_index = z
-		create_tween().tween_property(t, "scale", Vector2.ONE * k, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	box.mouse_entered.connect(func(): if held == "": grow.call(1.45, 4))
-	box.mouse_exited.connect(grow.bind(1.0, 0))
-
-
-func _pin(id: String, at: Vector2) -> void:
-	pins[id] = at
-	Hairline.pin(stage, at).z_index = 3
-
-
-func _wire(pol: int) -> Line2D:
-	var l := Line2D.new()
-	l.width = 16
-	l.texture_mode = Line2D.LINE_TEXTURE_STRETCH
-	l.texture = _white()
-	l.material = Pal.shader("res://shaders/flow_line.gdshader", {"tint": Pal.YANG_TEXT if pol > 0 else Pal.YIN})
-	wires.add_child(l)
-	return l
-
-
-func _white() -> Texture2D:
-	var i := Image.create(2, 2, false, Image.FORMAT_RGBA8)
-	i.fill(Color.WHITE)
-	return ImageTexture.create_from_image(i)
-
+# ---------- 连线 ----------
 
 func _brush(pol: int) -> void:
 	brush = pol
 	for k in brush_btn: brush_btn[k].mark(k == brush, TINT[k])
-	rubber.material.set_shader_parameter("tint", Pal.YANG_TEXT if pol > 0 else Pal.YIN)
+	rubber.material.set_shader_parameter("tint", Pal.side(pol))
 	_clear_hint()
+
+
+## 已经拿在手里的笔再按一次，收回这种颜色的线
+func _press(pol: int) -> void:
+	if pol == brush and links.has(pol): _clear(pol)
+	_brush(pol)
+	if coach: coach.refresh()
+
+
+func _clear(pol: int) -> void:
+	for n in links[pol].nodes.values(): n.queue_free()
+	links.erase(pol)
 
 
 func _is_ev(id: String) -> bool:
 	return p.evidence.any(func(e): return e.id == id)
+
+
+func busy() -> bool:
+	return held != ""
 
 
 func _input_on(e: InputEvent, id: String) -> void:
@@ -183,28 +131,35 @@ func _input_on(e: InputEvent, id: String) -> void:
 func _process(_dt: float) -> void:
 	if not rubber: return
 	rubber.visible = held != "" and not sealed
-	if rubber.visible: rubber.points = [pins[held], get_global_mouse_position() - stage.global_position]
+	if not rubber.visible: return
+	var at := get_global_mouse_position() - stage.global_position
+	rubber.points = [pins[held]["left" if at.x < 960 else "right"] if _is_ev(held) else pins[held], at]
 
 
+## 手里这种颜色的线，从证物连到一个人。左右各连一人；换了证物，原来的线就收回
 func link(a: String, b: String) -> void:
 	var from := a if _is_ev(a) else b
-	var to := b if _is_ev(a) else a
-	if links.has(brush): links[brush].node.queue_free()
-	var l := _wire(brush)
-	var off := Vector2(0, 7 * brush)
-	l.points = [pins[from] + off, pins[to] + off]
-	links[brush] = {"from": from, "to": to, "node": l}
-	l.modulate.a = 0.0
-	create_tween().tween_property(l, "modulate:a", 1.0, 0.15)
+	var who := b if _is_ev(a) else a
+	if links.has(brush) and links[brush].from != from: _clear(brush)
+	if not links.has(brush): links[brush] = {"from": from, "who": {}, "nodes": {}}
+	var l: Dictionary = links[brush]
+	if l.nodes.has(wing(who)): l.nodes[wing(who)].queue_free()
+	l.who[wing(who)] = who
+	l.nodes[wing(who)] = wire(brush, from, who)
+	l.nodes[wing(who)].modulate.a = 0.0
+	create_tween().tween_property(l.nodes[wing(who)], "modulate:a", 1.0, 0.15)
 	_clear_hint()
-	if coach:
-		if right(brush) and steps.any(func(x): return x.get("goal", "") == "yin") and not links.has(-brush): _brush(-brush)
-		coach.refresh()
-	elif not links.has(-brush) and brush_btn[-brush].visible: _brush(-brush)
+	# 这一色连齐了，另一色还空着，就替玩家换笔
+	if full(brush) and not links.has(-brush) and brush_btn[-brush].visible and (not coach or (right(brush) and steps.any(func(x): return x.get("goal", "") == "yin"))): _brush(-brush)
+	if coach: coach.refresh()
+
+
+func full(pol: int) -> bool:
+	return links.has(pol) and links[pol].who.size() == 2
 
 
 func right(pol: int) -> bool:
-	return links.has(pol) and p.answers.any(func(a): return int(a.pol) == pol and a.from_id == links[pol].from and a.to_id == links[pol].to)
+	return full(pol) and p.answers.any(func(a): return a.pol == pol and a.from_id == links[pol].from and links[pol].who.values().all(func(x): return a.to_ids.has(x)))
 
 
 ## 教学用：这一步做到了没有
@@ -212,8 +167,13 @@ func met(goal: String) -> bool:
 	return shown if goal == "sealed" else right(1 if goal == "yang" else -1)
 
 
+## 教学用：是不是已经连错了。只连了一头，而且没错，不算
 func off(goal: String) -> bool:
-	return not (right(1) and right(-1)) if goal == "sealed" else links.has(1 if goal == "yang" else -1)
+	if goal == "sealed": return not (right(1) and right(-1))
+	var pol := 1 if goal == "yang" else -1
+	if not links.has(pol): return false
+	var a: Dictionary = p.answers.filter(func(x): return x.pol == pol)[0]
+	return links[pol].from != a.from_id or not links[pol].who.values().all(func(x): return a.to_ids.has(x))
 
 
 # ---------- 盖印 ----------
@@ -221,31 +181,39 @@ func off(goal: String) -> bool:
 func submit() -> void:
 	if sealed: return
 	if coach and not coach.allows("sealed"): return
-	if links.is_empty(): return _note("至少连上一条线，方可盖印。")
+	if links.is_empty(): return note("尚未连线。红线与银线，至少连成一条。")
+	for k in links:
+		if not full(k): return note("%s须连至左右各一人，方可盖印。" % WORD[k])
 	sealed = true
 	held = ""
 	_clear_hint()
 	if coach: coach.guide.rest()
 	var pols: Array = [1, -1].filter(func(k): return links.has(k))
-	var out: Array = run.submit(puzzle_id, pols.map(func(k): return {"pol": k, "from": links[k].from, "to": links[k].to}))
+	var out: Array = run.submit(scene_id, pols.map(func(k): return {"pol": k, "from": links[k].from, "to": links[k].who.values()}))
 	tools.visible = false
 	await _slam()
 	main.set_heart(run.heart)
-	var y := 904.0
+	var y := 890.0
 	for i in out.size():
 		await wait(0.35)
-		_line(_verdict(pols[i], out[i]), y)
-		_settle_wire(links[pols[i]].node, out[i].ok)
-		y += 44
+		_line(_verdict(out[i]), y)
+		for n in links[pols[i]].nodes.values(): _settle_wire(n, out[i].ok)
+		if out[i].ok: main.learn_mark(out[i].answer.mark_id)
+		y += 42
 	links = {}
+	speak()
+	tally()
 	var gain := _gain(out)
-	if gain != "": _line("[color=#9aa5b4]%s[/color]" % gain, y)
+	if gain != "":
+		_line("[color=#9aa5b4]%s[/color]" % gain, y)
+		y += 42
 	shown = true
 	if coach: return coach.refresh()
-	if run.can_retry(puzzle_id):
-		_line("%s未解，可重连一次；再度有误，心劫仍会加剧。" % ("尚有一问" if run.unsolved(puzzle_id).size() == 1 else "两问皆"), y + (40 if gain != "" else 0))
-		Pal.button(result, "重新连线", Rect2(1230, 930, 260, 70), _retry)
-	Pal.button(result, "收卷", Rect2(1530, 930, 260, 70), func(): done.emit(null))
+	if run.can_retry(scene_id):
+		_line("%s未解，可重连一次；再度有误，心劫仍会加剧。" % ("尚有一问" if run.unsolved(scene_id).size() == 1 else "两问皆"), y)
+		Pal.button(result, "重新连线", Rect2(1330, 938, 200, 64), _retry)
+	Pal.button(result, "收卷", Rect2(1610, 938, 170, 64), func(): done.emit(null))
+	if gain != "": await teach("tip_say")
 
 
 ## 印砸下来，留一方朱红
@@ -273,20 +241,23 @@ func _slam() -> void:
 	await tw.finished
 
 
-func _verdict(pol: int, o: Dictionary) -> String:
-	if o.ok: return Words.tone(pol, "%s　真证　[k]%s[/k]" % [WORD[pol], o.answer.name]) + "　" + o.answer.why
-	return "%s　指认有误，%s。" % [WORD[pol], "心劫向%s加剧 %d" % [Words.tone(signi(o.move), Pal.side_name(signi(o.move))), absi(o.move)] if o.move != 0 else "心劫已临失控，不再加剧"]
+func _verdict(o: Dictionary) -> String:
+	var a: Dictionary = o.answer
+	var head := Words.tone(a.pol, "[k]%s[/k]" % WORD[a.pol]) + "　"
+	if o.ok: return head + "真证：[k]%s[/k]。%s与%s，其中一人%s。" % [run.marks[a.mark_id].name, run.people[a.to_ids[0]].name, run.people[a.to_ids[1]].name, "动的手" if a.pol > 0 else "布的局"]
+	var why: String = "此物与%s无关" % ("死因" if a.pol > 0 else "作伪") if not o.item else "证物无误，%s" % ("人物有一人不符" if o.who == 1 else "两名人物均不符")
+	return head + "%s，%s。" % [why, "心劫向%s加剧 %d" % [Words.tone(signi(o.move), Pal.side_name(signi(o.move))), absi(o.move)] if o.move != 0 else "心劫已临失控，不再加剧"]
 
 
 func _gain(out: Array) -> String:
 	var n: int = out.filter(func(o): return o.ok).size()
 	if n == 0: return ""
 	var took: Array = out.filter(func(o): return o.took != "").map(func(o): return "「%s」" % run.cards[o.took].name)
-	return ("%s收入牌组，" % "".join(took) if not took.is_empty() else "") + "首领的定印减少 %d 枚。" % (n * int(run.t.truth_seals))
+	return ("%s收入牌组，" % "".join(took) if not took.is_empty() else "") + "首领的定印减少 %d 枚。两名人物各有口供，真凶必定说谎。" % (n * int(run.t.truth_seals))
 
 
 func _line(text: String, y: float) -> void:
-	var l := Pal.rich(result, text, Vector2(90, y), 25, 1120 if not coach else 1560)
+	var l := Pal.rich(result, text, Vector2(90, y), 24, 1220 if not coach else 1560)
 	l.modulate.a = 0.0
 	create_tween().tween_property(l, "modulate:a", 1.0, 0.2)
 
@@ -302,7 +273,7 @@ func _settle_wire(node: Line2D, ok: bool) -> void:
 
 func _retry() -> void:
 	for c in result.get_children(): c.queue_free()
-	var left: Array = run.unsolved(puzzle_id)
+	var left: Array = run.unsolved(scene_id)
 	for k in brush_btn: brush_btn[k].visible = left.has(k)
 	tools.visible = true
 	sealed = false
@@ -310,44 +281,31 @@ func _retry() -> void:
 	_brush(left[0])
 
 
-## 印旁边的一句提醒，过一会儿自己散掉
-func _note(text: String) -> void:
-	var l := Pal.label(stage, text, Vector2(1180, 896), 24, Pal.UI, Pal.FROST, 420, HORIZONTAL_ALIGNMENT_RIGHT)
-	if _note_tw: _note_tw.kill()
-	_note_tw = create_tween()
-	_note_tw.tween_interval(1.6)
-	_note_tw.tween_property(l, "modulate:a", 0.0, 0.4)
-	_note_tw.tween_callback(l.queue_free)
+# ---------- 指点 ----------
 
-
-# ---------- 规则、指点 ----------
-
-func _open_rules() -> void:
-	var r := RulesPanel.new()
-	r.main = main
-	r.page = "case"
-	r.close_word = "返回勘案"
-	add_child(r)
-	await r.done
-	r.queue_free()
-
-
-## 只提示该往哪里比对，不说答案。手里是哪支笔，就提示哪一问。
+## 只说该看哪一件、往哪里比，不说是谁。手里是哪支笔，就提示哪一问；盖过印，就提示怎么听口供
 func advise() -> void:
-	if sealed: return
 	var was := hint.get_child_count() > 0
 	_clear_hint()
-	if was: return
-	var text: String = p.hint_yang if brush > 0 else p.hint_yin
-	var from: String = p.answers.filter(func(a): return int(a.pol) == brush)[0].from_id
-	var y := clampf(pins[from].y - 86, 176, 700)
-	Pal.slab(hint, Rect2(822, y, 306, 172))
-	Pal.label(hint, "指点", Vector2(842, y + 6), 36, Pal.DISPLAY, Pal.side(brush))
-	Hairline.rule(hint, Vector2(918, y + 34), 176)
-	Pal.rich(hint, text, Vector2(842, y + 62), 23, 270)
-	Hairline.corners(hint, boxes[from].grow(-4), 30.0, Color(Pal.side(brush), 0.95))
-	hint.z_index = 5
+	if was or (sealed and not shown): return
+	if shown: return _tell("逐句比对口供与上方的「已知」。\n对不上的那一句，便是谎话。", TOP + ROW, Pal.FROST)
+	var a: Dictionary = p.answers.filter(func(x): return x.pol == brush)[0]
+	var m: Dictionary = run.marks[a.mark_id]
+	var at: Rect2 = boxes[a.from_id]
+	_tell("这道痕迹是[k]%s[/k]。左右各找一人，\n%s。" % [m.name, m.hint], at.position.y + (ROW if at.end.y + 180 < 880 else -ROW), Pal.side(brush))
+	Hairline.corners(hint, at.grow(6), 30.0, Color(Pal.side(brush), 0.95))
+
+
+func _tell(text: String, y: float, c: Color) -> void:
+	# 说明牌借用旁边那张纸的位置，那张纸先退到后面去
+	for e in p.evidence:
+		if boxes[e.id].has_point(Vector2(960, y + 80)): nodes[e.id].modulate.a = 0.0
+	Pal.slab(hint, Rect2(742, y + 20, 436, 158))
+	Pal.label(hint, "指点", Vector2(766, y + 26), 36, Pal.DISPLAY, c)
+	Hairline.rule(hint, Vector2(846, y + 54), 300)
+	Pal.rich(hint, text, Vector2(766, y + 84), 24, 400)
 
 
 func _clear_hint() -> void:
 	for c in hint.get_children(): c.free()
+	for e in p.evidence: nodes[e.id].modulate.a = 1.0

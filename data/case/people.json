@@ -1,0 +1,21 @@
+{
+"people": [
+ {"id":"pawnbroker","name":"当铺掌柜","short":"掌柜","wing":"left","face":"face_pawnbroker","look":"玉牌垂着红流苏，\n指间烟气未散。"},
+ {"id":"coroner","name":"铜臂仵作","short":"仵作","wing":"left","face":"face_coroner","look":"公门仵作，铜臂，\n指间拈着长针。"},
+ {"id":"diviner","name":"盲眼算师","short":"算师","wing":"left","face":"face_diviner","look":"长发，袖上有墨，\n掌中三枚铜钱。"},
+ {"id":"songstress","name":"瓷面歌姬","short":"歌姬","wing":"right","face":"face_songstress","look":"长发，簪尖如针，\n鬓边垂着红流苏。"},
+ {"id":"monk","name":"机关苦行僧","short":"苦行僧","wing":"right","face":"face_monk","look":"铜臂，手捻圆珠，\n身后烟气不散。"},
+ {"id":"judge","name":"墨衣判官","short":"判官","wing":"right","face":"face_judge","look":"公门中人，冠嵌玉，\n衣袖常年带墨。"}
+],
+"marks": [
+ {"id":"mark_tassel","name":"红流苏","left_id":"pawnbroker","right_id":"songstress","trace":"挂着一缕红流苏","hint":"身上垂着红流苏"},
+ {"id":"mark_smoke","name":"烟痕","left_id":"pawnbroker","right_id":"monk","trace":"熏着一圈烟痕","hint":"身边总有烟气"},
+ {"id":"mark_jade","name":"玉屑","left_id":"pawnbroker","right_id":"judge","trace":"沾着几点玉屑","hint":"随身带着玉"},
+ {"id":"mark_needle","name":"针孔","left_id":"coroner","right_id":"songstress","trace":"有几个细小的针孔","hint":"随身带着针一样尖的东西"},
+ {"id":"mark_brass","name":"铜屑","left_id":"coroner","right_id":"monk","trace":"蹭着些许铜屑","hint":"手臂是铜铸的"},
+ {"id":"mark_office","name":"公门封条","left_id":"coroner","right_id":"judge","trace":"贴着半截公门封条","hint":"是公门中人"},
+ {"id":"mark_hair","name":"长发","left_id":"diviner","right_id":"songstress","trace":"绕着一根长发","hint":"留着长发"},
+ {"id":"mark_round","name":"圆印","left_id":"diviner","right_id":"monk","trace":"压着一个圆印","hint":"手里的东西是圆的"},
+ {"id":"mark_ink","name":"墨迹","left_id":"diviner","right_id":"judge","trace":"洇着一片新墨","hint":"袖上带墨"}
+]
+}

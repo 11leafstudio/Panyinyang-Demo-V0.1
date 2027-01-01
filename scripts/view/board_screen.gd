@@ -1,0 +1,186 @@
+class_name BoardScreen
+extends Screen
+## 勘案和定案共用的桌面：左右两列人物，中间是证物，红线和银线把它们连起来。
+
+const ROW := 250.0                 ## 人物一行的高
+const TOP := 140.0
+const FACE := 216.0
+const PAPER := Rect2(700, TOP, 520, FACE)
+const WORD := {1: "红线", -1: "银线"}
+const ASK := {1: "红线查死因：谁动的手", -1: "银线查作伪：谁布的局"}
+const TINT := {1: Pal.SEAL, -1: Color("3f7f9c")}
+
+var run
+var steps: Array = []              ## 序章旧卷的步骤，由 CaseLesson 一步步带着做
+var coach: CaseLesson
+var wires := Node2D.new()
+var pins := {}                     ## 人物 -> 端点；证物 -> {"left": 端点, "right": 端点}
+var boxes := {}                    ## id -> 可点的框，界面坐标
+var nodes := {}                    ## id -> 那一块画面
+var faces := {}                    ## 人物 -> 画像
+var _cols := {}                    ## 人物 -> 画像旁边那一栏字
+var _talk: Array = []              ## 已经摆出口供的人
+var _note_tw: Tween
+
+
+func table(word: String) -> void:
+	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.94)
+	Hairline.corners(stage, Rect2(30, 124, 1860, 752), 40.0)
+	Pal.label(stage, word, Vector2(84, 4), 104, Pal.DISPLAY)
+
+
+## 这桩案子已经坐实的事。真凶的口供一定和其中一条对不上
+func facts(y := 84.0) -> void:
+	Pal.label(stage, "已知", Vector2(312, y), 24, Pal.UI, Pal.DIM)
+	Pal.label(stage, "　·　".join(run.doc.facts), Vector2(384, y), 24, Pal.BOLD)
+
+
+func persons() -> void:
+	for wing in ["left", "right"]:
+		var ids: Array = run.doc.cast_ids.filter(func(id): return run.people[id].wing == wing)
+		for i in ids.size(): _person(run.people[ids[i]], wing == "left", TOP + i * ROW)
+
+
+## 画像靠里，连线从它身上出去；名字、随身之物和口供写在外侧
+func _person(s: Dictionary, left: bool, y: float) -> void:
+	var box := _box(s.id, Rect2(46 if left else 1442, y, 432, FACE + 14))
+	var col := Control.new()
+	col.position.x = 0.0 if left else FACE + 14
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(col)
+	_cols[s.id] = col
+	Pal.label(col, s.name, Vector2(0, -4), 30, Pal.HEAD)
+	Pal.label(col, s.look, Vector2(0, 42), 21, Pal.UI, Pal.DIM, 202)
+	faces[s.id] = Pal.pic(box, Pal.tex(s.face), Rect2(FACE if left else 0.0, 0, FACE, FACE))
+	_zoom(box, faces[s.id], 0.0 if left else 1.0)
+	_pin(s.id, Vector2(486 if left else 1434, y + FACE / 2))
+
+
+## 口供：真证牵出来的人才会开口
+func speak() -> void:
+	for id in run.heard():
+		if _talk.has(id) or not _cols.has(id): continue
+		_talk.append(id)
+		var say: String = run.say(id)
+		var l := Pal.label(_cols[id], say if say.begins_with("（") else "「%s」" % say, Vector2(0, 120), 24, Pal.SERIF, Pal.FROST, 206)
+		l.modulate.a = 0.0
+		create_tween().tween_property(l, "modulate:a", 1.0, 0.5)
+
+
+## 每条真证在它牵出的两个人身上各留一方小印。同一个人身上有两方同色的，就是真凶
+func tally() -> void:
+	for n in get_tree().get_nodes_in_group("tally"): n.queue_free()
+	var count := {}
+	for a in run.truth_list(true):
+		for who in a.to_ids:
+			if not faces.has(who): continue
+			var s := Pal.ink(faces[who], "seal_proof", Rect2(FACE - 46 - count.get(who, 0) * 44, FACE - 48, 42, 42), Pal.SEAL if a.pol > 0 else TINT[-1])
+			s.add_to_group("tally")
+			count[who] = count.get(who, 0) + 1
+
+
+## 证物写在宣纸上：图在左，记录在右，痕迹单列一行，底下画一道
+func paper(e: Dictionary, r: Rect2, full := true) -> Control:
+	var box := _box(e.id, r)
+	Pal.paper(box, Rect2(Vector2.ZERO, r.size))
+	_zoom(box, Pal.pic(box, Pal.tex(run.cards[e.card_id].art), Rect2(12, 12, 156, r.size.y - 24)), 0.5)
+	Pal.label(box, e.name, Vector2(184, 16), 30, Pal.HEAD, Pal.PAPER_INK)
+	var y := 62.0
+	if full: y += Pal.label(box, e.note, Vector2(184, y), 24, Pal.SERIF, Pal.PAPER_INK, r.size.x - 208).get_minimum_size().y + 6
+	if e.trace != "":
+		Pal.label(box, e.trace, Vector2(184, y), 24, Pal.SERIF, Pal.PAPER_INK)
+		Hairline.rule(box, Vector2(184, y + 37), Pal.SERIF.get_string_size(e.trace, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x - 12, Color(Pal.PAPER_INK, 0.6))
+	pins[e.id] = {}
+	for wing in ["left", "right"]:
+		pins[e.id][wing] = Vector2(r.position.x - 6 if wing == "left" else r.end.x + 6, r.get_center().y)
+		Hairline.pin(stage, pins[e.id][wing]).z_index = 3
+	return box
+
+
+func _box(id: String, r: Rect2) -> Control:
+	var c := Control.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	c.gui_input.connect(_input_on.bind(id))
+	stage.add_child(c)
+	boxes[id] = r
+	nodes[id] = c
+	return c
+
+
+func _input_on(_e: InputEvent, _id: String) -> void:
+	pass
+
+
+## 停在证物或画像上，图放大细看。at 是不动的那一边：人物往里长，不盖住旁边的字
+func _zoom(box: Control, t: TextureRect, at: float) -> void:
+	t.pivot_offset = t.size * Vector2(at, 0.5)
+	var grow := func(k: float, z: int):
+		box.z_index = z
+		create_tween().tween_property(t, "scale", Vector2.ONE * k, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	box.mouse_entered.connect(func(): if not busy(): grow.call(1.45, 4))
+	box.mouse_exited.connect(grow.bind(1.0, 0))
+
+
+## 手上正拉着线，就不放大
+func busy() -> bool:
+	return false
+
+
+func _pin(id: String, at: Vector2) -> void:
+	pins[id] = at
+	Hairline.pin(stage, at).z_index = 3
+
+
+func wing(who: String) -> String:
+	return run.people[who].wing
+
+
+## 从证物到人拉一条线
+func wire(pol: int, from: String, who: String) -> Line2D:
+	var l := strand(pol)
+	var off := Vector2(0, 7 * pol)
+	l.points = [pins[from][wing(who)] + off, pins[who] + off]
+	return l
+
+
+func strand(pol: int) -> Line2D:
+	var l := Line2D.new()
+	l.width = 16
+	l.texture_mode = Line2D.LINE_TEXTURE_STRETCH
+	l.texture = _white()
+	l.material = Pal.shader("res://shaders/flow_line.gdshader", {"tint": Pal.side(pol)})
+	wires.add_child(l)
+	return l
+
+
+func _white() -> Texture2D:
+	var i := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	i.fill(Color.WHITE)
+	return ImageTexture.create_from_image(i)
+
+
+## 印旁边的一句提醒，过一会儿自己散掉
+func note(text: String) -> void:
+	var l := Pal.label(stage, text, Vector2(880, 888), 24, Pal.UI, Pal.FROST, 700, HORIZONTAL_ALIGNMENT_RIGHT)
+	if _note_tw and _note_tw.is_valid(): _note_tw.custom_step(9.0)
+	_note_tw = create_tween()
+	_note_tw.tween_interval(2.2)
+	_note_tw.tween_property(l, "modulate:a", 0.0, 0.4)
+	_note_tw.tween_callback(l.queue_free)
+
+
+## 引导要照亮的地方：除了页面自己报的名字，也可以直接写证物或人物的 id
+func spots(names: Array) -> Array:
+	return names.map(func(n): return boxes[n].grow(10) if boxes.has(n) else _spots()[n])
+
+
+func open_rules(page := "case") -> void:
+	var r := RulesPanel.new()
+	r.main = main
+	r.page = page
+	r.close_word = "返回案卷"
+	add_child(r)
+	await r.done
+	r.queue_free()

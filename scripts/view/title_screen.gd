@@ -1,9 +1,6 @@
 class_name TitleScreen
 extends Screen
 
-var known: Array = []
-var taught := false
-
 
 func build() -> void:
 	backdrop(load("res://assets/01_KeyArt_and_Mockups/title.webp"), 0.0, true)
@@ -18,9 +15,11 @@ func build() -> void:
 	Pal.label(stage, "残月观星祠·判官失魂案", Vector2(1290, 582), 28, Pal.HEAD, Pal.FROST, 540, HORIZONTAL_ALIGNMENT_CENTER)
 	Hairline.rule(stage, Vector2(1400, 636), 320)
 	var y := 668
-	for b in [["开卷", "start", true], ["重温序章", "prologue", taught], ["动作台", "lab", true], ["离开", "quit", not OS.has_feature("web")]]:
+	for b in [["开卷", "start", true], ["重温序章", "prologue", main.taught], ["动作台", "lab", true], ["离开", "quit", not OS.has_feature("web")]]:
 		if not b[2]: continue
 		Pal.button(stage, b[0], Rect2(1420, y, 280, 60), func(): done.emit(b[1]), 32)
 		y += 76
-	if not known.is_empty():
-		Pal.label(stage, "案卷已录真证 %d / 4" % known.size(), Vector2(1290, 984), 22, Pal.UI, Pal.YIN, 540, HORIZONTAL_ALIGNMENT_CENTER)
+	var state: Array = []
+	if main.closed > 0: state.append("已结 %d 案" % main.closed)
+	if not main.open.get("known", []).is_empty(): state.append("此案未结，已录真证 %d 条" % main.open.known.size())
+	Pal.label(stage, "　".join(state), Vector2(1290, 984), 22, Pal.UI, Pal.YIN, 540, HORIZONTAL_ALIGNMENT_CENTER)

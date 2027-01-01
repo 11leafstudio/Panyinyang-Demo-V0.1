@@ -6,6 +6,7 @@ extends SceneTree
 ##       skip（序章开头就跳过），prologue（只打序章）
 const Bot := preload("res://tests/bot.gd")
 const Rng := preload("res://core/seeded_rng.gd")
+const RunBot := preload("res://tests/runbot.gd")
 
 var main
 var door := 1
@@ -44,12 +45,12 @@ func _initialize() -> void:
 		Engine.time_scale = 2.0
 	else: Engine.time_scale = 12.0
 	main = load("res://scenes/main.tscn").instantiate()
+	var fresh := {}
+	for k in main.SAVED: fresh[k] = main.get(k)
 	main.auto = _on_screen
 	main.fixed_seed = seed_value
 	main.ready.connect(func():           # 不受本机存档影响
-		main.known = []
-		main.taught = false
-		main.seen = [])
+		for k in main.SAVED: main.set(k, fresh[k]))
 	root.add_child(main)
 	_tap_guides()
 	create_timer(900.0 if shots == "" else 500.0).timeout.connect(func(): _end("超时，停在 " + str(seen)))
@@ -108,7 +109,7 @@ func _on_screen(s) -> void:
 		if ended != "" or (only_prologue and lessons > 0): _end()
 		else: s.done.emit("prologue" if only_prologue else "start")
 	elif s is RulesPanel:
-		for p in ["rules", "case"]:
+		for p in ["rules", "case", "marks"]:
 			s.open(p)
 			await _shot(p, 0.5)
 		s.done.emit(null)
@@ -128,74 +129,106 @@ func _on_screen(s) -> void:
 	elif s is VerdictScreen: await _verdict(s)
 	elif s is EndingScreen:
 		ended = s.run.over
+		if s.run.closed() != main.open.is_empty(): return _end("结案与否，和存下来的对不上")
 		s.done.emit("title")
 
 
 # ---------- 探案 ----------
 
-## 先故意连错一条，再重连。旧卷里连错要被拦下，没连完不许盖印。
+## 先故意连错一个人，再重连。旧卷里连错要被拦下，没连完不许盖印。
 func _desk(s: DeskScreen) -> void:
-	var old: bool = s.coach != null
 	s.submit()
 	if s.sealed: return _end("一条线都没连也能盖印")
-	if not old:
-		s.advise()
-		await _shot("desk_hint", 0.4)
-	for a in s.p.answers:
-		if old and not await _wait(func(): return s.coach.step.get("goal", "") == ("yang" if int(a.pol) > 0 else "yin")): return _end("旧卷没走到连线那一步")
-		var other: String = s.p.suspect_ids.filter(func(x): return x != a.to_id)[0]
-		if s.brush != int(a.pol): s._brush(int(a.pol))
-		if old or a == s.p.answers[1]:
-			s.link(a.from_id, other)
-			await _shot("desk_wrong", 0.4)
-			if old:
-				s.submit()
-				if s.sealed: return _end("旧卷还没连对就能盖印")
-			if s.brush != int(a.pol): s._brush(int(a.pol))
-		if old or a == s.p.answers[0]: s.link(a.from_id, a.to_id)
-	await _shot("desk_linked", 0.5)
-	var was: int = s.run.heart
-	if old:                          # 两条都连对之后又改错一条，也不许盖
-		s._brush(-1)
-		s.link("o_seal", "old_songstress")
-		s.submit()
-		if s.sealed: return _end("旧卷改错了线还能盖印")
-		s.link("o_seal", "old_monk")
-	s.submit()
-	if old:
-		await _wait(func(): return s.coach.step.is_empty() or not s.coach.step.has("goal"))
+	if s.coach:
+		await _old_desk(s)
 		return
+	s.advise()
+	await _shot("desk_hint", 0.4)
+	s.open_rules("marks")
+	await _shot("desk_rules", 0.4)
+	for c in s.get_children(): if c is RulesPanel: c.done.emit(null)
+	await _shot("desk_back", 0.3)
+	if s.get_children().any(func(c): return c is RulesPanel): return _end("翻完规则，回不到案卷")
+	var a: Array = s.p.answers
+	s.link(a[0].from_id, a[0].to_ids[0])
+	s.submit()
+	if s.sealed: return _end("只连了一头也能盖印")
+	s.link(a[0].from_id, a[0].to_ids[1])
+	if s.brush != -1: return _end("红线连齐，应当换到银线")
+	s.link(a[1].from_id, a[1].to_ids[0])
+	s.link(a[1].from_id, _stranger(s, a[1]))
+	await _shot("desk_linked", 0.5)
+	var was: int = s.run.truths.size()
+	var heart: int = s.run.heart
+	s.submit()
 	await _wait(func(): return s.shown)
 	await _shot("desk_done", 0.5)
-	if s.run.truths.size() != 1 or s.run.heart == was: return _end("连对一条、连错一条，结果不对：%s 心劫 %d" % [s.run.truths, s.run.heart])
+	if s.run.truths.size() != was + 1 or s.run.heart == heart: return _end("连对一条、连错一条，结果不对：%s 心劫 %d" % [s.run.truths, s.run.heart])
+	await _untaught()
 	s._retry()
-	var a: Dictionary = s.p.answers[1]
-	if s.brush != int(a.pol): return _end("重连时应当只剩没解开的那一问")
-	s.link(a.from_id, a.to_id)
+	if s.brush != -1: return _end("重连时应当只剩没解开的那一问")
+	for who in a[1].to_ids: s.link(a[1].from_id, who)
 	await _shot("desk_retry", 0.5)
 	s.submit()
 	await _wait(func(): return s.shown)
 	await _shot("desk_done", 0.5)
-	if s.run.truths.size() != 2: return _end("重连没有得出真证")
+	if s.run.truths.size() != was + 2: return _end("重连没有得出真证")
+	if s._talk.size() != s.run.heard().size(): return _end("真证牵出的人没有全部开口")
+	for x in a: if not main.marks.has(x.mark_id): return _end("认出的痕迹没有录进痕迹谱")
+	await _untaught()
 	s.done.emit(null)
+
+
+## 右列里留不下这道痕迹的人
+func _stranger(s: DeskScreen, a: Dictionary) -> String:
+	return s.run.doc.cast_ids.filter(func(x): return s.wing(x) == "right" and not a.to_ids.has(x))[0]
+
+
+func _old_desk(s: DeskScreen) -> void:
+	for a in s.p.answers:
+		if not await _wait(func(): return s.coach.step.get("goal", "") == ("yang" if a.pol > 0 else "yin")): return _end("旧卷没走到连线那一步")
+		if s.brush != a.pol: return _end("旧卷里的笔没有跟着换")
+		s.link(a.from_id, a.to_ids[0])
+		s.link(a.from_id, _stranger(s, a))
+		await _shot("desk_wrong", 0.4)
+		s.submit()
+		if s.sealed: return _end("旧卷还没连对就能盖印")
+		s.link(a.from_id, a.to_ids[1])
+	await _shot("desk_linked", 0.5)
+	s._brush(-1)                     # 两条都连对之后又改错一条，也不许盖
+	s.link("o_seal", "songstress")
+	s.submit()
+	if s.sealed: return _end("旧卷改错了线还能盖印")
+	s.link("o_seal", "monk")
+	s.submit()
+	await _wait(func(): return s.coach.step.is_empty() or not s.coach.step.has("goal"))
 
 
 func _verdict(s: VerdictScreen) -> void:
 	if s.coach:
-		s.choose("old_monk")
-		await _shot("verdict_short", 0.4)
-		s.seal()
-		s.choose("old_songstress")
+		for goal in ["yang", "yin"]:
+			await _wait(func(): return s.coach.step.get("goal", "") == goal)
+			s.choose("songstress" if goal == "yang" else "monk")
+			await _shot("verdict_wrong", 0.4)
+			s.seal()
+			if s._gone: return _end("旧卷写错了名字也放行了")
+			s.choose("pawnbroker")
 		await _wait(func(): return s.coach.step.get("goal", "") == "accused")
-		s.choose("old_monk")
+		s._brush(1)
+		s.choose("songstress")
 		s.seal()
-		if s._gone: return _end("真证不足，旧卷也放行了")
-		s.choose("old_songstress")
+		if s._gone: return _end("旧卷改错了名字也放行了")
+		s.choose("pawnbroker")
 	else:
-		s.choose("monk")
-		await _shot("verdict_short", 0.4)
-		s.choose("judge" if s.run.has_truth("t_chip") else "pawnbroker")
-		if not s.run.against(s.chosen).enough: return _end("该有的真证没有")
+		var who: Array = RunBot.deduce(s.run)
+		for pol in [1, -1]:
+			s._brush(pol)
+			for x in s.run.doc.cast_ids:
+				if s.run.backed(pol, x): continue
+				s.choose(x)
+				if s.pick[pol] != "": return _end("没有真证经过的人，名字也写得上")
+			await _shot("verdict_short", 0.4)
+			s.choose(who[0 if pol > 0 else 1])
 	await _shot("verdict_enough", 0.4)
 	s.seal()
 	cases += 1

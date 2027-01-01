@@ -1,45 +1,48 @@
 {
-"suspects": [
- {"id":"old_songstress","name":"瓷面歌姬","face":"face_songstress","say":"那柄折扇，我从不离身。"},
- {"id":"old_monk","name":"机关苦行僧","face":"face_monk","say":"贫僧闭关半月，不曾踏出山门。"}
+"scenes": [
+ {"id":"ferry","name":"旧卷·渡口血扇",
+  "items":[
+   {"id":"o_fan","name":"染血折扇","card_id":"ev_fan","pol":1,"note":"扇骨浸血，正是凶器。","spot":"扇坠上"},
+   {"id":"o_seal","name":"太极印","card_id":"ev_seal","pol":-1,"note":"有人冒称山门来客，凭这方假印叫开了门。","spot":"印钮上"}]}
 ],
 "case": {"id":"old_ferry","name":"旧卷·渡口血扇"},
-"puzzles": [
- {"id":"ferry","name":"旧卷·渡口血扇",
-  "ask_yang":"红线：凶器是谁的","ask_yin":"银线：谁的行踪是假的",
-  "hint_yang":"扇面绘着戏台。\n看看谁与戏台有关。","hint_yin":"信印今夜才遗落渡口。\n看看谁自称不曾出门。",
-  "evidence":[
-   {"id":"o_fan","name":"染血折扇","card_id":"ev_fan","note":"扇骨浸血，扇面绘着戏台，落着戏班的款。"},
-   {"id":"o_seal","name":"太极印","card_id":"ev_seal","note":"山门信印，遗落在渡口，印泥今夜才干。"}],
-  "suspect_ids":["old_songstress","old_monk"],
-  "answers":[{"id":"t_old_fan","name":"凶器是歌姬的折扇","pol":1,"from_id":"o_fan","to_id":"old_songstress","why":"扇子从不离身，却染血留在了渡口。"},
-             {"id":"t_old_seal","name":"苦行僧当晚到过渡口","pol":-1,"from_id":"o_seal","to_id":"old_monk","why":"信印今夜才落下，他却自称闭关半月。"}]}
-],
-"verdicts": [
- {"suspect_id":"old_songstress","need_ids":["t_old_fan"],"ending_id":"end_old"}
+"cast_ids": ["pawnbroker","coroner","songstress","monk"],
+"facts": ["船夫死在渡口","整夜无风","门是有人叫开的"],
+"truth": {"yang_id":"pawnbroker","yin_id":"pawnbroker","marks":{"ferry":["mark_tassel","mark_smoke"]}},
+"parts": [
+ {"id":"old_pawnbroker","who_id":"pawnbroker","truth":"","lie":"那晚风大，船靠不了岸，我没有出过门。"},
+ {"id":"old_songstress","who_id":"songstress","truth":"那柄折扇，上月便进了当铺。","lie":""},
+ {"id":"old_monk","who_id":"monk","truth":"山门的印只有一方，此刻还在贫僧怀里。","lie":""}
 ],
 "steps": [],
 "desk": [
- {"title":"比对","focus":["evidence","suspects"],"at":[640,668],
-  "text":"左侧为证物，右侧为人物与口供。\n线索有两种：彼此[k]吻合[/k]，或者彼此[k]矛盾[/k]。"},
- {"title":"红线","goal":"yang","focus":["brush_yang","evidence","suspects"],"at":[640,668],
-  "text":"[y]红线[/y]追问凶器的主人。扇面绘着戏台，\n歌姬又称折扇从不离身，两相[k]吻合[/k]。\n按住「染血折扇」，拖至「瓷面歌姬」。",
-  "wrong":"这条线与所问不符。\n重新拖动「染血折扇」，即可改连。"},
- {"title":"银线","goal":"yin","focus":["brush_yin","evidence","suspects"],"at":[640,668],
-  "text":"[n]银线[/n]追问谁的行踪有假。信印今夜遗落渡口，\n苦行僧却自称闭关半月，彼此[k]矛盾[/k]。\n将「太极印」连至「机关苦行僧」。",
-  "wrong":"这条线与所问不符。\n重新拖动「太极印」，即可改连。"},
- {"title":"盖印","goal":"sealed","focus":["stamp","wires"],"at":[1040,668],
-  "text":"两线俱成。\n按下「盖印」，验证这两处指认。",
+ {"title":"痕迹","focus":["evidence"],"at":[560,650],
+  "text":"船夫死在渡口，桌上是两件证物。\n记录的末行，各写着一道[k]痕迹[/k]。"},
+ {"title":"比对","focus":["left","right"],"at":[560,650],
+  "text":"每道痕迹，左右两列各有一人留得下它。\n名字下方写着各人的[k]随身之物[/k]，据此比对。"},
+ {"title":"红线","goal":"yang","focus":["brush_yang","o_fan","pawnbroker","songstress"],"at":[620,634],
+  "text":"[y]红线[/y]查死因。折扇是凶器，挂着[k]红流苏[/k]；\n掌柜与歌姬，随身都有红流苏。\n自「染血折扇」分别拖至这两人。",
+  "wrong":"连错了。折扇上是[k]红流苏[/k]，应当连至\n「当铺掌柜」与「瓷面歌姬」。\n重新拖动「染血折扇」，即可改连。"},
+ {"title":"银线","goal":"yin","focus":["brush_yin","o_seal","left","right"],"at":[620,634],
+  "text":"[n]银线[/n]查作伪。假印骗开了门，熏着[k]烟痕[/k]。\n这一次自行比对：左右两列，\n各是谁的身边总有烟气？",
+  "wrong":"不对。假印上是[k]烟痕[/k]，\n要找的两人，身边都有烟气。\n重新拖动「太极印」，即可改连。"},
+ {"title":"盖印","goal":"sealed","focus":["stamp","evidence"],"at":[980,640],
+  "text":"两问都已连齐。\n按下「盖印」，逐线验证。",
   "wrong":"其中一条线已经改错。\n重新拖动证物，再行盖印。"},
- {"title":"真证","focus":["result"],"at":[420,650],
-  "text":"指认无误，即成[k]真证[/k]，录入案卷，跨局保留。\n对应的证物收入牌组，首领的定印随之减少 {truth_seals} 枚。\n若指认有误，心劫将加剧 {wrong_heart}；每处现场尚可重连一次。"}
+ {"title":"真证","focus":["result"],"at":[420,624],
+  "text":"指认无误，即成[k]真证[/k]：证物收入牌组，\n首领的定印减少 {truth_seals} 枚。\n指认有误，心劫加剧 {wrong_heart}；每处现场可重连一次。"},
+ {"title":"口供","focus":["facts","left","right"],"at":[560,650],
+  "text":"真证牵出的人，各录下一句口供。\n[k]真凶必定说谎[/k]，旁人所言属实。\n与上方「已知」对不上的，便是谎话。"}
 ],
 "verdict": [
- {"title":"指认","goal":"chosen","focus":["truths","suspects"],"at":[940,668],
-  "text":"击败首领之后，须指认真凶。\n点选一人，查看卷中真证是否足以定案。",
-  "wrong":"这条真证只说明他隐瞒了行踪，\n不足以定案。改选另一人。"},
- {"title":"定案","goal":"accused","focus":["stamp","suspects"],"at":[940,668],
-  "text":"凶器与口供相合，证据确凿。\n按下「盖印定案」，了结此案。",
-  "wrong":"真证不足，此时盖印即为错案。\n改回「瓷面歌姬」，再行盖印。"}
+ {"title":"阳凶","goal":"yang","focus":["slot_yang","facts","pawnbroker","songstress"],"at":[620,634],
+  "text":"[y]阳凶[/y]是动手之人，在红线牵出的两人之中。\n已知整夜无风，掌柜却说那晚风大。\n他在说谎。点选「当铺掌柜」。",
+  "wrong":"歌姬所言，与「已知」并无不合。\n说谎的是「当铺掌柜」，改选他。"},
+ {"title":"阴凶","goal":"yin","focus":["slot_yin","facts","pawnbroker","monk"],"at":[620,634],
+  "text":"[n]阴凶[/n]是布局之人，在银线牵出的两人之中。\n说谎的仍是掌柜：一人可以身兼两职，\n两栏写下同一个名字。",
+  "wrong":"苦行僧所言，与「已知」并无不合。\n说谎的是「当铺掌柜」，改选他。"},
+ {"title":"定案","goal":"accused","focus":["stamp","state"],"at":[900,640],
+  "text":"两栏俱已写定。\n按下「盖印定案」，了结此案。",
+  "wrong":"有一栏改错了。两栏都应写「当铺掌柜」。\n按下方的栏目切换，再点选画像。"}
 ]
 }
