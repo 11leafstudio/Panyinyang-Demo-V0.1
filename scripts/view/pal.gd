@@ -48,6 +48,28 @@ static func label(parent: Node, text: String, pos: Vector2, size: int, font: Fon
 	return l
 
 
+## 带颜色和粗体的规则文字。记号见 Words.fill。
+static func rich(parent: Node, text: String, pos: Vector2, size: int, width: float, color := FROST) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.position = pos
+	r.custom_minimum_size.x = width
+	r.size = Vector2(width, 0)
+	r.add_theme_font_override("normal_font", UI)
+	r.add_theme_font_override("bold_font", BOLD)
+	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_size_override("bold_font_size", size)
+	r.add_theme_color_override("default_color", color)
+	r.add_theme_constant_override("line_separation", roundi(size * 0.28))
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(r)
+	r.text = Words.fill(text)
+	return r
+
+
 ## 竖排短签。只给 2 到 4 个字的招牌用，正文一律横排。
 static func plaque(parent: Node, text: String, pos: Vector2, size: int, color := FROST) -> Label:
 	var l := label(parent, "\n".join(text.split("")), pos, size, DISPLAY, color)
@@ -56,7 +78,7 @@ static func plaque(parent: Node, text: String, pos: Vector2, size: int, color :=
 
 
 ## 压在立绘或场景上的字：加一圈墨边。
-static func rim(l: Label, px := 12) -> Label:
+static func rim(l: Control, px := 12) -> Control:
 	l.add_theme_color_override("font_outline_color", INK)
 	l.add_theme_constant_override("outline_size", px)
 	return l

@@ -1,7 +1,7 @@
 class_name Actor
 extends Node2D
 ## 一张静态立绘，靠补间和着色器动起来。脚底是原点。
-## 动作：待机呼吸、入场、蓄力出招、运功、受击、落筹示威、变身、退场。
+## 动作：待机呼吸、入场、蓄力出招、运功、受击、施压示威、变身、退场。
 
 const SHADER := preload("res://shaders/actor.gdshader")
 
@@ -108,7 +108,7 @@ func _ghosts(reach: float) -> void:
 		tw.tween_callback(g.queue_free)
 
 
-## 原地运功：下沉，再提气。太极反噬用。
+## 原地运功：下沉，再提气。太极用。
 func cast() -> void:
 	_rest()
 	var tw := create_tween()
@@ -139,7 +139,7 @@ func hit(power := 1.0) -> void:
 	breathe()
 
 
-## 敌方往盘里压筹时的示威。
+## 敌方施压时的示威。
 func press() -> void:
 	_rest()
 	var tw := create_tween()

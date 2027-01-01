@@ -29,25 +29,33 @@ func slam(side: int) -> void:
 	await _tw.finished
 
 
-## chips = [{"p", "w", "foe"}]
+## 某个托盘在这个倾斜下停在哪，引导层用来打光。
+func pan_rect(side: int, lean: float) -> Rect2:
+	var hook: Node2D = $Beam/HookYang if side > 0 else $Beam/HookYin
+	var at := hook.position.rotated(deg_to_rad(-MAX_DEG * clampf(lean, -1.0, 1.0)))
+	return Rect2(position + (at + Vector2(-108, 128)) * scale, Vector2(216, 190) * scale)
+
+
+## chips = [{"p", "w", "tag"}]。tag 是“敌”或“余势”，自己这回合出的留空。
 func fill(chips: Array) -> void:
 	for p in piles:
 		var mine := chips.filter(func(c): return c.p == p and c.w > 0)
 		var pile: Node2D = piles[p]
 		for c in pile.get_children(): c.queue_free()
+		var gap := minf(50.0, 190.0 / maxi(mine.size(), 1))
 		for i in mine.size():
 			var s := Sprite2D.new()
 			s.texture = Pal.tex("hex_%s%d" % ["yang" if p > 0 else "yin", clampi(mine[i].w, 1, 3)])
 			var k := 0.40 + 0.035 * mini(mine[i].w, 6)
 			s.scale = Vector2.ONE * k
-			s.position = Vector2((i - (mine.size() - 1) / 2.0) * 50, -38 - (16 if i % 2 else 0))
-			s.modulate = Color(0.62, 0.62, 0.68) if mine[i].foe else Color(1.12, 1.12, 1.12)
+			s.position = Vector2((i - (mine.size() - 1) / 2.0) * gap, -38 - (16 if i % 2 else 0))
+			s.modulate = Color(0.62, 0.62, 0.68) if mine[i].tag != "" else Color(1.12, 1.12, 1.12)
 			pile.add_child(s)
 			var l := Pal.label(s, str(mine[i].w), Vector2(-77, -48), 76, Pal.NUM, Color.WHITE, 154, HORIZONTAL_ALIGNMENT_CENTER)
 			l.add_theme_color_override("font_outline_color", Pal.INK)
 			l.add_theme_constant_override("outline_size", 30)
-			if mine[i].foe:
-				var tag := Pal.label(s, "敌", Vector2(-77, -142), 48, Pal.BOLD, Pal.FROST, 154, HORIZONTAL_ALIGNMENT_CENTER)
+			if mine[i].tag != "":
+				var tag := Pal.label(s, mine[i].tag, Vector2(-97, -142), 48, Pal.BOLD, Pal.FROST, 194, HORIZONTAL_ALIGNMENT_CENTER)
 				tag.add_theme_color_override("font_outline_color", Pal.INK)
 				tag.add_theme_constant_override("outline_size", 22)
 

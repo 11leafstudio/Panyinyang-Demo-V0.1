@@ -1,10 +1,10 @@
 {"foes": [
-{"id":"inkmite","name":"墨蛉","pol":1,"seals":4,"limit":5,"push":[1,2,1],"quirk":"","text":"只会往阳盘上压。","art":"inkmite","height":380,"lift":0},
-{"id":"hound","name":"墨影机械犬","pol":1,"seals":6,"limit":5,"push":[2,1,2],"quirk":"chase","text":"追咬：天平偏向阳时，下回合多压 1","art":"hound","height":400,"lift":0},
-{"id":"censer","name":"焚香机灯","pol":1,"seals":6,"limit":5,"push":[1,2,2],"quirk":"smoke","text":"熏心：落定时天平没平，心劫向阳偏 1","art":"censer","height":470,"lift":90},
-{"id":"umbrella","name":"墨伞卫","pol":-1,"seals":5,"limit":5,"push":[1,2,2],"quirk":"guard","text":"撑伞：第一次被倾覆时，只破 1 印","art":"umbrella","height":560,"lift":0},
-{"id":"talisman","name":"符纸数据灵","pol":-1,"seals":5,"limit":5,"push":[1,2,1],"quirk":"jam","text":"乱码：每回合封住 1 个卦槽","art":"talisman","height":560,"lift":30},
-{"id":"cauldron","name":"赤鼎力士","pol":1,"seals":8,"limit":6,"push":[2,2,1],"quirk":"weight","text":"千斤：每次被倾覆，下回合多压 2","art":"cauldron","height":650,"lift":0},
-{"id":"froststring","name":"霜弦","pol":-1,"seals":8,"limit":6,"push":[2,1,2],"quirk":"slide","text":"滑音：落定后，余势再向阴滑 1","art":"froststring","height":640,"lift":0},
-{"id":"wuchang","name":"无常机傀","pol":1,"seals":10,"limit":6,"push":[2,2,3],"quirk":"swap","text":"无常：每次破印，它就换一面","art":"wuchang","height":690,"lift":20}
+{"id":"inkmite","name":"墨蛉","pol":1,"seals":4,"limit":5,"push":[1,2,1],"quirk":"","text":"没有特性","art":"inkmite","height":380,"lift":0},
+{"id":"hound","name":"墨影机械犬","pol":1,"seals":6,"limit":5,"push":[2,1,2],"quirk":"chase","text":"[k]追咬[/k]　余势偏[y]阳[/y]时，下回合施压 +1","art":"hound","height":400,"lift":0},
+{"id":"censer","name":"焚香机灯","pol":1,"seals":6,"limit":5,"push":[1,2,2],"quirk":"smoke","text":"[k]熏心[/k]　落定时天平未归零，心劫向[y]阳[/y]偏移 1","art":"censer","height":470,"lift":90},
+{"id":"umbrella","name":"墨伞卫","pol":-1,"seals":5,"limit":5,"push":[1,2,2],"quirk":"guard","text":"[k]撑伞[/k]　首次倾覆仅破 1 印","art":"umbrella","height":560,"lift":0},
+{"id":"talisman","name":"符纸数据灵","pol":-1,"seals":5,"limit":5,"push":[1,2,1],"quirk":"jam","text":"[k]乱码[/k]　每回合随机封锁 1 个卦槽","art":"talisman","height":560,"lift":30},
+{"id":"cauldron","name":"赤鼎力士","pol":1,"seals":8,"limit":6,"push":[2,2,1],"quirk":"weight","text":"[k]千斤[/k]　遭到倾覆后，下回合施压 +2","art":"cauldron","height":650,"lift":0},
+{"id":"froststring","name":"霜弦","pol":-1,"seals":8,"limit":6,"push":[2,1,2],"quirk":"slide","text":"[k]滑音[/k]　落定后，余势向[n]阴[/n]偏移 1","art":"froststring","height":640,"lift":0},
+{"id":"wuchang","name":"无常机傀","pol":1,"seals":10,"limit":6,"push":[2,2,3],"quirk":"swap","text":"[k]无常[/k]　每次破印后，施压方向反转","art":"wuchang","height":690,"lift":20}
 ]}

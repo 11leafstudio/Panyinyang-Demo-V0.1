@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## 天平博弈的规则：每条写在建议书里的规则，这里都有一个对应的检查。
+## 天平对决的规则：每条写在建议书里的规则，这里都有一个对应的检查。
 const Tables := preload("res://scripts/tables.gd")
 const Duel := preload("res://core/duel.gd")
 const Rng := preload("res://core/seeded_rng.gd")

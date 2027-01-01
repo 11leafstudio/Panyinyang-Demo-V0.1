@@ -57,18 +57,26 @@ func enter(side: int) -> Dictionary:
 
 
 func _heart(d: int) -> void:
-	## 过门和连错线最多把心劫推到临界前一格，失控只会发生在博弈台上
+	## 过门和连错线最多把心劫推到临界前一格，失控只会发生在对决中
 	var top := int(t.heart_max) - 1
 	var was := heart
 	heart = clampi(heart + d, -top, top)
 	if heart != was: log.push("heart", {"now": heart, "move": heart - was})
 
 
-# ---------- 天平博弈 ----------
+# ---------- 天平对决 ----------
 
 func start_duel(foe_id: String) -> Duel:
 	var broken := 2 * truths.size() if foe_id == "wuchang" else 0     # 每条真证先破首领 2 印
 	duel = Duel.new(log, rng, t, cards, foes[foe_id], deck, heart, spirit, broken)
+	return duel
+
+
+## 序章的教学对决：敌方、心劫和手牌都是排定的。敌方照搬 foes 表里的一个，再改几项。
+func start_lesson(l: Dictionary) -> Duel:
+	var foe: Dictionary = foes[l.foe_id].duplicate()
+	foe.merge(l.foe, true)
+	duel = Duel.new(log, rng, t, cards, foe, deck, int(l.heart), spirit, 0, [l.turn1_ids, l.turn2_ids, l.turn3_ids])
 	return duel
 
 
@@ -81,7 +89,7 @@ func end_duel() -> bool:
 
 # ---------- 奖励 ----------
 
-## 三选一。阳门多给阳筹，阴门多给阴筹；已经有的证物不再出现。
+## 三选一。阳门多给阳牌，阴门多给阴牌；已经有的证物不再出现。
 func offers(side: int, kind := "") -> Array:
 	var near: Array = []
 	var far: Array = []

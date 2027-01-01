@@ -14,20 +14,26 @@ var pawned := false
 func build() -> void:
 	var loc: String = {"vault": "loc_vault", "pawnshop": "loc_pawnshop", "pavilion": "loc_pavilion", "reward": "loc_alley"}[kind]
 	backdrop(Pal.tex(loc), 0.5, kind in ["pavilion", "reward"])
-	var head: Array = {"vault": ["经脉秘库", "架上三件证物，带走一件。"], "pawnshop": ["当铺", "每换一张牌，心劫向阳偏 1。想走随时走。"],
-		"pavilion": ["香炉亭", "雨声里能坐一炷香，只够做一件事。"], "reward": ["拾遗", "它倒下的地方留了三样东西，挑一样。"]}[kind]
+	var head: Array = {"vault": ["经脉秘库", "三件证物，择一收入牌组。"], "pawnshop": ["当铺", "每换取一张牌，心劫向阳偏移 1。可随时离开。"],
+		"pavilion": ["香炉亭", "两项之中，仅可择一。"], "reward": ["拾遗", "三张新牌，择一收入牌组。"]}[kind]
 	Pal.rim(Pal.label(stage, head[0], Vector2(0, 110), 84, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER), 20)
 	note = Pal.label(stage, head[1], Vector2(0, 236), 28, Pal.UI, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
 	Pal.rim(note)
 	stage.add_child(row)
 	if kind == "pavilion":
 		_choice("relic_burner", "调息", "心劫归零", Vector2(560, 360), run.heart != 0, func(): _leave(func(): run.rest()))
-		_choice("relic_lotus", "养神", "神识补 1", Vector2(1020, 360), run.spirit < int(run.t.spirit), func(): _leave(func(): run.mend()))
-		Pal.button(stage, "上路", Rect2(790, 880, 340, 64), func(): done.emit(null))
+		_choice("relic_lotus", "养神", "神识 +1", Vector2(1020, 360), run.spirit < int(run.t.spirit), func(): _leave(func(): run.mend()))
+		Pal.button(stage, "离开", Rect2(790, 900, 340, 64), func(): done.emit(null))
 		return
 	_show_cards(run.offers(side, "evidence" if kind == "vault" else ""))
-	if kind == "pawnshop": Pal.button(stage, "当掉一张", Rect2(600, 880, 340, 64), _open_pawn)
-	Pal.button(stage, "不要，走", Rect2(980 if kind == "pawnshop" else 790, 880, 340, 64), func(): done.emit(null))
+	if kind == "pawnshop": Pal.button(stage, "舍弃一张旧牌", Rect2(600, 900, 340, 64), _open_pawn)
+	Pal.button(stage, "离开" if kind == "pawnshop" else "放弃选取", Rect2(980 if kind == "pawnshop" else 790, 900, 340, 64), func(): done.emit(null))
+	if kind == "reward": await teach("tip_reward")
+	elif views.any(func(v): return run.cards[v.id].kind == "evidence"): await teach("tip_evidence")
+
+
+func _spots() -> Dictionary:
+	return {"row": Rect2(410, 340, 1100, 530)}
 
 
 func _show_cards(ids: Array, small := false) -> void:
@@ -43,6 +49,8 @@ func _show_cards(ids: Array, small := false) -> void:
 		row.add_child(c)
 		c.place_at(Vector2(960 + (i - (n - 1) / 2.0) * gap - 135, 380), 0.0, 0.3 + i * 0.06)
 		views.append(c)
+		if small or not run.cards[ids[i]].has("hint"): continue
+		Pal.rim(Pal.label(row, run.cards[ids[i]].hint, Vector2(960 + (i - (n - 1) / 2.0) * gap - 160, 806), 22, Pal.UI, Pal.FROST, 320, HORIZONTAL_ALIGNMENT_CENTER))
 
 
 var _gone := false
@@ -59,7 +67,7 @@ func pick(v: CardView) -> void:
 		run.pawn(v.id)
 		main.set_heart(run.heart)
 		views.erase(v)
-		note.text = "换得「%s」。心劫现在%s。" % [run.cards[v.id].name, "居中" if run.heart == 0 else "偏%s %d" % [Pal.side_name(signi(run.heart)), absi(run.heart)]]
+		note.text = "获得「%s」。当前心劫：%s。" % [run.cards[v.id].name, "居中" if run.heart == 0 else TiltGauge.amount(run.heart)]
 		await _keep(v)
 		return
 	_gone = true
@@ -94,7 +102,7 @@ func _burn(v: CardView) -> void:
 func _open_pawn() -> void:
 	if pawned: return
 	pawned = true
-	note.text = "点哪张，哪张就留在柜上，再也赎不回来。"
+	note.text = "选择一张牌，将其永久移出牌组。"
 	_show_cards(run.deck, true)
 
 

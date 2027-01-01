@@ -23,7 +23,7 @@ func build() -> void:
 			Pal.label(stage, a.name, Vector2(170, y), 27, Pal.SERIF, Color("a8141d") if int(a.pol) > 0 else Color("2f6e8c"), 440)
 			Pal.label(stage, a.why, Vector2(170, y + 38), 23, Pal.SERIF, Pal.PAPER_INK, 440)
 			y += 132
-	if not any: Pal.label(stage, "一条也没有。你只能凭感觉写。", Vector2(170, y), 26, Pal.SERIF, Pal.PAPER_INK, 440)
+	if not any: Pal.label(stage, "尚无真证。", Vector2(170, y), 26, Pal.SERIF, Pal.PAPER_INK, 440)
 	for i in 6:
 		var s: Dictionary = run.doc.suspects[i]
 		var at := Vector2(760 + (i % 3) * 360, 150 + (i / 3) * 392)
@@ -35,8 +35,13 @@ func build() -> void:
 			if e is InputEventMouseButton and e.pressed: choose(s.id))
 		frames[s.id] = t
 		Pal.label(stage, s.name, at + Vector2(0, 306), 30, Pal.DISPLAY, Pal.FROST, 300, HORIZONTAL_ALIGNMENT_CENTER)
-	stamp = Pal.button(stage, "先选一个名字", Rect2(1100, 964, 380, 70), seal)
+	stamp = Pal.button(stage, "选择指认对象", Rect2(1100, 964, 380, 70), seal)
 	stamp.disabled = true
+	await teach("tip_verdict")
+
+
+func _spots() -> Dictionary:
+	return {"truths": Rect2(104, 134, 572, 812), "suspects": Rect2(744, 138, 1052, 800)}
 
 
 func choose(id: String) -> void:

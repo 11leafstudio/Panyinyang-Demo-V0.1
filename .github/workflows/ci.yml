@@ -56,10 +56,10 @@ jobs:
       - name: 跑测试
         run: GODOT=~/godot/godot bash tools/run_godot_tests.sh
 
-      - name: 从封面自动玩到结局（阳线、阴线各一局）
+      - name: 从封面自动玩到结局（先打序章走阳线，再跳过序章走阴线）
         run: |
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yang | tee yang.log
-          timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yin | tee yin.log
+          timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yin skip | tee yin.log
           grep -q "ending=end_yang .*ok" yang.log
           grep -q "ending=end_yin .*ok" yin.log
           ! grep -E "SCRIPT ERROR|Parse Error" yang.log yin.log

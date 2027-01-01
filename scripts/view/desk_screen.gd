@@ -1,6 +1,6 @@
 class_name DeskScreen
 extends Screen
-## 阴阳勘案桌：从证物拉线到人。红线是杀机，银线是假话，各一条。
+## 阴阳勘案桌：从证物拉线到人。红线和银线各答一问，各限一条。
 
 var run
 var puzzle_id: String
@@ -10,7 +10,7 @@ var links := {}                    ## 颜色 -> {"from", "to", "node"}
 var held := ""
 var rubber: Line2D
 var wires := Node2D.new()
-var spots := {}                    ## id -> 连线端点
+var pins := {}                    ## id -> 连线端点
 var boxes := {}                    ## id -> 可点的框
 var brush_btn := {}
 var seal: TextureButton
@@ -23,7 +23,7 @@ func build() -> void:
 	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.8)
 	Pal.panel(stage, "panel_dialog", Rect2(70, 130, 1780, 760), 62, 1.0)
 	Pal.label(stage, "勘案·" + p.name, Vector2(90, 34), 54, Pal.DISPLAY)
-	Pal.label(stage, "从证物拉一条线到人。红线、银线各一条，盖印后不能改。", Vector2(480, 56), 24, Pal.UI, Pal.DIM)
+	Pal.label(stage, "自证物拖动至人物，即可连线。红线与银线各限一条，盖印后不可更改。", Vector2(480, 56), 24, Pal.UI, Pal.DIM)
 	for i in 3:
 		var e: Dictionary = p.evidence[i]
 		var y := 168.0 + i * 236
@@ -33,8 +33,8 @@ func build() -> void:
 		Pal.panel(box, "panel_dossier", Rect2(222, 20, 420, 180), 44, 0.6)
 		Pal.label(box, e.name, Vector2(258, 40), 28, Pal.DISPLAY, Pal.PAPER_INK)
 		Pal.label(box, e.note, Vector2(258, 84), 25, Pal.SERIF, Pal.PAPER_INK, 350)
-		spots[e.id] = Vector2(140 + 666, y + 110)
-		_pin(spots[e.id])
+		pins[e.id] = Vector2(140 + 666, y + 110)
+		_pin(pins[e.id])
 	for i in 3:
 		var s := _suspect(p.suspect_ids[i])
 		var y := 168.0 + i * 236
@@ -42,8 +42,8 @@ func build() -> void:
 		Pal.pic(box, Pal.tex(s.face), Rect2(46, 0, 218, 218))
 		Pal.label(box, s.name, Vector2(290, 30), 32, Pal.DISPLAY)
 		Pal.label(box, "「%s」" % s.say, Vector2(290, 84), 26, Pal.SERIF, Pal.FROST, 370)
-		spots[s.id] = Vector2(1090 + 24, y + 110)
-		_pin(spots[s.id])
+		pins[s.id] = Vector2(1090 + 24, y + 110)
+		_pin(pins[s.id])
 	stage.add_child(wires)
 	rubber = _wire(1)
 	rubber.visible = false
@@ -59,6 +59,11 @@ func build() -> void:
 	stage.add_child(seal)
 	seal_word = Pal.label(stage, "盖印", Vector2(1420, 950), 44, Pal.DISPLAY)
 	_brush(1)
+	await teach("tip_desk")
+
+
+func _spots() -> Dictionary:
+	return {"evidence": Rect2(128, 152, 714, 740), "suspects": Rect2(1078, 152, 714, 740), "brushes": Rect2(78, 918, 1094, 94), "stamp": Rect2(1400, 880, 350, 192)}
 
 
 func _suspect(id: String) -> Dictionary:
@@ -135,7 +140,7 @@ func _input_on(e: InputEvent, id: String) -> void:
 func _process(_dt: float) -> void:
 	if not rubber: return
 	rubber.visible = held != "" and not sealed
-	if rubber.visible: rubber.points = [spots[held], get_global_mouse_position() - stage.global_position]
+	if rubber.visible: rubber.points = [pins[held], get_global_mouse_position() - stage.global_position]
 
 
 func link(a: String, b: String) -> void:
@@ -144,7 +149,7 @@ func link(a: String, b: String) -> void:
 	if links.has(brush): links[brush].node.queue_free()
 	var l := _wire(brush)
 	var off := Vector2(0, 7 * brush)
-	l.points = [spots[from] + off, spots[to] + off]
+	l.points = [pins[from] + off, pins[to] + off]
 	links[brush] = {"from": from, "to": to, "node": l}
 	l.modulate.a = 0.0
 	create_tween().tween_property(l, "modulate:a", 1.0, 0.15)
@@ -180,10 +185,10 @@ func submit() -> void:
 			text = "%s线　真证：%s。%s" % ["红" if pol > 0 else "银", out[i].answer.name, out[i].answer.why]
 		else:
 			create_tween().tween_property(node, "modulate:a", 0.12, 0.4)
-			text = "%s线　断了。心劫向%s偏 2。" % ["红" if pol > 0 else "银", Pal.side_name(pol)]
+			text = "%s线　指认有误。心劫向%s偏移 %d。" % ["红" if pol > 0 else "银", Pal.side_name(pol), int(run.t.wrong_heart)]
 		Pal.rim(Pal.label(stage, text, Vector2(90, y), 26, Pal.UI, Pal.side(pol) if out[i].ok else Pal.DIM))
 		y += 44
 		await wait(0.5)
-	if out.any(func(o): return o.ok):
-		Pal.rim(Pal.label(stage, "连对的证物已收进手牌，首领每条真证先破 2 印。", Vector2(90, y), 24, Pal.UI, Pal.FROST))
+	var right: int = out.filter(func(o): return o.ok).size()
+	if right > 0: Pal.rim(Pal.label(stage, "对应的证物已收入牌组，首领定印减少 %d 枚。" % (right * 2), Vector2(90, y), 24, Pal.UI, Pal.FROST))
 	Pal.button(stage, "收卷", Rect2(1480, 930, 340, 70), func(): done.emit(null))
