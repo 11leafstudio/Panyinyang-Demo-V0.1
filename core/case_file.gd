@@ -18,6 +18,7 @@ var truths: Array = []              ## 本局连对的线，也就是真证
 var known: Array = []               ## 这桩案子以前几局得到的真证
 var tries := {}                     ## 每处现场盖过几次印
 var been: Array = []                ## 去过的现场
+var hours := {}                     ## 听雨亭案：每处现场是哪一刻去的。1 子时之前，只查得到红线；-1 子时之后，只查得到银线
 var due: Array = []                 ## 当期：每过一道门，依次被人赎走的证物
 var gone: Array = []                ## 已经赎走的
 var picks: Array = ["", ""]         ## 定案写下的名字：[阳凶, 阴凶]，空着就是没写
@@ -84,12 +85,19 @@ func tell(key: String):
 
 # ---------- 勘案 ----------
 
-## 一处现场眼下的样子：赎走的证物标着 gone，它那一问也就没有了
+## 一处现场眼下的样子：赎走的证物标着 gone，它那一问也就没有了；去的时辰不对，证物上看不出痕迹，那一问也没有
 func desk(id: String) -> Dictionary:
 	var d: Dictionary = _desks[id].duplicate()
-	d.evidence = d.evidence.map(func(e): return e.merged({"gone": gone.has(e.id)}))
-	d.answers = d.answers.filter(func(a): return not gone.has(a.from_id))
+	var hour: int = hours.get(id, 0)
+	d.evidence = d.evidence.map(func(e): return e.merged({"gone": gone.has(e.id)}).merged({"note": e.other, "trace": ""} if hour * int(e.pol) < 0 else {}, true))
+	d.answers = d.answers.filter(func(a): return not gone.has(a.from_id) and hour * a.pol >= 0)
 	return d
+
+
+## 一件证物原本的样子，连着痕迹
+func item(id: String) -> Dictionary:
+	for s in _desks: for e in _desks[s].evidence: if e.id == id: return e
+	return {}
 
 
 ## 还没得出真证的那几问，返回线的颜色

@@ -54,10 +54,7 @@ func _proof(a: Dictionary, r: Rect2) -> void:
 		Hairline.corners(stage, r.grow(-6), 22.0, Color(Pal.DIM, 0.35))
 		Pal.label(stage, "%s证物已被赎走" % WORD[a.pol] if file.gone.has(a.from_id) else "尚缺一条%s真证" % WORD[a.pol], Vector2(r.position.x, r.get_center().y - 20), 24, Pal.SERIF, Color(Pal.DIM, 0.7), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		return
-	var e: Dictionary
-	for s in file.doc.scenes:
-		for x in file.desk(s.id).evidence: if x.id == a.from_id: e = x
-	paper(e, r, false)
+	paper(file.item(a.from_id), r, false)
 	for who in a.to_ids: wire(a.pol, a.from_id, who)
 
 
