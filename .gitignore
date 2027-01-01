@@ -1,0 +1,9 @@
+# Godot 自动生成的缓存
+.godot/
+# 导出的试玩包不进仓库
+/build/*
+!/build/.gdignore
+*.pck
+__pycache__/
+.DS_Store
+Thumbs.db
