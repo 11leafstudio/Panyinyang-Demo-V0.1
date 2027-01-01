@@ -1,127 +1,148 @@
 class_name VerdictScreen
-extends Screen
-## 定案：写下一个名字，盖红印。选中谁，就写明卷中真证够不够给他定案；随后是结局。
-## 传了 steps 就是序章里的旧卷，由 CaseLesson 带着做。
+extends BoardScreen
+## 定案：真证和它们牵出的人摆在一张桌上，写下阳凶和阴凶两个名字，盖红印。
+## 名字要有同色的真证经过才写得上去；拿不准的一栏可以空着。传了 steps 就是序章里的旧卷。
 
-var run
-var steps: Array = []
-var coach: CaseLesson
-var chosen := ""
-var faces := {}
-var ring: TextureRect
+const ROLE := {1: "阳凶", -1: "阴凶"}
+
+var brush := 1
+var pick := {1: "", -1: ""}
+var rings := {}
+var slots := {}
 var state: RichTextLabel
 var stamp: InkButton
 var _gone := false
 
 
 func build() -> void:
-	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.94)
-	Pal.label(stage, "定案", Vector2(0, 0), 110, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
-	_truths()
-	ring = Pal.ink(stage, "ring", Rect2(0, 0, 400, 400), Pal.SEAL)
-	ring.material = Pal.shader("res://shaders/sweep.gdshader", {"noise": Pal.NOISE, "fill": 0.0})
-	ring.visible = false
-	ring.z_index = 2
-	var n: int = run.doc.suspects.size()
-	for i in n: _face(run.doc.suspects[i], Vector2(760 + (i % 3) * 360, 150 + (i / 3) * 392) if n > 3 else Vector2(940 + i * 460, 300))
-	state = Pal.rich(stage, "", Vector2(740, 926), 26, 1080)
-	stamp = Pal.button(stage, "盖印定案", Rect2(1100, 984, 360, 70), seal)
-	stamp.disabled = true
-	_tell()
+	table("定案")
+	Pal.label(stage, "写下两个名字：谁动的手，谁布的局", Vector2(310, 26), 38, Pal.HEAD)
+	facts()
+	persons()
+	stage.add_child(wires)
+	var all: Array = run.truth_list(false)
+	var gap := 758.0 / maxf(all.size(), 3.0)
+	for i in all.size(): _proof(all[i], Rect2(PAPER.position.x, TOP + i * gap, PAPER.size.x, minf(gap - 22.0, 168.0)))
+	for k in [1, -1]:
+		var d := 244.0 if k > 0 else 196.0             # 同一人身兼两职时，银圈套在红圈里
+		rings[k] = Pal.ink(stage, "ring", Rect2(0, 0, d, d), Pal.SEAL if k > 0 else Color("5fa9cb"))
+		rings[k].material = Pal.shader("res://shaders/sweep.gdshader", {"noise": Pal.NOISE, "fill": 0.0})
+		rings[k].visible = false
+		rings[k].z_index = 2
+		slots[k] = Pal.button(stage, "", Rect2(90 if k > 0 else 560, 950, 400, 66), _brush.bind(k))
+	state = Pal.rich(stage, "", Vector2(90, 894), 25, 1300)
+	stamp = Pal.button(stage, "盖印定案", Rect2(1420, 950, 320, 66), seal)
+	speak()
+	tally()
+	_brush(1 if _any(1) or not _any(-1) else -1)
 	if not steps.is_empty():
 		coach = CaseLesson.new(steps, self)
 		await coach.run()
 		return
-	await teach("tip_verdict")
+	Pal.button(stage, "痕迹谱", Rect2(1514, 40, 150, 56), open_rules.bind("marks"))
+	Pal.button(stage, "规则", Rect2(1696, 40, 130, 56), open_rules)
+	await teach("tip_names")
 
 
-func _truths() -> void:
-	Pal.paper(stage, Rect2(110, 140, 560, 800), 14.0)
-	Pal.label(stage, "卷中真证", Vector2(166, 168), 62, Pal.DISPLAY, Pal.PAPER_INK)
-	var y := 268
-	for a in run.truth_list(true):
-		Pal.label(stage, a.name, Vector2(170, y), 28, Pal.HEAD, Color("a8141d") if int(a.pol) > 0 else Color("2f6e8c"), 440)
-		y += 42 + int(Pal.label(stage, a.why, Vector2(170, y + 40), 24, Pal.SERIF, Pal.PAPER_INK, 440).get_minimum_size().y) + 28
-	if run.truth_list(true).is_empty(): Pal.label(stage, "尚无真证。", Vector2(170, y), 26, Pal.SERIF, Pal.PAPER_INK, 440)
-	Pal.label(stage, "真证只出自勘案，证物牌不足为凭。", Vector2(170, 868), 22, Pal.SERIF, Color(Pal.PAPER_INK, 0.75), 440)
-
-
-func _face(s: Dictionary, at: Vector2) -> void:
-	var t := Pal.pic(stage, Pal.tex(s.face), Rect2(at, Vector2(300, 300)))
-	t.mouse_filter = Control.MOUSE_FILTER_STOP
-	t.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	t.pivot_offset = Vector2(150, 150)
-	t.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed: choose(s.id))
-	faces[s.id] = t
-	Pal.label(stage, s.name, at + Vector2(0, 306), 30, Pal.HEAD, Pal.FROST, 300, HORIZONTAL_ALIGNMENT_CENTER)
+## 一条真证：痕迹和它牵出的两个人。没查到的，只留一个空位
+func _proof(a: Dictionary, r: Rect2) -> void:
+	if not run.has_truth(a.id):
+		Hairline.corners(stage, r.grow(-6), 22.0, Color(Pal.DIM, 0.35))
+		Pal.label(stage, "尚缺一条%s真证" % WORD[a.pol], Vector2(r.position.x, r.get_center().y - 20), 24, Pal.SERIF, Color(Pal.DIM, 0.7), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var e: Dictionary
+	for s in run.doc.scenes:
+		for x in run.desk(s.id).evidence: if x.id == a.from_id: e = x
+	paper(e, r, false)
+	for who in a.to_ids: wire(a.pol, a.from_id, who)
 
 
 func _spots() -> Dictionary:
-	var few: bool = faces.size() <= 3
-	return {"truths": Rect2(104, 134, 572, 812), "suspects": Rect2(920, 280, 800, 370) if few else Rect2(744, 138, 1052, 800),
-		"state": Rect2(740, 912, 1080, 56), "stamp": Rect2(1060, 974, 460, 90)}
+	return {"evidence": Rect2(684, TOP - 10, 552, 752), "left": Rect2(38, TOP - 10, 456, 744), "right": Rect2(1426, TOP - 10, 458, 744),
+		"facts": Rect2(300, 76, 1040, 46), "slots": Rect2(66, 938, 1080, 90), "slot_yang": Rect2(66, 938, 460, 90), "slot_yin": Rect2(536, 938, 460, 90),
+		"state": Rect2(70, 884, 1320, 50), "stamp": Rect2(1390, 938, 430, 90)}
 
 
-## 够不够定案，选人的时候就说清楚，不等盖了印才揭晓
-func _tell() -> void:
-	var text := ""
-	if chosen == "":
-		if run.can_convict(): text = "点选一人，查看与之相关的真证。"
-		elif run.truth_list(true).is_empty(): text = "卷中尚无真证，无法给任何人定案。此局只能留下错案。"
-		else: text = "卷中真证尚不足以定案，此局只能留下错案。已得的真证会留待下一局。"
-	else:
-		var c: Dictionary = run.against(chosen)
-		var n: int = c.have.size()
-		text = "与此人相关的真证 [k]%d[/k] 条，" % n if n > 0 else "卷中没有与此人相关的真证，"
-		text += "[y]足以定案[/y]。" if c.enough else "尚不足以定案。此时盖印，即为错案。"
-	state.text = Words.fill("[center]%s[/center]" % text)
+func _any(pol: int) -> bool:
+	return run.truth_list(true).any(func(a): return a.pol == pol)
 
 
+func _brush(pol: int) -> void:
+	brush = pol
+	_tell()
+
+
+func _input_on(e: InputEvent, id: String) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and faces.has(id): choose(id)
+
+
+## 手里是哪一栏，就写哪一栏。再点同一个人，把名字涂掉
 func choose(id: String) -> void:
 	if _gone: return
-	chosen = id
-	for k in faces:
-		create_tween().tween_property(faces[k], "modulate", Color(1.08, 1.08, 1.08) if k == id else Color(0.42, 0.42, 0.47), 0.15)
-	# 朱笔圈住这个人
-	ring.visible = true
-	ring.position = faces[id].position - Vector2(50, 50)
-	create_tween().tween_method(Pal.uniform.bind(ring.material, "fill"), 0.0, 1.0, 0.28)
-	stamp.disabled = false
+	if not run.backed(brush, id): return note("没有%s真证经过%s，此栏不能写这个名字。" % [WORD[brush], run.people[id].name])
+	pick[brush] = "" if pick[brush] == id else id
+	var ring: TextureRect = rings[brush]
+	ring.visible = pick[brush] != ""
+	if ring.visible:
+		ring.position = boxes[id].position + faces[id].position + Vector2(FACE, FACE) / 2 - ring.size / 2
+		create_tween().tween_method(Pal.uniform.bind(ring.material, "fill"), 0.0, 1.0, 0.28)
+		if pick[-brush] == "" and _any(-brush) and (not coach or met("yang")): brush = -brush
 	_tell()
 	if coach: coach.refresh()
 
 
+## 盖下去会怎样，写名字的时候就说清楚
+func _tell() -> void:
+	for k in slots:
+		slots[k].text = "%s：%s" % [ROLE[k], run.people[pick[k]].name if pick[k] != "" else ("未写" if _any(k) else "无真证，只能空着")]
+		slots[k].mark(k == brush, TINT[k])
+	var empty: Array = [1, -1].filter(func(k): return pick[k] == "")
+	var text := "两栏俱已写定。盖印即结案，写错便是错案。"
+	if empty.size() == 2: text = "两栏俱空。此时盖印，案子悬而不结：真凶不变，真证留到下一局接着查。"
+	elif empty.size() == 1: text = "[k]%s[/k]一栏尚空。此时盖印，案子就此了结，漏掉的人不再追查。" % ROLE[empty[0]]
+	state.text = Words.fill(text)
+
+
 ## 教学用：这一步做到了没有
 func met(goal: String) -> bool:
-	return _gone if goal == "accused" else chosen != "" and run.against(chosen).enough
+	if goal == "accused": return _gone
+	var k := 1 if goal == "yang" else -1
+	return pick[k] != "" and pick[k] == run.culprit(k)
 
 
-func off(_goal: String) -> bool:
-	return chosen != "" and not run.against(chosen).enough
+func off(goal: String) -> bool:
+	if goal == "accused": return not (met("yang") and met("yin"))
+	var k := 1 if goal == "yang" else -1
+	return pick[k] != "" and not met(goal)
 
 
 func seal() -> void:
-	if _gone or chosen == "": return
+	if _gone: return
 	if coach and not coach.allows("accused"): return
 	_gone = true
 	stamp.visible = false
 	if coach:
 		coach.refresh()
 		coach.guide.rest()
-	var f: TextureRect = faces[chosen]
-	var s := Pal.ink(stage, "seal_guilty", Rect2(f.position + Vector2(40, 40), Vector2(230, 230)), Color.WHITE)
+	for who in [pick[1], pick[-1]] if pick[1] != pick[-1] else [pick[1]]:
+		if who != "": await _slam(who)
+	await wait(0.9)
+	done.emit(run.accuse(pick[1], pick[-1]))
+
+
+func _slam(who: String) -> void:
+	var at: Vector2 = boxes[who].position + faces[who].position
+	var s := Pal.ink(stage, "seal_guilty", Rect2(at + Vector2(18, 18), Vector2(180, 180)), Color.WHITE)
 	s.self_modulate = Pal.SEAL
 	s.z_index = 3
-	s.pivot_offset = Vector2(115, 115)
+	s.pivot_offset = Vector2(90, 90)
 	s.scale = Vector2.ONE * 3.0
 	s.rotation = -0.2
 	s.modulate = Color(1.5, 1.5, 1.5, 0.0)
 	var tw := create_tween()
 	tw.tween_property(s, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(s, "modulate:a", 1.0, 0.12)
-	tw.tween_callback(shake.bind(24.0))
-	tw.tween_callback(vfx.bind("burst", f.position + Vector2(150, 150), 640.0, 0.0, Pal.YANG * 1.5, 0.6))
-	tw.tween_interval(1.1)
+	tw.tween_callback(shake.bind(22.0))
+	tw.tween_callback(vfx.bind("burst", at + Vector2(FACE, FACE) / 2, 560.0, 0.0, Pal.YANG * 1.5, 0.6))
+	tw.tween_interval(0.35)
 	await tw.finished
-	done.emit(run.accuse(chosen))

@@ -19,6 +19,7 @@
 - `scripts/view/` 是画面：读事件流来演，不改规则。天平照 `duel.preview()` 摆，标尺、心劫、定印的预告照 `duel.forecast()` 写，所见就是落定的结果。
 - 随机只走 `core/seeded_rng.gd`。同种子加同操作，整局事件流必须逐条一致。
 - 数值在 `data/`，不写死在代码里。
+- 一桩案子的真凶由 `core/truth.gd` 照案子的种子抽，整桩案子不变；一局的种子只管发牌和次序。加案子只加一份 `data/case/*.json`，人物和痕迹共用 `people.json`。每种真相都必须推得出来：`tests/unit/test_case_run.gd` 会把所有真相和留痕的摆法过一遍，`tests/unit/test_record.gd` 会把每一篇判录拼一遍。
 
 ## 美术与排版（制作人定的规范）
 

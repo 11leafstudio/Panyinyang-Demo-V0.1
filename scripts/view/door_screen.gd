@@ -4,7 +4,7 @@ extends Screen
 
 const WHAT := {
 	"duel": ["对决", "胜出后，三选一获得新牌"],
-	"desk": ["勘案", "每得一条真证，首领的定印减少 2 枚"],
+	"desk": ["勘案", "每得一条真证，首领的定印减少 {truth_seals} 枚"],
 	"vault": ["经脉秘库", "无需交手，直接获得一件证物"],
 	"pawnshop": ["当铺", "以心劫换取新牌，或舍弃一张旧牌"],
 	"pavilion": ["香炉亭", "平复心劫，或恢复 1 点神识"]}
@@ -63,11 +63,11 @@ func _door(side: int, to: Dictionary) -> void:
 	if to.kind == "duel":
 		var names: Array = to.pool_ids.map(func(id): return run.foes[id].name)
 		title = "对决·" + " 或 ".join(names)
-	elif to.kind == "desk": title = "勘案·" + run.puzzle(to.puzzle_id).name
+	elif to.kind == "desk": title = "勘案·" + run.desk(to.scene_id).name
 	var x := 250.0 if side > 0 else 1170.0
 	Pal.slab(plate, Rect2(x, 868, 500, 128))
 	Pal.label(plate, title, Vector2(x + 30, 880), 29, Pal.HEAD, Pal.side(side), 440)
-	Pal.label(plate, w[1], Vector2(x + 30, 920), 22, Pal.UI, Pal.FROST, 440)
+	Pal.label(plate, Words.plain(w[1]), Vector2(x + 30, 920), 22, Pal.UI, Pal.FROST, 440)
 	var top: int = int(run.t.heart_max) - 1
 	var next := clampi(run.heart + side * int(run.t.door_heart), -top, top)
 	Pal.label(plate, "入门后，心劫由%s变为%s" % [_heart(run.heart) + (" " if run.heart != 0 else ""), _heart(next)] if next != run.heart else "心劫不再偏移", Vector2(x + 30, 954), 20, Pal.UI, Pal.DIM, 440)

@@ -19,6 +19,7 @@ func build() -> void:
 		l.modulate.a = 0.0
 		create_tween().tween_property(l, "modulate:a", 1.0, 0.5).set_delay(0.5 + (y - 786) / 60.0)
 		y += 46
-	Pal.rim(Pal.label(stage, "历经五道门，击败无常机傀，再凭真证指认真凶。", Vector2(0, 936), 24, Pal.UI, Pal.DIM, 1920, HORIZONTAL_ALIGNMENT_CENTER))
+	var open: int = run.known.size()
+	Pal.rim(Pal.label(stage, "此案尚未了结，真凶未变；卷中已有真证 %d 条。" % open if open > 0 else "真凶每案不同，也可能是同一人。历经五道门，击败无常机傀，再凭真证定案。", Vector2(0, 936), 24, Pal.UI, Pal.DIM, 1920, HORIZONTAL_ALIGNMENT_CENTER))
 	Pal.button(stage, "接案", Rect2(790, 986, 340, 64), func(): done.emit(null))
 

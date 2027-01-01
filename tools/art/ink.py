@@ -193,6 +193,7 @@ def seals():
     seal("落定", 150, 232, "seal_settle", 11, 92)
     seal("盖印", 150, 232, "seal_stamp", 12, 92)
     seal("凶", 260, 260, "seal_guilty", 14, 205, relief=True)
+    seal("定", 200, 200, "seal_case", 23, 132)
 
 
 def paper():

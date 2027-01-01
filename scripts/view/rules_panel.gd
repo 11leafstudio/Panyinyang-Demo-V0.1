@@ -1,6 +1,8 @@
 class_name RulesPanel
 extends Screen
-## 规则、探案与要诀。对决和勘案中随时能盖在上面翻看；序章打完时单独成一页，先看要诀。
+## 规则、探案、痕迹谱与要诀。对决和勘案中随时能盖在上面翻看；序章打完时单独成一页，先看要诀。
+
+const Tables := preload("res://scripts/tables.gd")
 
 var page := "rules"
 var close_word := "返回对决"
@@ -13,10 +15,10 @@ func build() -> void:
 	backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.97)
 	Hairline.corners(stage, Rect2(90, 120, 1740, 830), 40.0)
 	stage.add_child(body)
-	var x := 540
-	for t in [["rules", "对决"], ["case", "探案"], ["maxims", "要诀"]]:
-		tabs[t[0]] = Pal.button(stage, t[1], Rect2(x, 36, 240, 62), open.bind(t[0]))
-		x += 300
+	var x := 410
+	for t in [["rules", "对决"], ["case", "探案"], ["marks", "痕迹谱"], ["maxims", "要诀"]]:
+		tabs[t[0]] = Pal.button(stage, t[1], Rect2(x, 36, 230, 62), open.bind(t[0]))
+		x += 290
 	Pal.button(stage, close_word, Rect2(790, 976, 340, 64), func(): done.emit(null))
 	open(page)
 
@@ -28,6 +30,7 @@ func open(p: String) -> void:
 	match p:
 		"rules": _rules()
 		"case": _case()
+		"marks": _marks()
 		"maxims": _maxims()
 
 
@@ -63,9 +66,9 @@ func _entry(id: String, at: Vector2, gap: float, width: float) -> void:
 	Pal.rich(body, t.text, at + Vector2(gap, 0), 23, width)
 
 
-## 探案：左边是怎么查，右边是查到的东西有什么用
+## 探案：左边是怎么查，右边是怎么认出真凶
 func _case() -> void:
-	for side in [["查证", 160.0, ["term_desk", "term_clue", "term_stamp", "term_wrong"]], ["定案", 1010.0, ["term_truth", "term_proof", "term_verdict", "term_casebook"]]]:
+	for side in [["查证", 160.0, ["term_culprit", "term_desk", "term_trace", "term_stamp"]], ["定案", 1010.0, ["term_cross", "term_say", "term_verdict", "term_casebook"]]]:
 		Pal.label(body, side[0], Vector2(side[1], 156), 64, Pal.DISPLAY)
 		Hairline.rule(body, Vector2(side[1] + 150, 202), 590)
 		var y := 268.0
@@ -74,6 +77,28 @@ func _case() -> void:
 			Pal.label(body, t.name, Vector2(side[1], y), 30, Pal.HEAD)
 			Pal.rich(body, t.text, Vector2(side[1], y + 46), 24, 740)
 			y += 78.0 + Words.rows(t.text, 24, 740) * 42.0
+
+
+## 痕迹谱：横竖各三人，格子里是两人都留得下的那道痕迹。认出过的才写上
+func _marks() -> void:
+	var doc := Tables.doc("res://data/case/people.json")
+	Pal.label(body, "痕迹谱", Vector2(160, 156), 64, Pal.DISPLAY)
+	Pal.label(body, "已认出 %d / %d" % [main.marks.size(), doc.marks.size()], Vector2(162, 246), 24, Pal.UI, Pal.DIM)
+	Pal.rich(body, "每道痕迹，左右两列各有一人留得下。连对一条线，便录入此谱，往后的案子同样适用。", Vector2(162, 300), 24, 330)
+	var at := {}
+	var n := {"left": 0, "right": 0}
+	for p in doc.people:
+		var i: int = n[p.wing]
+		n[p.wing] += 1
+		at[p.id] = i
+		var c := Vector2(600, 326 + i * 200) if p.wing == "left" else Vector2(840 + i * 300, 142)
+		Pal.pic(body, Pal.tex(p.face), Rect2(c, Vector2(128, 128)))
+		Pal.label(body, p.name, c + Vector2(-60, 128), 24, Pal.HEAD, Pal.FROST, 248, HORIZONTAL_ALIGNMENT_CENTER)
+	for m in doc.marks:
+		var r := Rect2(778 + at[m.right_id] * 300, 326 + at[m.left_id] * 200, 252, 150)
+		var got: bool = main.marks.has(m.id)
+		Hairline.corners(body, r, 20.0, Color(Pal.DIM, 0.6 if got else 0.25))
+		Pal.label(body, m.name if got else "未识", Vector2(r.position.x, r.get_center().y - 24), 32 if got else 24, Pal.HEAD if got else Pal.SERIF, Pal.FROST if got else Color(Pal.DIM, 0.5), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _maxims() -> void:

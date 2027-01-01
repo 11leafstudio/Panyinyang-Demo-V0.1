@@ -1,5 +1,6 @@
 extends SceneTree
 ## 整局胜率：godot --headless --path . -s tests/sim/runs.gd -- [局数]
+## 门：1 一路阳门，-1 一路阴门，0 随机，2 两处现场都查
 const RunBot := preload("res://tests/runbot.gd")
 
 func _initialize() -> void:
@@ -7,7 +8,7 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: n = int(args[0])
 	for level in [0, 1, 2]:
-		for door in [1, -1, 0]:
+		for door in [1, -1, 0, 2]:
 			var ends := {}
 			var turns := 0
 			for s in n:

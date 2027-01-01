@@ -5,8 +5,8 @@
 {"id":"maxim_swap","name":"阴阳交替","part":"对决要诀","text":"倾覆[y]阳侧[/y]之敌，心劫偏[n]阴[/n]；反之偏[y]阳[/y]。交替应战，可相互抵消。"},
 {"id":"maxim_haste","name":"速战速决","part":"对决要诀","text":"每过 5 回合，敌方施压 +1。拖延越久，越难倾覆。"},
 {"id":"maxim_burst","name":"失控收官","part":"对决要诀","text":"神识有限，失控宜留作最后一击。"},
-{"id":"maxim_ask","name":"先看所问","part":"探案要诀","text":"先读[y]红线[/y]与[n]银线[/n]各问什么，再比对证物与人物。"},
-{"id":"maxim_sure","name":"宁缺毋滥","part":"探案要诀","text":"没有把握的一问可以留空。连错一条，心劫加剧 {wrong_heart}。"},
-{"id":"maxim_truth","name":"真证破印","part":"探案要诀","text":"每条真证，都会在首领战开场先破 {truth_seals} 枚定印。"},
-{"id":"maxim_door","name":"换门再查","part":"探案要诀","text":"真证跨局保留。下一局改走另一侧的门，可勘察另一处现场。"}
+{"id":"maxim_sort","name":"先分两问","part":"探案要诀","text":"先认出哪件证物关乎[y]死因[/y]，哪件用来[n]作伪[/n]，再比对痕迹。"},
+{"id":"maxim_sure","name":"宁缺毋滥","part":"探案要诀","text":"没有把握的一问可以不连。连错一条，心劫加剧 {wrong_heart}。"},
+{"id":"maxim_cross","name":"两处都查","part":"探案要诀","text":"同色的两条真证交于一人，他便是真凶。只查一处，须凭口供分辨。"},
+{"id":"maxim_truth","name":"真证破印","part":"探案要诀","text":"每条真证，都会在首领战开场先破 {truth_seals} 枚定印。"}
 ]}

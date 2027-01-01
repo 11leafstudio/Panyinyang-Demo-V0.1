@@ -60,6 +60,6 @@ jobs:
         run: |
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yang | tee yang.log
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yin skip | tee yin.log
-          grep -q "ending=end_yang .*ok" yang.log
-          grep -q "ending=end_yin .*ok" yin.log
+          grep -qE "ending=end_(both|alone) .*ok" yang.log
+          grep -qE "ending=end_(both|alone) .*ok" yin.log
           ! grep -E "SCRIPT ERROR|Parse Error" yang.log yin.log
