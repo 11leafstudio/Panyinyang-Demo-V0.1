@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // 宣纸：纸纹平铺，四边撕成毛边，靠边略深。size 是像素尺寸。
-uniform sampler2D paper : repeat_enable, filter_linear;
+uniform sampler2D paper : source_color, repeat_enable, filter_linear;
 uniform sampler2D noise : repeat_enable, filter_linear;
 uniform vec2 size = vec2(400.0, 300.0);
 uniform float rough = 8.0;

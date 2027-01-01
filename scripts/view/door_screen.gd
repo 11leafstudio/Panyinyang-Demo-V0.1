@@ -54,7 +54,9 @@ func _door(side: int, to: Dictionary) -> void:
 	swirl.mouse_filter = Control.MOUSE_FILTER_STOP
 	swirl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	plate.add_child(swirl)
-	Pal.plaque(plate, "阳门" if side > 0 else "阴门", Vector2(r.position.x + (-122 if side > 0 else r.size.x + 122), 660), 104, Pal.side(side))
+	# 匾挂在门的外侧。窗口偏方时两边会被裁掉，往里让一点
+	var cut := -plate.position.x / plate.scale.x + 92.0
+	Pal.plaque(plate, "阳门" if side > 0 else "阴门", Vector2(maxf(270.0, cut) if side > 0 else minf(1686.0, 1920.0 - cut), 660), 104, Pal.side(side))
 	var w: Array = WHAT[to.kind]
 	var title: String = w[0]
 	if to.kind == "duel":
