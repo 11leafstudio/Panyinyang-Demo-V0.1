@@ -2,9 +2,10 @@ class_name DuelScreen
 extends Screen
 ## 天平对决。规则全在 core/duel.gd；这里只负责摆牌，再照事件流把结果演出来。
 ## 左上是自己，右上是敌方，正上方的标尺写着本回合的目标。
-## 传了 lesson 就是序章的教学对决，由 Lesson 一步步带着打。
+## 传了 lesson 就是序章的教学对决，由 Lesson 一步步带着打；传了 trial 就是动作台的试牌，写的是哪张牌。
 
 const Advisor := preload("res://core/advisor.gd")
+const Trial := preload("res://scripts/trial.gd")
 const SLOT_POS := [Vector2(794, 742), Vector2(960, 742), Vector2(1126, 742)]
 const PIVOT := Vector2(960, 272)
 const FORM_ART := {0: "hero_calm", 1: "hero_yang", -1: "hero_yin"}
@@ -15,6 +16,7 @@ const IDLE := 20.0                 ## 多久没出牌，“指点”就亮一亮
 var run
 var foe_id := ""
 var lesson := {}
+var trial := ""
 var coach: Lesson
 var d                              ## core/duel.gd
 var cursor := 0
@@ -35,6 +37,7 @@ var cards: Array = []
 var slot_cards: Array = [null, null, null]
 var slot_pics: Array = []
 var slot_notes: Array = []         ## 槽底下的小字：这张牌眼下是哪种用法
+var slot_inks: Array = []          ## 小字底下垫的一笔墨
 var heart_bar := HeartBar.new()
 var spirit_row: SpiritRow
 var form_note: Label
@@ -62,7 +65,10 @@ func build() -> void:
 	backdrop(load("res://assets/03_Stages_and_Scenes/%s.webp" % place), 0.55 if boss else 0.18, place != "shop")
 	bands(230.0, 330.0)
 	cursor = run.log.size()
-	d = run.start_duel(foe_id) if lesson.is_empty() else run.start_lesson(lesson)
+	if trial != "": run.duel = Trial.new(run, trial)
+	elif lesson.is_empty(): run.start_duel(foe_id)
+	else: run.start_lesson(lesson)
+	d = run.duel
 	shown_pol = d.pol
 	var f: Dictionary = d.foe
 	hero = _actor(FORM_ART[0], Vector2(300, 862), 590, 1, 1, 0)
@@ -80,11 +86,23 @@ func build() -> void:
 		gauge.taiji = lesson.show.has("taiji")
 		for x in [mark, dial]: x.visible = lesson.show.has("gua")
 
+	if trial != "": _trial_tools()
 	hero.enter()
 	await foe.enter()
 	if coach: await banner(lesson.name, Pal.FROST, 0.5, "序章")
 	elif d.seals < int(f.seals): await _show_truths(int(f.seals) - d.seals)
 	await _play()
+
+
+## 试牌时多出来的几颗钮：拨心劫，和换一张牌试
+func _trial_tools() -> void:
+	for p in [1, -1]:
+		Pal.button(stage, "心劫向%s 1" % Pal.side_name(p), Rect2(48 if p > 0 else 262, 246, 200, 52), func():
+			if busy: return
+			d.lean(p)
+			heart_bar.show_value(d.heart)
+			_update(), 24)
+	Pal.button(stage, "换一张牌", Rect2(48, 914, 334, 60), func(): if not busy: done.emit(false))
 
 
 func _actor(art: String, pos: Vector2, h: float, facing: int, pol: int, lift: float) -> Actor:
@@ -162,6 +180,8 @@ func _build_table() -> void:
 		slot_pics.append(s)
 	stage.add_child(hand_box)
 	for i in 3:
+		slot_inks.append(Pal.ink(stage, "stroke_s", Rect2(SLOT_POS[i] + Vector2(-112, 38), Vector2(238, 38)), Color(Pal.INK, 0.95)))
+		slot_inks[i].z_index = 6
 		slot_notes.append(Pal.label(stage, "", SLOT_POS[i] + Vector2(-110, 42), 22, Pal.BOLD, Pal.YIN, 220, HORIZONTAL_ALIGNMENT_CENTER))
 		Pal.rim(slot_notes[i], 14).z_index = 6      # 压在槽里那张牌的下沿
 	mark.position = Vector2(478, 640)
@@ -352,6 +372,7 @@ func _update() -> void:
 	for i in 3:
 		slot_pics[i].modulate = Color(0.35, 0.35, 0.4) if i == d.jammed else Color.WHITE
 		slot_notes[i].text = _use(i, v.result)
+		slot_inks[i].visible = slot_notes[i].text != ""
 		slot_notes[i].add_theme_color_override("font_color", Pal.side(d.cards[d.slots[i].id].pol) if d.slots[i] != null else Pal.FROST)
 	_weigh()
 	quirk.modulate.a = 0.35 if d.slots.any(func(x): return x != null and d.cards[x.id].effect == "unlock") else 1.0
@@ -515,6 +536,7 @@ func _spots() -> Dictionary:
 
 ## 正式一局里第一次遇到的东西，各讲一次。
 func _first_sights() -> void:
+	if trial != "": return
 	await teach("tip_gua")
 	await teach("tip_tools")
 	if d.slots.any(func(x): return x != null): await teach("tip_stay")
