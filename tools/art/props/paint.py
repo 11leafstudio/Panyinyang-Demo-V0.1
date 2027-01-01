@@ -1,4 +1,4 @@
-"""当票和账本的纸面：旧纸底、栏线、毛笔字、朱印，贴到三维底稿上。
+"""当票、账本、戏单、画像的纸面：旧纸底、栏线、毛笔字、朱印，贴到三维底稿上。
 
 用法：paint.py 输出目录 行书字体 思源宋体（可变字重）
 """
@@ -7,9 +7,10 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 OUT, ZM, SERIF = sys.argv[1:4]
+ART = Path(__file__).resolve().parents[3] / "assets"
 
 def noise(w, h, cell, seed=0):
     r = np.random.default_rng(seed)
@@ -106,8 +107,73 @@ def page(path, seed=21):
         column(im, "".join(r.choice(words) for _ in range(n)), ZM, 92, 56 + c * 112, 120, 104, (40, 34, 34))
     im.save(path)
 
+def tear(v):
+    """戏单撕口离左边多远（占纸宽几成），v 是从下往上。bill.py 照着它剪"""
+    return 0.120 + 0.034 * np.sin(v * 9.0 + 0.4) + 0.020 * np.sin(v * 23.0 + 1.0) + 0.012 * np.sin(v * 61.0) + 0.006 * np.sin(v * 149.0)
+
+def bill(path):
+    """半张戏单：右边是今晚的戏，左边明晚那半截撕走了，只剩半边字"""
+    W, H = 940, 1240
+    im = old_paper(W, H, base=(190, 204, 196), stain=(104, 112, 100), edge=52, seed=31)
+    d = ImageDraw.Draw(im)
+    deep, ink = (44, 74, 82), (24, 26, 30)
+    d.rectangle((-20, 62, W - 62, H - 62), outline=deep, width=9)
+    d.rectangle((-20, 82, W - 82, H - 82), outline=deep, width=3)
+    d.line((0, 252, W - 82, 252), fill=deep, width=5)
+    f = ImageFont.truetype(ZM, 150)
+    d.text((540, 168), "长桥灯会", font=f, fill=deep, anchor="mm")
+    for x in (322, 690): d.line((x, 252, x, H - 82), fill=deep, width=3)
+    column(im, "今晚", ZM, 150, 774, 350, 136, (168, 34, 38))
+    column(im, "末折灭灯", SERIF, 58, 774, 700, 84, ink)
+    column(im, "无面戏", ZM, 330, 506, 424, 292, ink)
+    column(im, "班主", SERIF, 50, 264, 330, 64, deep)
+    column(im, "刀客　无名", SERIF, 50, 264, 540, 64, ink)
+    column(im, "提线", SERIF, 50, 264, 930, 64, deep)
+    column(im, "四人", SERIF, 50, 264, 1060, 60, ink)
+    column(im, "明晚", ZM, 260, 120, 420, 250, ink)
+    column(im, "判官", ZM, 260, 120, 940, 230, ink)
+    seal(im, "长桥灯会", 774, 1096, 74)
+    a = np.asarray(im).astype(float)          # 撕口露出发白的纸芯
+    y, x = np.mgrid[0:H, 0:W]
+    k = np.clip(1 - (x / W - tear(1 - y / H)) / (0.022 + 0.014 * noise(W, H, 14, 8)), 0, 1)[..., None] * 0.9
+    Image.fromarray((a * (1 - k) + np.array([232, 236, 228.]) * k).astype("uint8")).save(path)
+
+FACES = {"songstress": (590, 58, 770, 300), "monk": (968, 424, 1136, 650), "coroner": (968, 72, 1136, 298), "judge": (186, 412, 378, 670), "blank": (206, 50, 374, 276)}
+
+def portrait(path, who, word, seed):
+    """照口述画下的人像：原画像去色，洇进旧纸。blank 那张没有五官"""
+    W, H = 640, 860
+    im = old_paper(W, H, base=(226, 214, 186), stain=(140, 104, 66), edge=44, seed=seed)
+    src = Image.open(ART / "02_Characters_and_Enemies/portraits.webp").convert("L").crop(FACES[who])
+    if who == "blank":
+        m = Image.new("L", src.size, 0)
+        ImageDraw.Draw(m).ellipse((48, 66, 116, 152), fill=255)
+        src.paste(206, (0, 0), m.filter(ImageFilter.GaussianBlur(2.5)))
+    w, h = 520, 700
+    face = np.asarray(ImageOps.fit(src, (w, h), Image.LANCZOS).filter(ImageFilter.UnsharpMask(3, 120, 2))).astype(float) / 255
+    y, x = np.mgrid[0:h, 0:w]
+    r = np.hypot((x / w - 0.5) / 0.52, (y / h - 0.47) / 0.54) + (noise(w, h, 90, seed + 3) - 0.5) * 0.35 + (noise(w, h, 22, seed + 4) - 0.5) * 0.12
+    k = (np.clip((1.0 - r) / 0.30, 0, 1) * (1 - np.clip(face * 1.25 - 0.06, 0, 1)) * 0.96)[..., None]
+    a = np.asarray(im).astype(float)
+    a[60:60 + h, 60:60 + w] = a[60:60 + h, 60:60 + w] * (1 - k) + np.array([22, 24, 30.]) * k
+    im = Image.fromarray(a.clip(0, 255).astype("uint8"))
+    ImageDraw.Draw(im).rectangle((26, 26, W - 26, H - 26), outline=(60, 52, 48), width=5)
+    column(im, word, ZM, 74, W - 74, 92, 70, (34, 30, 32))
+    seal(im, "长桥灯会", 92, H - 92, 48)
+    if who == "blank":
+        for p in ([(190, 300), (190, 236), (254, 236)], [(386, 236), (450, 236), (450, 300)], [(450, 470), (450, 534), (386, 534)], [(254, 534), (190, 534), (190, 470)]): ImageDraw.Draw(im).line(p, fill=(64, 160, 178), width=7)
+    im.save(path)
+
+def moon(path):
+    """戏台上的画幕：桥景里那轮月，画在旧绢上"""
+    a = Image.open(ART / "03_Stages_and_Scenes/stage_bridge.webp").convert("L").crop((560, 20, 1060, 358))
+    ImageOps.colorize(a, (38, 32, 28), (226, 210, 176), mid=(128, 112, 90)).save(path)
+
 if __name__ == "__main__":
     Path(OUT).mkdir(parents=True, exist_ok=True)
     ticket(f"{OUT}/t_ticket.png")
     strip(f"{OUT}/t_strip.png")
     page(f"{OUT}/t_page.png")
+    bill(f"{OUT}/t_bill.png")
+    for who, word, seed in (("songstress", "其七", 41), ("monk", "廿三", 43), ("coroner", "卅一", 47), ("judge", "六十", 53), ("blank", "百人", 59)): portrait(f"{OUT}/t_{who}.png", who, word, seed)
+    moon(f"{OUT}/t_moon.png")
