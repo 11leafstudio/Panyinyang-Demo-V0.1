@@ -17,7 +17,7 @@ const YANG := 1
 const YIN := -1
 ## 一场对决里会变的东西。推演（forecast）靠它存档、退回。
 const STATE := ["seals", "pol", "carry", "push", "heart", "spirit", "form", "form_left", "turn", "draw_pile", "hand",
-	"discard", "slots", "jammed", "over", "strain", "pledged", "grown", "voids", "_calm", "_ease", "_bonus_draw", "_overturned", "_fury", "_still", "_plain"]
+	"discard", "slots", "jammed", "over", "strain", "pledged", "grown", "voids", "last_gua", "_calm", "_ease", "_bonus_draw", "_overturned", "_fury", "_still", "_plain"]
 ## 点击可以换用法的牌，各有几种：面具两面；铜钱卦挑后三回合里的哪一回合
 const TURNS := {"flip": 2, "void": 3}
 
@@ -48,6 +48,7 @@ var over := ""               ## "" / "win" / "lose"
 var pledged := 0             ## 活当押下的神识，获胜时赎回
 var grown: Dictionary        ## 越打越重的牌各长了多少，整局累计
 var voids: Array = []        ## 铜钱卦挑中的回合：敌方到那时不施压
+var last_gua := ""           ## 上回合成的卦，半张戏单能让它再生效一次
 
 var _calm := 0               ## 连着用了几回合太极
 var _ease := 0               ## 敌方下回合少压多少：坎卦减，当票反过来加
@@ -178,7 +179,7 @@ func preview() -> Dictionary:
 		yang = yang or x.p == YANG
 		yin = yin or x.p == YIN
 	var gua := _gua(list)
-	tilt += (YANG if yang else YIN) * power(gua, "lean")      # 乾与坤：三张同色，再压一把
+	tilt += press(gua) + press(encore())
 	return {"tilt": tilt, "push": now_push, "chips": list, "gua": gua, "result": _judge(tilt, yang and yin)}
 
 
@@ -214,6 +215,16 @@ func ahead() -> Dictionary:
 func power(gua: String, effect := "") -> int:
 	if gua == "" or effect not in ["", trigrams[gua].effect]: return 0
 	return int(trigrams[gua].amount) * (int(t.sign_times) if signs.has(gua) else 1)
+
+
+## 乾与坤：往自己那一侧再压一把，带正负号
+func press(gua: String) -> int:
+	return power(gua, "lean") * (YIN if gua == "" or trigrams[gua].lines[0] == "0" else YANG)
+
+
+## 半张戏单在卦槽里：上回合成的那一卦，这回合再生效一次。没有就是空的
+func encore() -> String:
+	return last_gua if _count("encore") > 0 else ""
 
 
 func _judge(tilt: int, both: bool) -> String:
@@ -257,7 +268,10 @@ func settle() -> void:
 	var used: Array = []
 	for s in slots:
 		if s != null: used.append(s.id)
-	log.push("settle", {"tilt": v.tilt, "result": v.result, "used": used, "gua": v.gua})
+	var again := encore()
+	var gain := func(effect: String) -> int: return power(v.gua, effect) + power(again, effect)
+	log.push("settle", {"tilt": v.tilt, "result": v.result, "used": used, "gua": v.gua, "again": again})
+	last_gua = v.gua
 	var was := seals
 	_still = _count("still") > 0
 	_plain = _count("unlock") > 0
@@ -265,18 +279,18 @@ func settle() -> void:
 	carry = v.tilt
 	_calm = _calm + 1 if v.result == "taiji" else 0
 	match v.result:
-		"overturn": _overturn(v.tilt, used, power(v.gua, "strike"))
+		"overturn": _overturn(v.tilt, used, gain.call("strike"))
 		"taiji":
-			_break(int(t.taiji_seals) + power(v.gua, "light"), "taiji")
+			_break(int(t.taiji_seals) + gain.call("light"), "taiji")
 			if form == 0: _move_heart(-signi(heart) * mini(absi(heart), int(t.taiji_calm)))
 		"struck":
 			carry = 0
 			log.push("struck", {"pol": pol})
 			_move_heart(pol * int(t.struck_heart))
-		"carry": carry += signi(carry) * power(v.gua, "hold")
-	_ease = power(v.gua, "ease") - 2 * _count("debt")
-	_bonus_draw += power(v.gua, "draw")
-	if over == "": _trade(power(v.gua, "trade"))
+		"carry": carry += signi(carry) * gain.call("hold")
+	_ease = gain.call("ease") - 2 * _count("debt")
+	_bonus_draw += gain.call("draw")
+	if over == "": _trade(gain.call("trade"))
 	if over == "": _after(used, v.tilt)
 	if over == "" and quirk() == "swap" and seals < was:
 		pol = -pol

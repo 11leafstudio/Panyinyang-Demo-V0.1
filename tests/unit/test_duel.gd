@@ -411,6 +411,40 @@ func test_clock_runs_two_turns() -> void:
 
 
 ## 给建议时不去动留在槽里的牌；乱码也只封空着的槽
+## 半张戏单：上回合成的卦，这回合再生效一次；上回合没有成卦，就只是一张重 1 的阴牌
+func test_bill_plays_the_last_gua_again() -> void:
+	# 上回合 → 这回合打什么，多得什么
+	var d = _duel(["redline", "silvernet", "silvernet", "ev_bill", "burnseal"], {"pol": -1, "push": [0], "limit": 4}, 0, 3, [])
+	_put(d, ["redline", "silvernet", "silvernet"])
+	d.settle()
+	expect_eq(d.last_gua, "gua_zhen")
+	d.hand = ["ev_bill", "burnseal", "fanslash"]
+	d.carry = 2
+	_put(d, ["burnseal", "ev_bill"])
+	expect_eq([d.encore(), d.preview().gua, d.preview().result], ["gua_zhen", "", "overturn"])
+	expect_eq(d.forecast().broken, 5, "倾覆 3，震再加 2")
+	d.take_back(1)
+	expect_eq([d.encore(), d.forecast().broken], ["", 3], "收回戏单，震也跟着没了")
+	_put_at(d, "ev_bill", 2)
+	d.settle()
+	expect_eq(d.last_gua, "", "这回合没有成卦")
+	d.hand = ["ev_bill"]
+	_put(d, ["ev_bill"])
+	expect_eq([d.encore(), d.preview().tilt - d.carry - d.push], ["", -1])
+	# 乾卦再来一次，仍往阳侧压；有卦签照样加倍，与这回合自己的卦一并生效
+	d = _duel(["redline", "redline", "redline"], {"push": [0], "limit": 30}, 0, 3, ["gua_qian"])
+	_put(d, ["redline", "redline", "redline"])
+	d.settle()
+	d.hand = ["silvernet", "silvernet", "ev_bill"]
+	d.carry = 0
+	_put(d, ["silvernet", "silvernet", "ev_bill"])
+	expect_eq([d.preview().gua, d.preview().tilt], ["gua_kun", -3 - 2 + 4])
+
+
+func _put_at(d, id: String, slot: int) -> void:
+	expect_true(d.place(d.hand.find(id), slot), "放不上 " + id)
+
+
 func test_kept_cards_hold_their_slot() -> void:
 	for s in range(1, 13):
 		var d = Duel.new(Log.new(), Rng.new(s), Tables.tuning(), Tables.table("res://data/cards/cards.json"), {"id": "t", "pol": -1, "seals": 9, "limit": 9, "push": [1], "quirk": "jam"}, ["ev_stone", "redline", "silvernet", "redline", "silvernet"], 0, 3)
