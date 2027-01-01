@@ -22,12 +22,13 @@ static func _how(d, f: Dictionary, names: String) -> String:
 
 static func _why(d, f: Dictionary) -> String:
 	var at := Words.amount(f.heart)
-	if f.over == "win": return "此击破尽定印，赢得对决。"
+	if f.over == "win": return "此击破尽定印，赢得对决%s。" % ("，并返还 %d 点神识" % (f.spirit - d.spirit) if f.spirit > d.spirit else "")
 	if f.form != 0 and d.form == 0: return "落定后将进入失控，神识减 1。"
 	if d.form != 0 and f.form == 0 and f.result == "overturn": return "失控随之解除，心劫归零。"
 	if f.result == "carry":
 		var gap: int = d.limit() - absi(f.carry + f.push) if f.form != 0 else d.limit() + d.pol * (f.carry + f.push)
 		return "下回合敌方施压后，距倾覆尚差 %d。" % gap if gap > 0 else "下回合敌方施压后，天平即已越线。"
+	if f.strain > 0: return "连用太极，敌方下回合施压 +%d。" % f.strain
 	if absi(f.heart) >= 4: return "心劫将至%s，下回合宜以太极回落。" % at
 	return "心劫将至%s，仍属安全。" % at if f.heart != 0 else "心劫恰好归零。"
 

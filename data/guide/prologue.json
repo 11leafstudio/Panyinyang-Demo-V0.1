@@ -65,6 +65,6 @@
   {"turn":2,"title":"爆发","focus":["hand","slots","gauge"],"at":[56,470],
    "goal":{"broken":5},"play_ids":["burnseal","fanslash","redline"],
    "text":"超出倾覆线 {overturn_extra} 点，再额外击破 1 枚。\n置入全部[y]阳牌[/y]。",
-   "ready":"落定，共击破 5 枚定印。","ready_focus":["settle","gauge","seals"]}
+   "ready":"落定，击破剩余的 5 枚定印。\n失控期间以倾覆制胜，返还 {form_refund} 点神识。","ready_focus":["settle","gauge","seals"]}
  ]}
 ]}

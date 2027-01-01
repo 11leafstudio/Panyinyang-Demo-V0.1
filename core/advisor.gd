@@ -70,6 +70,7 @@ static func score(d, f: Dictionary) -> float:
 		## 余势值多少，看下回合开场时还差几点越线：差 3 点以内就比当场取太极划算
 		var short: int = d.limit() + d.pol * (f.carry + f.push)
 		s += 2.0 * absi(f.tilt) if d.form != 0 else 36.0 - 4.8 * short
+	s -= 4.8 * f.strain
 	if f.form != 0 and d.form == 0: s -= 45.0 if f.spirit > 0 else 300.0
 	elif f.form == 0: s -= DREAD[absi(f.heart)]
 	return s
