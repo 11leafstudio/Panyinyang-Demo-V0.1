@@ -38,7 +38,7 @@ func build() -> void:
 
 
 func _spots() -> Dictionary:
-	return {"left": on_plate(Rect2(232, 516, 536, 492)), "right": on_plate(Rect2(1152, 516, 536, 492)), "heart": on_plate(Rect2(800, 408, 320, 92))}
+	return {"left": on_plate(Rect2(186, 500, 582, 508)), "right": on_plate(Rect2(1152, 500, 620, 508)), "heart": on_plate(Rect2(790, 392, 340, 90))}
 
 
 func _heart(v: int) -> String:
