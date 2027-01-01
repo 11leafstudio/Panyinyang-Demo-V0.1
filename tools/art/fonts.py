@@ -36,6 +36,12 @@ o.hinting = False
 s = subset.Subsetter(o)
 s.populate(unicodes=[ord(c) for c in chars])
 s.subset(f)
+# 各家字体的行高不一样。统一成一种，换字体时版面不会跟着动：字身居中，上下留白相同
+low = 880 - f['OS/2'].sTypoAscender
+up, down = 1160 - low, 288 + low
+f['hhea'].ascent, f['hhea'].descent, f['hhea'].lineGap = up, -down, 0
+f['OS/2'].usWinAscent, f['OS/2'].usWinDescent = up, down
+f['OS/2'].sTypoAscender, f['OS/2'].sTypoDescender, f['OS/2'].sTypoLineGap = up, -down, 0
 for n in f['name'].names:
     if n.nameID in (1, 4, 16):
         n.string = label

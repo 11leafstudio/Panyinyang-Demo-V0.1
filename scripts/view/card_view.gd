@@ -49,7 +49,7 @@ static func make(card: Dictionary, can_drag := true) -> CardView:
 		art.material = Pal.shader("res://shaders/card.gdshader", {"noise": Pal.NOISE, "size": BOX, "ink_from": 0.48 if card.text != "" else 0.62, "seed": fposmod(card.id.hash() * 0.013, 1.0)})
 	v.drop = Pal.ink(v, "blot", Rect2(-12, -12, 104, 104), Color(Pal.INK, 0.94))
 	v.drop.show_behind_parent = true
-	v.num = Pal.label(v, "＝" if card.effect == "echo" else str(int(card.weight)), Vector2(0, 2), 58, Pal.BOLD, Color.WHITE, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	v.num = Pal.label(v, "=" if card.effect == "echo" else str(int(card.weight)), Vector2(0, 2), 58, Pal.BOLD, Color.WHITE, 80, HORIZONTAL_ALIGNMENT_CENTER)
 	var low: bool = card.text == ""
 	v.line = 322.0 if low else 272.0
 	v.words.append(Pal.label(v, card.name, Vector2(24, v.line - 56), 48 if card.name.length() < 5 else 44, Pal.DISPLAY, fg))
