@@ -401,7 +401,7 @@ func _spots() -> Dictionary:
 		"goal": gauge.zone(-d.pol), "gauge": Rect2(500, 14, TiltGauge.W, 152),
 		"seals": Rect2(seal_row.position + Vector2(-78, -8), Vector2(1868 - seal_row.position.x + 90, 54)),
 		"hand": Rect2(left - 6, 662, (960 - left) * 2 + 12, 440), "slots": Rect2(708, 662, 504, 160),
-		"heart": Rect2(36, 106, 486, 124), "spirit": Rect2(36, 70, 330, 44), "form": Rect2(36, 224, 470, 76),
+		"heart": Rect2(36, 113, 486, 118), "vitals": Rect2(36, 72, 486, 159), "form": Rect2(36, 224, 470, 76),
 		"settle": Rect2(1580, 856, 188, 216), "next": Rect2(1620, 160, 258, 44),
 		"quirk": Rect2(1360, 198, 520, 74), "tools": Rect2(38, 976, 356, 84)}
 

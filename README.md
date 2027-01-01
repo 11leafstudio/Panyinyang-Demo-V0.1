@@ -4,7 +4,7 @@
 
 ## 怎么玩
 
-- **网页直接玩**：https://11leafstudio.github.io/Panyinyang-Demo-V0.1/ 。用电脑浏览器，第一次打开要下载约 35 MB。
+- **网页直接玩**：https://11leafstudio.github.io/Panyinyang-Demo-V0.1/ 。用电脑浏览器，第一次打开要下载约 40 MB。
 - **用源码**：装 [Godot 4.8 标准版](https://godotengine.org/download)，导入本文件夹的 `project.godot`，按 F5。
 - **用试玩包**：Windows 双击 `Panyinyang.exe`；Mac 解压后右键点应用，选“打开”。
 

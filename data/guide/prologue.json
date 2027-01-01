@@ -35,7 +35,7 @@
    "text":"此敌向[n]阴侧[/n]施压，倾覆线在[y]阳侧[/y]。\n置入[y]阳牌[/y]，完成倾覆。",
    "wrong":"[n]阴牌[/n]会使天平偏向敌方一侧。\n点击卦槽中的牌，即可收回。",
    "ready":"每次倾覆，[k]心劫[/k]会向同一侧偏移 {overturn_heart}。\n落定后，心劫由[y]阳 2[/y] 升至[y]阳 4[/y]。","ready_focus":["settle","gauge","heart"]},
-  {"turn":2,"title":"失控","focus":["heart","spirit"],"at":[56,256],
+  {"turn":2,"title":"失控","focus":["vitals"],"at":[56,256],
    "text":"心劫抵达任意一端，便会[k]失控[/k]，\n损失 1 点[k]神识[/k]；神识耗尽仍失控，即告落败。\n若此时再次倾覆，心劫将抵达[y]阳 6[/y]。"},
   {"turn":2,"title":"太极","focus":["push","hand","slots","gauge"],"at":[56,420],
    "goal":{"result":"taiji"},"play_ids":["burnseal","silvernet"],
