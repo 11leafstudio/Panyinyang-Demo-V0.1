@@ -11,6 +11,8 @@
 {"id":"taiji_seals","name":"太极击破几枚定印","value":1},
 {"id":"taiji_calm","name":"太极后心劫回落几格","value":1},
 {"id":"taiji_press","name":"连着用太极，敌方下一回合施压加几点","value":1},
+{"id":"long_turn","name":"第几回合起，敌方每回合都让心劫向它那侧偏移一格","value":6},
+{"id":"sign_times","name":"有卦签的卦，效果乘以几","value":2},
 {"id":"struck_heart","name":"失衡后心劫偏移几格","value":3},
 {"id":"door_heart","name":"过一道门心劫偏移几格","value":1},
 {"id":"wrong_heart","name":"指认错误一次心劫加剧几格","value":2},

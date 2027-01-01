@@ -1,9 +1,9 @@
 {"lessons": [
 {"id":"lesson_overturn","name":"其一·倾覆","foe_id":"inkmite","heart":0,"show":[],
  "foe":{"name":"墨蛉·残影","pol":1,"seals":6,"limit":5,"push":[1,2,1],"quirk":""},
- "turn1_ids":["abacus","jadewall","silvernet","fanslash","redline"],
- "turn2_ids":["jadewall","jadewall","silvernet","burnseal","fanslash"],
- "turn3_ids":["abacus","jadewall","fanslash","redline","burnseal"],
+ "hand_ids":[["abacus","jadewall","silvernet","fanslash","redline"],
+  ["jadewall","jadewall","silvernet","burnseal","fanslash"],
+  ["abacus","jadewall","fanslash","redline","burnseal"]],
  "steps":[
   {"turn":1,"title":"出牌","focus":["push","hand","slots","gauge"],"at":[56,420],"show":true,
    "goal":{"result":"overturn"},"play_ids":["abacus","jadewall","silvernet"],
@@ -26,9 +26,9 @@
  ]},
 {"id":"lesson_taiji","name":"其二·太极","foe_id":"talisman","heart":2,"show":["heart","taiji"],
  "foe":{"name":"符纸数据灵·残影","pol":-1,"seals":7,"limit":5,"push":[2,2,1],"quirk":""},
- "turn1_ids":["burnseal","fanslash","fanslash","jadewall","silvernet"],
- "turn2_ids":["burnseal","fanslash","fanslash","silvernet","abacus"],
- "turn3_ids":["burnseal","fanslash","redline","silvernet","jadewall"],
+ "hand_ids":[["burnseal","fanslash","fanslash","jadewall","silvernet"],
+  ["burnseal","fanslash","fanslash","silvernet","abacus"],
+  ["burnseal","fanslash","redline","silvernet","jadewall"]],
  "steps":[
   {"turn":1,"title":"倾覆","focus":["push","hand","slots","gauge"],"at":[56,470],
    "goal":{"result":"overturn"},"play_ids":["burnseal","fanslash","fanslash"],
@@ -51,9 +51,9 @@
  ]},
 {"id":"lesson_form","name":"其三·失控","foe_id":"umbrella","heart":4,"show":["heart","taiji"],
  "foe":{"name":"墨伞卫·残影","pol":-1,"seals":8,"limit":5,"push":[2,1,2],"quirk":""},
- "turn1_ids":["burnseal","fanslash","fanslash","jadewall","abacus"],
- "turn2_ids":["burnseal","fanslash","redline","jadewall","silvernet"],
- "turn3_ids":["burnseal","fanslash","redline","jadewall","silvernet"],
+ "hand_ids":[["burnseal","fanslash","fanslash","jadewall","abacus"],
+  ["burnseal","fanslash","redline","jadewall","silvernet"],
+  ["burnseal","fanslash","redline","jadewall","silvernet"]],
  "steps":[
   {"turn":1,"title":"入魔","focus":["heart","hand","slots","gauge"],"at":[56,420],
    "goal":{"result":"overturn"},"play_ids":["burnseal","fanslash","fanslash"],
@@ -66,5 +66,26 @@
    "goal":{"broken":5},"play_ids":["burnseal","fanslash","redline"],
    "text":"超出倾覆线 {overturn_extra} 点，再额外击破 1 枚。\n置入全部[y]阳牌[/y]。",
    "ready":"落定，击破剩余的 5 枚定印。\n失控期间以倾覆制胜，返还 {form_refund} 点神识。","ready_focus":["settle","gauge","seals"]}
+ ]},
+{"id":"lesson_gua","name":"其四·成卦","foe_id":"hound","heart":0,"show":["heart","taiji","gua"],
+ "foe":{"name":"墨影机械犬·残影","pol":1,"seals":5,"limit":5,"push":[2,2,2],"quirk":""},
+ "hand_ids":[["redline","jadewall","abacus","silvernet","burnseal"],
+  ["jadewall","abacus","redline","silvernet","fanslash"],
+  ["jadewall","abacus","redline","silvernet","fanslash"]],
+ "steps":[
+  {"turn":1,"title":"成卦","focus":["slots","gua"],"at":[56,380],
+   "text":"三个卦槽放满，三张牌便合成一[k]卦[/k]，\n多得一种效果。自左至右，即由下至上：\n[y]阳牌[/y]为一横，[n]阴牌[/n]断作两截。"},
+  {"turn":1,"title":"艮卦蓄势","focus":["hand","slots","gua"],"at":[56,400],"show":true,"order":true,
+   "goal":{"gua":"gua_gen","carry":-5},"play_ids":["jadewall","abacus","redline"],
+   "text":"依次置入[n]玉屏[/n]、[n]算筹阵[/n]、[y]红线引[/y]，\n阴、阴、阳，合成[k]艮[/k]卦。\n艮为山：余势加重 3。",
+   "wrong":"合成的不是艮卦，或重量不足。\n拖动卦槽中的牌，可以对调次序；\n点击即可收回。",
+   "ready":"落定后，余势由[n]阴 2[/n] 加重至[n]阴 5[/n]。","ready_focus":["settle","gua","gauge"]},
+  {"turn":2,"title":"八卦","focus":["gua"],"at":[56,380],
+   "text":"八种次序，合成八种卦，各有所长。\n鼠标停在此处，可查阅八卦表。"},
+  {"turn":2,"title":"震卦破印","focus":["hand","slots","gua"],"at":[56,400],"order":true,
+   "goal":{"gua":"gua_zhen","result":"overturn"},"play_ids":["redline","jadewall","abacus"],
+   "text":"同样三张牌，换一种次序：\n[y]阳[/y]、[n]阴[/n]、[n]阴[/n]，合成[k]震[/k]卦。\n震为雷：倾覆多破 2 印。",
+   "wrong":"合成的不是震卦，或尚未越过倾覆线。\n拖动卦槽中的牌，可以对调次序；\n点击即可收回。",
+   "ready":"倾覆击破 {overturn_seals} 枚，震卦再破 2 枚。\n落定，击破全部定印。","ready_focus":["settle","gua","seals"]}
  ]}
 ]}

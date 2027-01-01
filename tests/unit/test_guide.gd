@@ -103,6 +103,11 @@ func test_guide_texts_fill_in() -> void:
 		expect_true(all.length() > 0)
 
 
+func test_maxims_fit_on_one_line() -> void:
+	for m in Words.list("maxims"):
+		expect_eq(Words.rows(m.text, RulesPanel.MAXIM.y, RulesPanel.MAXIM.x), 1, "要诀写长了：" + m.name)
+
+
 func _texts(v) -> Array:
 	if v is String: return [v]
 	var out: Array = []

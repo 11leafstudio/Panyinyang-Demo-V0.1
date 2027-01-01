@@ -124,8 +124,8 @@ def main() -> int:
                 refs = []
                 if field.endswith("_id") and isinstance(value, str):
                     refs = [value]
-                elif field.endswith("_ids") and isinstance(value, list):
-                    refs = [v for v in value if isinstance(v, str)]
+                elif field.endswith("_ids"):
+                    refs = list(walk_strings(value))
                 for ref in refs:
                     if ref not in ids:
                         problems.append(f"{path}：{who} 的 {field} 引用了不存在的「{ref}」")

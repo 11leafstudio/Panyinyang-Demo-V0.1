@@ -57,7 +57,7 @@ func _initialize() -> void:
 
 
 func _end(why := "") -> void:
-	if why == "" and not skip and lessons != 3: why = "序章只打完 %d 场" % lessons
+	if why == "" and not skip and lessons != 4: why = "序章只打完 %d 场" % lessons
 	if why == "" and cases != int(not skip) + int(not only_prologue): why = "定案只做了 %d 次" % cases
 	print("YY_PLAY_RESULT ending=%s screens=%d lessons=%d cases=%d tips=%d %s" % [ended, seen.size(), lessons, cases, tips, "ok" if why == "" else "FAIL " + why])
 	quit(0 if why == "" else 1)
@@ -109,7 +109,7 @@ func _on_screen(s) -> void:
 		if ended != "" or (only_prologue and lessons > 0): _end()
 		else: s.done.emit("prologue" if only_prologue else "start")
 	elif s is RulesPanel:
-		for p in ["rules", "case", "marks"]:
+		for p in ["rules", "gua", "case", "marks"]:
 			s.open(p)
 			await _shot(p, 0.5)
 		s.done.emit(null)
@@ -275,7 +275,7 @@ var turns := 0
 
 func _duel(s: DuelScreen) -> void:
 	if turns == 0:
-		for t in ["tip_tools", "tip_quirk", "tip_boss", "tip_heart", "tip_form"]:      # 名字写错了，这里当场报错
+		for t in ["tip_gua", "tip_tools", "tip_quirk", "tip_boss", "tip_heart", "tip_form"]:      # 名字写错了，这里当场报错
 			for x in Words.find("tips", t).steps: s.spots(x.focus)
 	var was: Dictionary = s.d.preview()
 	var best: Array = _plan(s.d)
@@ -286,6 +286,10 @@ func _duel(s: DuelScreen) -> void:
 	for x in best:
 		if not _put(s, x[0], x[1]): return _end("界面放不上牌 " + str(x))
 		if x[2]: s._slot_click(x[1])
+	if best.size() > 1:                  # 对调两张再换回来，界面和规则要对得上
+		s._swap(best[0][1], best[1][1])
+		if s.slot_cards[best[0][1]].id != s.d.slots[best[0][1]].id: return _end("对调以后，界面和规则对不上")
+		s._swap(best[0][1], best[1][1])
 	if s.d.preview().result != was.result and turns % 4 == 0: await _shot("plan_%s" % s.d.preview().result, 0.7)
 	turns += 1
 	s.settle()

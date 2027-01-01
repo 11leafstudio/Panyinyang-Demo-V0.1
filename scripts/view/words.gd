@@ -37,6 +37,11 @@ static func amount(v: int) -> String:
 	return tone(signi(v), TiltGauge.amount(v))
 
 
+## 一卦的效果，n 是它眼下的数（有卦签就翻倍，见 Duel.power）
+static func gua(g: Dictionary, n: int) -> String:
+	return g.text.replace("{n}", str(n))
+
+
 ## 这段字在给定字号和宽度里占几行，说明框按它定高。
 static func rows(text: String, px: int, width: float) -> int:
 	var n := 0

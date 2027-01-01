@@ -7,6 +7,7 @@ extends RefCounted
 ##   太极 taiji　恰好归零，且阴牌阳牌都出过 → 破 1 印，心劫回落；连着用，敌方下一回合压得更重
 ##   失衡 struck　越过敌方一侧的倾覆线 → 心劫大偏
 ##   余势 carry　都不是 → 倾斜留到下回合
+## 三个卦槽放满，自左至右的阴阳次序合成一卦（data/cards/trigrams.json），多得一种效果；有卦签的卦效果加倍。
 ## 心劫抵达一端就失控，丢 1 神识，入魔（极阳）或化傀（极阴）：两回合里倒向哪侧都算倾覆，
 ## 而且破得更多，以此击败对手还能把神识拿回来。神识已经空了还失控，或者最后一次失控没能倾覆，就输。
 
@@ -16,13 +17,15 @@ const YANG := 1
 const YIN := -1
 ## 一场对决里会变的东西。推演（forecast）靠它存档、退回。
 const STATE := ["seals", "pol", "carry", "push", "heart", "spirit", "form", "form_left", "turn", "draw_pile", "hand",
-	"discard", "slots", "jammed", "over", "strain", "_calm", "_bonus_draw", "_overturned", "_fury"]
+	"discard", "slots", "jammed", "over", "strain", "_calm", "_ease", "_bonus_draw", "_overturned", "_fury"]
 
 var log: EventLog
 var rng
 var t: Dictionary            ## 调参表
 var cards: Dictionary        ## id -> 牌
 var foe: Dictionary
+var trigrams: Dictionary     ## 八卦表；空的就是还没教成卦
+var signs: Array             ## 有卦签的卦
 
 var seals: int
 var pol: int                 ## 敌方现在站哪边
@@ -42,18 +45,21 @@ var jammed := -1
 var over := ""               ## "" / "win" / "lose"
 
 var _calm := 0               ## 连着用了几回合太极
+var _ease := 0               ## 坎卦让敌方下回合少压多少
 var _bonus_draw := 0
 var _overturned := 0
 var _fury := false
 var _hands: Array = []       ## 教学对决排定的手牌，第几回合拿第几手；用完照常抽牌
 
 
-func _init(p_log: EventLog, p_rng, tuning: Dictionary, card_table: Dictionary, p_foe: Dictionary, deck: Array, p_heart: int, p_spirit: int, broken := 0, hands := []) -> void:
+func _init(p_log: EventLog, p_rng, tuning: Dictionary, card_table: Dictionary, p_foe: Dictionary, deck: Array, p_heart: int, p_spirit: int, broken := 0, hands := [], p_trigrams := {}, p_signs := []) -> void:
 	log = p_log
 	rng = p_rng
 	t = tuning
 	cards = card_table
 	foe = p_foe
+	trigrams = p_trigrams
+	signs = p_signs
 	seals = maxi(1, int(foe.seals) - broken)
 	pol = int(foe.pol)
 	heart = p_heart
@@ -70,7 +76,7 @@ func limit() -> int:
 	return int(foe.limit)
 
 
-# ---------- 玩家能做的四件事 ----------
+# ---------- 玩家能做的几件事 ----------
 
 func can_place(id: String) -> bool:
 	return over == "" and not (form != 0 and int(cards[id].pol) == -form)
@@ -91,6 +97,15 @@ func take_back(slot: int) -> bool:
 		return false
 	hand.append(slots[slot].id)
 	slots[slot] = null
+	return true
+
+
+## 两个卦槽里的牌对调；有一格空着，就是挪过去。次序变了，卦也跟着变
+func swap(a: int, b: int) -> bool:
+	if over != "" or a == b or jammed in [a, b] or slots[a] == null: return false
+	var x = slots[a]
+	slots[a] = slots[b]
+	slots[b] = x
 	return true
 
 
@@ -126,7 +141,36 @@ func preview() -> Dictionary:
 	var tilt := carry + now_push
 	for x in list:
 		if x != null: tilt += x.p * x.w
-	return {"tilt": tilt, "push": now_push, "chips": list, "result": _judge(tilt, yang and yin)}
+	var gua := _gua(list)
+	tilt += (YANG if yang else YIN) * power(gua, "lean")      # 乾与坤：三张同色，再压一把
+	return {"tilt": tilt, "push": now_push, "chips": list, "gua": gua, "result": _judge(tilt, yang and yin)}
+
+
+## 三张牌合成哪一卦。没有放满，或有一张不分阴阳，都不成卦。
+func _gua(list: Array) -> String:
+	var lines := ""
+	for x in list: lines += "" if x == null or x.p == 0 else ("1" if x.p == YANG else "0")
+	for id in trigrams: if trigrams[id].lines == lines: return id
+	return ""
+
+
+## 只差一张牌时，补上阳牌、阴牌各成哪一卦：{1: 卦, -1: 卦}。封锁了的那种牌不算
+func ahead() -> Dictionary:
+	var out := {}
+	var list: Array = preview().chips
+	var at := list.find(null)
+	if list.count(null) != 1 or at == jammed: return out
+	for p in [YANG, YIN]:
+		list[at] = {"p": p}
+		var g := _gua(list)
+		if g != "" and form != -p: out[p] = g
+	return out
+
+
+## 这一卦的效果有多大。写了 effect 的，不是这种效果就算 0。
+func power(gua: String, effect := "") -> int:
+	if gua == "" or effect not in ["", trigrams[gua].effect]: return 0
+	return int(trigrams[gua].amount) * (int(t.sign_times) if signs.has(gua) else 1)
 
 
 func _judge(tilt: int, both: bool) -> String:
@@ -146,7 +190,7 @@ func forecast() -> Dictionary:
 	var dice: int = rng.get_state()
 	log = EventLog.new()
 	settle()
-	var out := {"result": v.result, "tilt": v.tilt, "broken": int(keep.seals) - seals, "seals": seals, "heart": heart,
+	var out := {"result": v.result, "tilt": v.tilt, "gua": v.gua, "start": pol * (carry + push), "draw": maxi(0, hand.size() - int(t.hand_size)), "broken": int(keep.seals) - seals, "seals": seals, "heart": heart,
 		"form": form, "spirit": spirit, "carry": carry, "push": push, "strain": strain, "over": over}
 	log = real
 	rng.set_state(dice)
@@ -170,19 +214,27 @@ func settle() -> void:
 	var used: Array = []
 	for s in slots:
 		if s != null: used.append(s.id)
-	log.push("settle", {"tilt": v.tilt, "result": v.result, "used": used})
+	log.push("settle", {"tilt": v.tilt, "result": v.result, "used": used, "gua": v.gua})
+	var was := seals
 	carry = v.tilt
 	_calm = _calm + 1 if v.result == "taiji" else 0
 	match v.result:
-		"overturn": _overturn(v.tilt, used)
+		"overturn": _overturn(v.tilt, used, power(v.gua, "strike"))
 		"taiji":
-			_break(int(t.taiji_seals), "taiji")
+			_break(int(t.taiji_seals) + power(v.gua, "light"), "taiji")
 			if form == 0: _move_heart(-signi(heart) * mini(absi(heart), int(t.taiji_calm)))
 		"struck":
 			carry = 0
 			log.push("struck", {"pol": pol})
 			_move_heart(pol * int(t.struck_heart))
+		"carry": carry += signi(carry) * power(v.gua, "hold")
+	_ease = power(v.gua, "ease")
+	_bonus_draw += power(v.gua, "draw")
+	if over == "": _trade(power(v.gua, "trade"))
 	if over == "": _after(used, v.tilt)
+	if over == "" and foe.quirk == "swap" and seals < was:
+		pol = -pol
+		log.push("swap", {"pol": pol})
 	for s in slots.size():
 		if slots[s] != null: discard.append(slots[s].id)
 		slots[s] = null
@@ -194,13 +246,13 @@ func settle() -> void:
 
 # ---------- 结算细节 ----------
 
-func _overturn(tilt: int, used: Array) -> void:
-	var n := int(t.overturn_seals)
+func _overturn(tilt: int, used: Array, more: int) -> void:
+	var n := int(t.overturn_seals) + more
 	if absi(tilt) - limit() >= int(t.overturn_extra): n += 1
 	for id in used:
 		if cards[id].effect == "heavy": n += 1
 	if form == YANG: n += 1
-	if foe.quirk == "guard" and _overturned == 0: n = 1
+	if guarded(): n = 1
 	_overturned += 1
 	_fury = true
 	carry = 0
@@ -214,6 +266,11 @@ func _overturn(tilt: int, used: Array) -> void:
 	else: _move_heart(signi(tilt) * int(t.overturn_heart))
 
 
+## 墨伞还撑着：第一次倾覆只破 1 印
+func guarded() -> bool:
+	return foe.quirk == "guard" and _overturned == 0
+
+
 ## wild：失控期间的倾覆。以此击败对手，丢掉的神识拿回来
 func _break(n: int, by: String, wild := false) -> void:
 	n = mini(n, seals)
@@ -225,9 +282,14 @@ func _break(n: int, by: String, wild := false) -> void:
 			spirit = mini(spirit + int(t.form_refund), int(t.spirit))
 			log.push("spirit", {"left": spirit, "back": true})
 		log.push("duel_end", {"win": true, "heart": heart, "spirit": spirit})
-	elif foe.quirk == "swap":
-		pol = -pol
-		log.push("swap", {"pol": pol})
+
+
+## 兑卦：拿心劫换定印。最多回落 n 格，每 2 格破 1 印
+func _trade(n: int) -> void:
+	if form != 0: return
+	n = mini(n, absi(heart))
+	_move_heart(-signi(heart) * n)
+	if n >= 2: _break(n / 2, "trade")
 
 
 func _after(used: Array, tilt: int) -> void:
@@ -272,6 +334,10 @@ func _lose() -> void:
 
 func _begin_turn() -> void:
 	turn += 1
+	if turn >= int(t.long_turn):           # 久战伤神：心劫跟着敌方偏，拖不成僵局
+		_move_heart(pol)
+		_check_form()
+		if over != "": return
 	var want := int(t.hand_size) + _bonus_draw
 	_bonus_draw = 0
 	if turn <= _hands.size(): hand = _hands[turn - 1].duplicate()
@@ -281,7 +347,7 @@ func _begin_turn() -> void:
 			draw_pile = rng.shuffled(discard)
 			discard = []
 		hand.append(draw_pile.pop_back())
-	var w := int(foe.push[(turn - 1) % foe.push.size()]) + mini(3, (turn - 1) / 5)     # 拖得越久压得越重
+	var w := int(foe.push[(turn - 1) % foe.push.size()])
 	if foe.quirk == "chase" and signi(carry) == pol: w += 1
 	if foe.quirk == "weight" and _fury: w += 2
 	_fury = false
@@ -289,7 +355,7 @@ func _begin_turn() -> void:
 	if form == YIN:                                                           # 冰心：敌方被冻住
 		w = 0
 		strain = 0
-	w += strain
+	w = maxi(0, w + strain - _ease)
 	push = pol * w
 	jammed = rng.next_int(0, slots.size() - 1) if foe.quirk == "jam" else -1
 	log.push("turn", {"turn": turn, "push": push, "carry": carry, "hand": hand.duplicate(), "jam": jammed})

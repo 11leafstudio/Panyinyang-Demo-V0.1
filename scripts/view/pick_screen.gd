@@ -15,7 +15,7 @@ func build() -> void:
 	var loc: String = {"vault": "loc_vault", "pawnshop": "loc_pawnshop", "pavilion": "loc_pavilion", "reward": "loc_alley"}[kind]
 	backdrop(Pal.tex(loc), 0.5, kind in ["pavilion", "reward"])
 	var head: Array = {"vault": ["经脉秘库", "三件证物，择一收入牌组。"], "pawnshop": ["当铺", "每换取一张牌，心劫向阳偏移 1。可随时离开。"],
-		"pavilion": ["香炉亭", "两项之中，仅可择一。"], "reward": ["拾遗", "三张新牌，择一收入牌组。"]}[kind]
+		"pavilion": ["香炉亭", "两项之中，仅可择一。"], "reward": ["拾遗", "两张新牌，一支卦签，择一取走。"]}[kind]
 	Pal.ink(stage, "swash", Rect2(520, 50, 1080, 270), Pal.INK)
 	Pal.label(stage, head[0], Vector2(0, 84), 120, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
 	note = Pal.label(stage, head[1], Vector2(0, 236), 28, Pal.UI, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
@@ -26,15 +26,16 @@ func build() -> void:
 		_choice("relic_lotus", "养神", "神识 +1" if run.spirit < int(run.t.spirit) else "神识已满", Vector2(1020, 360), run.spirit < int(run.t.spirit), func(): _leave(func(): run.mend()))
 		Pal.button(stage, "离开", Rect2(790, 900, 340, 64), func(): done.emit(null))
 		return
-	_show_cards(run.offers(side, "evidence" if kind == "vault" else ""))
+	_show_cards(run.offers(side, kind))
 	if kind == "pawnshop": Pal.button(stage, "舍弃一张旧牌", Rect2(600, 900, 340, 64), _open_pawn)
 	Pal.button(stage, "离开" if kind == "pawnshop" else "放弃选取", Rect2(980 if kind == "pawnshop" else 790, 900, 340, 64), func(): done.emit(null))
 	if kind == "reward": await teach("tip_reward")
-	elif views.any(func(v): return run.cards[v.id].kind == "evidence"): await teach("tip_evidence")
+	if views.any(func(v): return v is SignView): await teach("tip_sign")
+	elif views.any(func(v): return v.proof): await teach("tip_evidence")
 
 
 func _spots() -> Dictionary:
-	return {"row": Rect2(410, 340, 1100, 530)}
+	return {"row": Rect2(410, 340, 1100, 530), "sign": Rect2(1160, 340, 320, 530)}
 
 
 func _show_cards(ids: Array, small := false) -> void:
@@ -43,15 +44,17 @@ func _show_cards(ids: Array, small := false) -> void:
 	var n := ids.size()
 	var gap := 360.0 if not small else minf(200.0, 1700.0 / n)
 	for i in n:
-		var c := CardView.make(run.cards[ids[i]], false)
+		var gua: Dictionary = run.trigrams.get(ids[i], {})
+		var c: CardView = CardView.make(run.cards[ids[i]], false) if gua.is_empty() else SignView.cut(gua)
 		c.rest_scale = 1.15 if not small else 0.72
 		c.position = Vector2(825, 700)
 		c.picked.connect(pick)
 		row.add_child(c)
 		c.place_at(Vector2(960 + (i - (n - 1) / 2.0) * gap - 135, 380), 0.0, 0.3 + i * 0.06)
 		views.append(c)
-		if small or not run.cards[ids[i]].has("hint"): continue
-		Pal.rim(Pal.label(row, run.cards[ids[i]].hint, Vector2(960 + (i - (n - 1) / 2.0) * gap - 160, 806), 22, Pal.UI, Pal.FROST, 320, HORIZONTAL_ALIGNMENT_CENTER))
+		var hint: String = run.cards[ids[i]].get("hint", "") if gua.is_empty() else "%s卦效果加倍：\n%s" % [gua.name, Words.plain(Words.gua(gua, int(gua.amount) * int(run.t.sign_times)))]
+		if small or hint == "": continue
+		Pal.rim(Pal.label(row, hint, Vector2(960 + (i - (n - 1) / 2.0) * gap - 160, 806), 22, Pal.UI, Pal.FROST, 320, HORIZONTAL_ALIGNMENT_CENTER))
 
 
 var _gone := false

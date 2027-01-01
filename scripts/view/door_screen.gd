@@ -20,10 +20,11 @@ func build() -> void:
 	# 心劫徽记
 	var v: int = run.heart
 	var state := "心劫　" + _heart(v)
-	Pal.ink(plate, "blot", Rect2(752, 356, 416, 200), Color(Pal.INK, 0.96))
+	Pal.ink(plate, "blot", Rect2(752, 356, 416, 200) if run.signs.is_empty() else Rect2(728, 344, 464, 256), Color(Pal.INK, 0.96))
 	Pal.label(plate, state, Vector2(660, 400), 30, Pal.BOLD, Pal.side(signi(v)), 600, HORIZONTAL_ALIGNMENT_CENTER)
 	SpiritRow.make(plate, Vector2(872, 442)).show_left(run.spirit, int(run.t.spirit))
 	Pal.label(plate, "真证　%d / %d" % [run.truth_list(true).size(), run.truth_list(false).size()], Vector2(660, 484), 24, Pal.HEAD, Pal.DIM, 600, HORIZONTAL_ALIGNMENT_CENTER)
+	if not run.signs.is_empty(): Pal.label(plate, "卦签　" + " ".join(run.signs.map(func(id): return run.trigrams[id].name)), Vector2(660, 518), 24, Pal.HEAD, Pal.FROST, 600, HORIZONTAL_ALIGNMENT_CENTER)
 	# 行程：五道门，再加首领。窗口偏方时跟着门往下让，偏扁时收窄，排进两块门牌之间。
 	var n: int = run.doc.steps.size()
 	var y := minf(maxf(1012.0, on_plate(Rect2(0, 1006, 0, 0)).position.y), size.y - stage.position.y - 56.0)

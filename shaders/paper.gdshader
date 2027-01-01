@@ -5,6 +5,8 @@ uniform sampler2D noise : repeat_enable, filter_linear;
 uniform vec2 size = vec2(400.0, 300.0);
 uniform float rough = 8.0;
 uniform float seed = 0.0;
+uniform vec4 dye : source_color = vec4(0.78, 0.14, 0.17, 1.0);
+uniform float dyed = 0.0;          // 上头浸了多少像素的朱砂，卦签用
 varying vec2 at;
 
 void vertex() {
@@ -19,5 +21,7 @@ void fragment() {
 	float d = min(q.x - rough * nx, q.y - rough * ny) - fine * 2.5 - 1.0;
 	vec3 c = texture(paper, at / 512.0 + seed).rgb;
 	c *= mix(0.62, 1.0, smoothstep(0.0, 26.0, d)) * 0.25 + 0.75;
+	float climb = texture(noise, vec2(at.x / 150.0 + seed, at.y / 900.0)).r - 0.5;
+	c = mix(c, dye.rgb * (c + 0.2), step(1.0, dyed) * (1.0 - smoothstep(dyed - 12.0, dyed + 10.0, at.y + climb * 50.0)));
 	COLOR = vec4(c, smoothstep(0.0, 1.4, d)) * COLOR;
 }
