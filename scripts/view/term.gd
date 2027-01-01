@@ -30,8 +30,8 @@ static func _open(host: Screen, c: Control, t: Dictionary) -> Control:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.stage.add_child(box)
 	var h := 82.0 + Words.rows(t.text, 23, W) * 38.0
-	Pal.panel(box, "panel_dialog", Rect2(0, 0, W + 60, h), 56, 0.56)
-	Pal.label(box, t.name, Vector2(30, 18), 28, Pal.DISPLAY)
+	Pal.slab(box, Rect2(0, 0, W + 60, h), 0.97)
+	Pal.label(box, t.name, Vector2(30, 18), 28, Pal.HEAD)
 	Pal.rich(box, t.text, Vector2(30, 62), 23, W)
 	var r := Rect2(c.position, c.size)
 	box.position = Vector2(clampf(r.get_center().x - W / 2 - 30, 20, 1900 - W - 60), r.end.y + 12 if r.end.y + h + 24 < 1080.0 else r.position.y - h - 12)

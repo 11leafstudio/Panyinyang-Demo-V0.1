@@ -14,24 +14,24 @@ var pins := {}                    ## id -> 连线端点
 var boxes := {}                    ## id -> 可点的框
 var brush_btn := {}
 var seal: TextureButton
-var seal_word: Label
 var sealed := false
 
 
 func build() -> void:
 	p = run.puzzle(puzzle_id)
-	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.8)
-	Pal.panel(stage, "panel_dialog", Rect2(70, 130, 1780, 760), 62, 1.0)
-	Pal.label(stage, "勘案·" + p.name, Vector2(90, 34), 54, Pal.DISPLAY)
-	Pal.label(stage, "自证物拖动至人物，即可连线。红线与银线各限一条，盖印后不可更改。", Vector2(480, 56), 24, Pal.UI, Pal.DIM)
+	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.94)
+	Hairline.corners(stage, Rect2(70, 130, 1780, 760), 40.0)
+	Pal.label(stage, "勘案", Vector2(84, 4), 104, Pal.DISPLAY)
+	Pal.label(stage, p.name, Vector2(310, 28), 38, Pal.HEAD)
+	Pal.label(stage, "自证物拖动至人物，即可连线。红线与银线各限一条，盖印后不可更改。", Vector2(312, 82), 23, Pal.UI, Pal.DIM)
 	for i in 3:
 		var e: Dictionary = p.evidence[i]
 		var y := 168.0 + i * 236
 		var box := _box(e.id, Rect2(140, y, 690, 220))
 		Pal.pic(box, Pal.tex(run.cards[e.card_id].art), Rect2(6, 12, 200, 196))
 		# 证物描述是纸面记录：宋体、宣纸
-		Pal.panel(box, "panel_dossier", Rect2(222, 20, 420, 180), 44, 0.6)
-		Pal.label(box, e.name, Vector2(258, 40), 28, Pal.DISPLAY, Pal.PAPER_INK)
+		Pal.paper(box, Rect2(222, 20, 420, 180))
+		Pal.label(box, e.name, Vector2(258, 38), 30, Pal.HEAD, Pal.PAPER_INK)
 		Pal.label(box, e.note, Vector2(258, 84), 25, Pal.SERIF, Pal.PAPER_INK, 350)
 		pins[e.id] = Vector2(140 + 666, y + 110)
 		_pin(pins[e.id])
@@ -40,7 +40,7 @@ func build() -> void:
 		var y := 168.0 + i * 236
 		var box := _box(s.id, Rect2(1090, y, 690, 220))
 		Pal.pic(box, Pal.tex(s.face), Rect2(46, 0, 218, 218))
-		Pal.label(box, s.name, Vector2(290, 30), 32, Pal.DISPLAY)
+		Pal.label(box, s.name, Vector2(290, 30), 32, Pal.HEAD)
 		Pal.label(box, "「%s」" % s.say, Vector2(290, 84), 26, Pal.SERIF, Pal.FROST, 370)
 		pins[s.id] = Vector2(1090 + 24, y + 110)
 		_pin(pins[s.id])
@@ -50,14 +50,15 @@ func build() -> void:
 	brush_btn[1] = Pal.button(stage, p.ask_yang, Rect2(90, 930, 520, 70), func(): _brush(1))
 	brush_btn[-1] = Pal.button(stage, p.ask_yin, Rect2(640, 930, 520, 70), func(): _brush(-1))
 	seal = TextureButton.new()
-	seal.texture_normal = Pal.tex("relic_stamp")
+	seal.texture_normal = Pal.kit("seal_stamp")
+	seal.self_modulate = Pal.SEAL * 1.1
 	seal.ignore_texture_size = true
 	seal.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	seal.position = Vector2(1560, 886)
-	seal.size = Vector2(180, 180)
+	seal.position = Vector2(1600, 882)
+	seal.size = Vector2(124, 192)
+	seal.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	seal.pressed.connect(submit)
 	stage.add_child(seal)
-	seal_word = Pal.label(stage, "盖印", Vector2(1420, 950), 44, Pal.DISPLAY)
 	_brush(1)
 	await teach("tip_desk")
 
@@ -109,9 +110,8 @@ func _white() -> Texture2D:
 func _brush(pol: int) -> void:
 	brush = pol
 	for k in brush_btn:
-		var b: Button = brush_btn[k]
-		b.add_theme_color_override("font_color", Pal.side(k) if k == brush else Pal.DIM)
-		b.modulate = Color(1.25, 1.25, 1.25) if k == brush else Color(0.75, 0.75, 0.75)
+		var b: InkButton = brush_btn[k]
+		b.mark(k == brush, Pal.SEAL if k > 0 else Color("3f7f9c"))
 	rubber.material.set_shader_parameter("tint", Pal.YANG_TEXT if pol > 0 else Pal.YIN)
 
 
@@ -172,7 +172,6 @@ func submit() -> void:
 	shake(16)
 	vfx("burst", Vector2(980, 560), 520, 0.0, Pal.YANG * 1.4, 0.5)
 	seal.visible = false
-	seal_word.visible = false
 	main.set_heart(run.heart)
 	var y := 905
 	for b in brush_btn.values(): b.visible = false

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """主标题字形：宋体骨架，折角 45° 机械斜切，笔画留电路断口；全字霜白，只有「判」的立刀点朱砂、拉飞白。"""
+import sys
 from pathlib import Path
 
 import cv2
@@ -8,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parents[2]
-F = str(ROOT / "assets/fonts/YYSerif-Heavy.ttf")
+F = sys.argv[1]                         # 思源宋体 Heavy，用 fonts.py 裁 900 字重得到
 S = 2
 rng = np.random.default_rng(7)
 

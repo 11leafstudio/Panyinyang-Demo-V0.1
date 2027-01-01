@@ -1,11 +1,11 @@
 class_name TiltGauge
 extends Control
-## 天平标尺：把倾斜画成一把尺，左阳右阴，和天平一致。
-## 指针进入亮的一端是倾覆，进入暗的一端是失衡，停在正中是太极。
+## 天平标尺：画成一杆戥秤。左阳右阴，和天平一致。
+## 两头各有一笔：亮的一笔是倾覆，暗的一笔是失衡，停在正中是太极。
 
 const W := 920.0
 const H := 104.0
-const Y := 54.0                    ## 刻度条的中线
+const Y := 56.0                    ## 秤杆的中线
 
 var limit := 5
 var pol := 1
@@ -14,16 +14,17 @@ var start := 0                     ## 出牌之前指针在哪
 var tilt := 0                      ## 照现在的布局落定，指针会在哪
 var result := "carry"
 var taiji := true                  ## 正中标“太极”还是标 0
-var bare := false                  ## 规则页上的小图：不写字，不加底板
+var bare := false                  ## 规则页上的小图：不写字
 var _x := 0.0                      ## 指针当前画在哪
 var _tw: Tween
+var _rod := Pal.kit("line")
+var _ink := Pal.kit("stroke")
 
 
 func _ready() -> void:
 	if not bare: size = Vector2(W, H)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_x = tilt
-	if not bare: Pal.panel(self, "panel_tip", Rect2(0, 0, W, H), 40, 0.8).show_behind_parent = true
 
 
 func _process(_dt: float) -> void:
@@ -64,34 +65,36 @@ func show_tilt(p_start: int, p_tilt: int, p_result: String) -> void:
 
 
 func _draw() -> void:
-	var u := unit()
 	var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
-	for i in range(-reach(), reach() + 1):
-		var side := signi(i)
-		var c := Color(Pal.DIM, 0.26)
-		if absi(i) >= limit: c = Color(Pal.side(side), 0.72 + 0.28 * beat) if goal(side) else Color(Pal.side(side).darkened(0.55), 0.85)
-		elif i == 0: c = Color(Pal.FROST, 0.6)
-		draw_rect(Rect2(at(i) - u * 0.44, Y - 8, u * 0.88, 16), c)
+	draw_texture_rect(_rod, Rect2(at(limit + 0.4), Y - 5, at(-limit - 0.4) - at(limit + 0.4), 10), false, Color(Pal.FROST, 0.7))
+	# 秤星：一格一点，正中一道
+	for i in range(1 - limit, limit):
+		if i == 0: draw_line(Vector2(at(0), Y - 14), Vector2(at(0), Y + 14), Color(Pal.FROST, 0.9), 2.0)
+		else: draw_line(Vector2(at(i), Y - 9), Vector2(at(i), Y - 3), Color(Pal.FROST, 0.55), 1.5)
 	for side in [1, -1]:
 		var x := at(side * (limit - 0.5))
-		var c: Color = Pal.side(side) if goal(side) else Pal.side(side).darkened(0.35)
-		draw_line(Vector2(x, Y - 18), Vector2(x, Y + 18), c, 3.0)
+		var far := at(side * (reach() + 0.5))
+		var c: Color = Pal.side(side) if goal(side) else Pal.side(side).darkened(0.5)
+		var w := absf(far - x) * 1.12
+		draw_texture_rect(_ink, Rect2(x - (w if side > 0 else 0.0), Y - 19, w * (-1 if side > 0 else 1), 38), false, Color(c, 0.72 + 0.28 * beat if goal(side) else 0.8))
+		draw_line(Vector2(x, Y - 20), Vector2(x, Y + 20), c, 2.0)
 		if bare: continue
-		_text("%s %d" % ["倾覆" if goal(side) else "失衡", limit], at(side * (limit + 0.9)), 34, 25, c, Pal.DISPLAY)
-		if goal(side): _text("+1 印", at(side * (limit + 3.4)), 33, 18, c, Pal.BOLD)
-	if taiji and not bare: _text("太极", at(0), 34, 23, Color(Pal.FROST * (1.4 if result == "taiji" else 0.72), 1.0), Pal.DISPLAY)
-	elif not bare: _text("0", at(0), 34, 20, Pal.DIM, Pal.NUM)
+		var word := "倾覆" if goal(side) else "失衡"
+		var mid := at(side * (limit + (1.3 if goal(side) else 1.0)))
+		_text(word, mid - 16, 31, 34, c, Pal.DISPLAY)
+		_text(str(limit), mid + 30, 30, 24, c, Pal.NUM)
+		if goal(side): _text("+1 印", mid + 76, 29, 18, c, Pal.BOLD)
+	if taiji and not bare: _text("太极", at(0), 31, 32, Color(Pal.FROST, 1.0 if result == "taiji" else 0.75), Pal.DISPLAY)
+	elif not bare: _text("0", at(0), 30, 20, Pal.DIM, Pal.NUM)
 	# 出牌前的位置、这一手推了多远、落定时的位置
 	var from := at(start)
 	var x := at(_x)
 	if absf(from - x) > 3.0:
-		draw_line(Vector2(from, Y), Vector2(x, Y), Color(Pal.FROST, 0.95), 5.0)
-		draw_circle(Vector2(from, Y), 7.0, Pal.INK)
-		draw_arc(Vector2(from, Y), 7.0, 0.0, TAU, 24, Pal.FROST, 2.0, true)
-	draw_line(Vector2(x, Y - 15), Vector2(x, Y + 15), Pal.INK, 9.0)
-	draw_line(Vector2(x, Y - 14), Vector2(x, Y + 14), Color.WHITE, 4.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 10, Y + 24), Vector2(x + 10, Y + 24), Vector2(x, Y + 11)]), Color.WHITE)
-	if not bare: _text(amount(tilt), x, 97, 23, Pal.side(signi(tilt)), Pal.NUM)
+		draw_line(Vector2(from, Y), Vector2(x, Y), Pal.FROST, 3.0)
+		draw_arc(Vector2(from, Y), 6.0, 0.0, TAU, 24, Pal.FROST, 2.0, true)
+	draw_line(Vector2(x, Y - 20), Vector2(x, Y + 16), Color.WHITE, 2.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(x, Y - 9), Vector2(x + 7, Y), Vector2(x, Y + 9), Vector2(x - 7, Y)]), Color.WHITE)
+	if not bare: _text(amount(tilt), x, 98, 25, Pal.side(signi(tilt)), Pal.BOLD)
 
 
 static func amount(v: int) -> String:
@@ -100,6 +103,4 @@ static func amount(v: int) -> String:
 
 func _text(t: String, x: float, y: float, px: int, c: Color, font: Font) -> void:
 	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var p := Vector2(clampf(x - w / 2.0, 22.0, size.x - 22.0 - w), y)
-	draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 8, Pal.INK)
-	draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+	draw_string(font, Vector2(clampf(x - w / 2.0, 8.0, size.x - 8.0 - w), y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)

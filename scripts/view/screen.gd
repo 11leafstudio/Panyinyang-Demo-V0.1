@@ -54,6 +54,19 @@ func backdrop(texture: Texture2D, shade := 0.0, rain := false) -> TextureRect:
 	return t
 
 
+## 上下两片墨，给压在场景上的字垫底。窗口比 16:9 高时，外侧一并涂满。
+func bands(top: float, bottom: float) -> void:
+	for x in [[top, Rect2(-600, 0, 3120, top), Rect2(-600, -700, 3120, 700), false], [bottom, Rect2(-600, 1080 - bottom, 3120, bottom), Rect2(-600, 1080, 3120, 700), true]]:
+		if x[0] <= 0.0: continue
+		Pal.wash(stage, x[1], 0.96, x[3])
+		var c := ColorRect.new()
+		c.position = x[2].position
+		c.size = x[2].size
+		c.color = Color(Pal.INK, 0.96)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stage.add_child(c)
+
+
 ## 用补间计时：页面中途关掉时，等着的动作跟着一起停。
 func wait(sec: float) -> void:
 	var tw := create_tween()
@@ -96,27 +109,47 @@ func shake(power := 14.0) -> void:
 	tw.tween_property(stage, "position", home, 0.05)
 
 
-## 盖在画面中央的大字：倾覆、太极、走火入魔。sub 是底下那行小字，说明后果。
+## 盖在画面中央的大字：一笔浓墨扫过去，行书压在上面，抖一下。sub 是底下那行小字，说明后果。
 func banner(text: String, color: Color, hold := 0.55, sub := "") -> void:
-	var l := Pal.label(stage, text, Vector2(0, 330), 190, Pal.DISPLAY, Color.WHITE, 1920, HORIZONTAL_ALIGNMENT_CENTER)
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	l.z_index = 50
-	l.pivot_offset = Vector2(960, 130)
-	l.add_theme_color_override("font_outline_color", Pal.INK)
-	l.add_theme_constant_override("outline_size", 34)
-	l.scale = Vector2.ONE * 1.9
-	l.self_modulate = Color(color * 1.5, 1.0)
-	l.modulate.a = 0.0
-	if sub != "": Pal.rim(Pal.label(l, sub, Vector2(0, 262), 44, Pal.BOLD, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER), 20)
+	var box := Control.new()
+	box.position = Vector2(960, 500)
+	box.z_index = 50
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(box)
+	var wide := 560.0 + text.length() * 190.0
+	var swash := Pal.ink(box, "swash", Rect2(-wide * 0.58, -230, wide * 1.42, 460), Pal.INK)
+	swash.material = Pal.shader("res://shaders/sweep.gdshader", {"noise": Pal.NOISE, "fill": 0.0})
+	var word := Control.new()
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(word)
+	# 红青两层错位的影子，落笔那一下才露出来
+	var ghosts: Array = [_word(word, text, Color(Pal.YANG, 0.8)), _word(word, text, Color(Pal.YIN, 0.8))]
+	_word(word, text, Color(color * 1.35, 1.0))
+	if sub != "": Pal.rim(Pal.label(box, sub, Vector2(-960, 118), 36, Pal.BOLD, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER), 16)
+	word.scale = Vector2.ONE * 1.7
+	box.modulate.a = 0.0
 	var tw := create_tween()
-	tw.tween_property(l, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(l, "modulate:a", 1.0, 0.1)
+	tw.tween_property(box, "modulate:a", 1.0, 0.08)
+	tw.parallel().tween_method(Pal.uniform.bind(swash.material, "fill"), 0.0, 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(word, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw.tween_callback(shake.bind(9.0))
-	tw.tween_interval(hold)
-	tw.tween_property(l, "modulate:a", 0.0, 0.25)
-	tw.parallel().tween_property(l, "scale", Vector2(1.12, 0.9), 0.25)
-	tw.tween_callback(l.queue_free)
+	for k in [26.0, -14.0, 7.0, 0.0]:
+		tw.tween_callback(func():
+			ghosts[0].position.x = -960 - k
+			ghosts[1].position.x = -960 + k)
+		tw.tween_interval(0.035)
+	tw.tween_interval(maxf(hold - 0.14, 0.05))
+	tw.tween_property(box, "modulate:a", 0.0, 0.25)
+	tw.parallel().tween_property(box, "position:x", 1010.0, 0.25)
+	tw.tween_callback(box.queue_free)
 	await tw.finished
+
+
+func _word(parent: Node, text: String, color: Color) -> Label:
+	var l := Pal.label(parent, text, Vector2(-960, -150), 230, Pal.DISPLAY, Color.WHITE, 1920, HORIZONTAL_ALIGNMENT_CENTER)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.self_modulate = color
+	return l
 
 
 func vfx(name: String, pos: Vector2, size_px: float, turn := 0.0, tint := Color(1.5, 1.5, 1.5), time := 0.42, parent: Node = stage) -> void:

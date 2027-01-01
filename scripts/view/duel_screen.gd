@@ -40,8 +40,9 @@ var quirk: RichTextLabel
 var seal_row := Control.new()
 var seal_pics: Array = []
 var settle_btn: TextureButton
+var settle_ring: TextureRect
 var tools := Control.new()
-var tip_btn: Button
+var tip_btn: InkButton
 var advice := Control.new()
 var hint: Array = []               ## “指点”推荐的牌
 var idle := Timer.new()
@@ -53,6 +54,7 @@ var _mark_tw: Tween
 func build() -> void:
 	var boss := foe_id == "wuchang"
 	backdrop(load("res://assets/03_Stages_and_Scenes/%s.webp" % ("observatory" if boss else "stage_bridge")), 0.55 if boss else 0.18, true)
+	bands(230.0, 330.0)
 	cursor = run.log.size()
 	d = run.start_duel(foe_id) if lesson.is_empty() else run.start_lesson(lesson)
 	shown_pol = d.pol
@@ -86,7 +88,8 @@ func _actor(art: String, pos: Vector2, h: float, facing: int, pol: int, lift: fl
 
 
 func _build_self() -> void:
-	Pal.rim(Pal.label(stage, "织墨行者", Vector2(52, 28), 34, Pal.DISPLAY))
+	Pal.label(stage, "织墨行者", Vector2(48, 12), 50, Pal.DISPLAY)
+	Pal.sub(stage, "INK WEAVER", Vector2(250, 40))
 	spirit_row = SpiritRow.make(stage, Vector2(52, 78))
 	heart_bar.position = Vector2(44, 148)
 	stage.add_child(heart_bar)
@@ -98,13 +101,18 @@ func _build_self() -> void:
 
 
 func _build_foe(f: Dictionary) -> void:
-	Pal.rim(Pal.label(stage, f.name, Vector2(1368, 28), 34, Pal.DISPLAY, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT))
+	Pal.label(stage, f.name, Vector2(1368, 12), 50, Pal.DISPLAY, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
+	var x := 1850.0 - Pal.DISPLAY.get_string_size(f.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 50).x - Pal.TECH.get_string_size(f.en, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	if x > 1400.0: Pal.sub(stage, f.en, Vector2(x, 40))
 	foe_side = Pal.label(stage, "", Vector2(1368, 78), 25, Pal.BOLD, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
 	var total := int(f.seals)
 	seal_row.position = Vector2(1868 - total * 38, 120)
 	stage.add_child(seal_row)
 	Pal.rim(Pal.label(seal_row, "定印", Vector2(-66, 3), 25, Pal.BOLD))
-	for i in total: seal_pics.append(Pal.pic(seal_row, Pal.tex("seal_red"), Rect2(i * 38, 0, 38, 38)))
+	for i in total:
+		var s := Pal.ink(seal_row, "seal_ding", Rect2(i * 38, 0, 37, 37), Color.WHITE)
+		s.self_modulate = Pal.SEAL * 1.15
+		seal_pics.append(s)
 	_seals(d.seals)
 	next_push = Pal.label(stage, "", Vector2(1368, 168), 23, Pal.BOLD, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
 	quirk = Pal.rich(stage, "[right]%s[/right]" % f.text, Vector2(1368, 206), 22, 500)
@@ -124,32 +132,41 @@ func _build_table() -> void:
 	stage.add_child(gauge)
 	Term.over(self, Rect2(500, 14, TiltGauge.W, TiltGauge.H), "term_gauge")
 	outcome = Pal.rich(stage, "", Vector2(500, 122), 27, TiltGauge.W)
-	tilt_num = Pal.label(stage, "0", Vector2(860, 358), 50, Pal.NUM, Pal.FROST, 200, HORIZONTAL_ALIGNMENT_CENTER)
+	tilt_num = Pal.label(stage, "0", Vector2(860, 358), 50, Pal.BOLD, Pal.FROST, 200, HORIZONTAL_ALIGNMENT_CENTER)
 	tilt_num.z_index = 5
-	for p in [1, -1]: Pal.rim(Pal.label(stage, Pal.side_name(p), Vector2(960 - p * 372 - 50, 224), 42, Pal.DISPLAY, Pal.side(p), 100, HORIZONTAL_ALIGNMENT_CENTER), 14)
-	for l in [outcome, tilt_num]: Pal.rim(l, 16)
+	for p in [1, -1]: Pal.rim(Pal.label(stage, Pal.side_name(p), Vector2(960 - p * 372 - 50, 204), 68, Pal.DISPLAY, Pal.side(p), 100, HORIZONTAL_ALIGNMENT_CENTER))
+	for l in [outcome, tilt_num]: Pal.rim(l, 14)
 
 	for i in 3:
-		var s := Pal.pic(stage, Pal.tex("slot"), Rect2(SLOT_POS[i] - Vector2(70, 70), Vector2(140, 140)))
+		Hairline.trigram(stage, Rect2(SLOT_POS[i] - Vector2(20, 18), Vector2(40, 36)), [7, 5, 0][i], Color(Pal.FROST, 0.28))
+		var s := Pal.ink(stage, "ring_thin", Rect2(SLOT_POS[i] - Vector2(84, 84), Vector2(168, 168)), Color.WHITE)
+		s.self_modulate = Color(Pal.FROST, 0.6)
+		s.pivot_offset = Vector2(84, 84)
+		s.rotation = i * 2.1
 		s.mouse_filter = Control.MOUSE_FILTER_STOP
 		s.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed: _slot_click(i))
 		slot_pics.append(s)
 	stage.add_child(hand_box)
 
+	# 落定：一方朱印，背后一圈淡墨慢慢转
+	settle_ring = Pal.ink(stage, "ring", Rect2(1540, 830, 268, 268), Color(Pal.FROST, 0.3))
+	settle_ring.pivot_offset = Vector2(134, 134)
+	create_tween().set_loops().tween_property(settle_ring, "rotation", TAU, 30.0).from(0.0)
 	settle_btn = TextureButton.new()
-	settle_btn.texture_normal = Pal.tex("seal_red")
+	settle_btn.texture_normal = Pal.kit("seal_settle")
+	settle_btn.self_modulate = Pal.SEAL * 1.1
 	settle_btn.ignore_texture_size = true
 	settle_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	settle_btn.position = Vector2(1588, 892)
-	settle_btn.size = Vector2(172, 172)
-	settle_btn.pivot_offset = Vector2(86, 86)
+	settle_btn.position = Vector2(1612, 868)
+	settle_btn.size = Vector2(124, 192)
+	settle_btn.pivot_offset = Vector2(62, 96)
+	settle_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	settle_btn.pressed.connect(settle)
-	settle_btn.mouse_entered.connect(func(): if not busy: create_tween().tween_property(settle_btn, "scale", Vector2.ONE * 1.08, 0.12))
-	settle_btn.mouse_exited.connect(func(): create_tween().tween_property(settle_btn, "scale", Vector2.ONE, 0.12))
+	settle_btn.mouse_entered.connect(func(): if not busy: _lift(1.07, 0.75))
+	settle_btn.mouse_exited.connect(_lift.bind(1.0, 0.3))
 	stage.add_child(settle_btn)
 	Term.tie(self, settle_btn, "term_settle")
-	Pal.rim(Pal.label(settle_btn, "落定", Vector2(0, 55), 46, Pal.DISPLAY, Pal.FROST, 172, HORIZONTAL_ALIGNMENT_CENTER), 16)
 
 	stage.add_child(tools)
 	Pal.button(tools, "规则", Rect2(48, 988, 160, 60), _open_rules)
@@ -158,6 +175,12 @@ func _build_table() -> void:
 	idle.one_shot = true
 	idle.timeout.connect(_remind)
 	add_child(idle)
+
+
+func _lift(k: float, ring: float) -> void:
+	var tw := create_tween().set_parallel()
+	tw.tween_property(settle_btn, "scale", Vector2.ONE * k, 0.12)
+	tw.tween_property(settle_ring, "modulate:a", ring, 0.12)
 
 
 # ---------- 手牌与卦槽 ----------
@@ -218,7 +241,8 @@ func _place(v: CardView, slot: int) -> bool:
 	slot_cards[slot] = v
 	v.glow(false)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.rest_scale = 0.3
+	v.rest_scale = 0.32
+	v.brief(true)
 	v.z_index = 2
 	v.place_at(SLOT_POS[slot] - Vector2(135, 191), 0.0, 0.2)
 	_fan()
@@ -236,13 +260,14 @@ func _slot_click(i: int) -> void:
 		var tw := create_tween()
 		tw.tween_property(v, "scale:x", 0.0, 0.08)
 		tw.tween_callback(func(): v.modulate = Color(1.3, 0.75, 0.75))
-		tw.tween_property(v, "scale:x", 0.3, 0.08)
+		tw.tween_property(v, "scale:x", v.rest_scale, 0.08)
 		_update()
 		return
 	d.take_back(i)
 	var v: CardView = slot_cards[i]
 	slot_cards[i] = null
 	v.mouse_filter = Control.MOUSE_FILTER_STOP
+	v.brief(false)
 	v.modulate = Color.WHITE
 	v.z_index = 0
 	cards.append(v)
@@ -305,7 +330,7 @@ func _mark(k: int) -> void:
 	for i in seal_pics.size(): seal_pics[i].modulate = Color.WHITE if i < shown_seals else Color(0.4, 0.4, 0.48, 0.7)
 	if k <= 0: return
 	_mark_tw = create_tween().set_loops()
-	for c in [Color(2.2, 1.7, 1.5), Color(0.5, 0.36, 0.38)]:
+	for c in [Color(1.9, 1.7, 1.6), Color(0.45, 0.36, 0.38)]:
 		_mark_tw.tween_interval(0.01)
 		for i in range(maxi(0, shown_seals - k), shown_seals): _mark_tw.parallel().tween_property(seal_pics[i], "modulate", c, 0.38)
 
@@ -337,8 +362,9 @@ func advise() -> void:
 	glow(hint)
 	var text := Advice.text(d, b)
 	var y := 890.0 - Words.rows(text, 22, 364) * 36.0
-	Pal.panel(advice, "panel_dialog", Rect2(40, y, 420, 976 - y), 56, 0.56)
-	Pal.label(advice, "指点", Vector2(70, y + 18), 28, Pal.DISPLAY)
+	Pal.slab(advice, Rect2(48, y, 410, 966 - y))
+	Pal.label(advice, "指点", Vector2(70, y + 8), 36, Pal.DISPLAY)
+	Hairline.rule(advice, Vector2(146, y + 36), 288)
 	Pal.rich(advice, text, Vector2(70, y + 62), 22, 364)
 
 
@@ -375,7 +401,7 @@ func _spots() -> Dictionary:
 		"seals": Rect2(seal_row.position + Vector2(-78, -8), Vector2(1868 - seal_row.position.x + 90, 54)),
 		"hand": Rect2(left - 6, 662, (960 - left) * 2 + 12, 440), "slots": Rect2(708, 662, 504, 160),
 		"heart": Rect2(36, 106, 486, 124), "spirit": Rect2(36, 70, 330, 44), "form": Rect2(36, 224, 470, 76),
-		"settle": Rect2(1576, 880, 196, 196), "next": Rect2(1620, 160, 258, 44),
+		"settle": Rect2(1580, 856, 188, 216), "next": Rect2(1620, 160, 258, 44),
 		"quirk": Rect2(1360, 198, 520, 74), "tools": Rect2(38, 976, 356, 84)}
 
 

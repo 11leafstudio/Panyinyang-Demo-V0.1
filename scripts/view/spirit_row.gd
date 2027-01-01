@@ -23,11 +23,10 @@ func show_left(n: int, p_top: int) -> void:
 
 func _draw() -> void:
 	for i in top:
-		var c := Vector2(92 + i * 32, 18)
-		draw_colored_polygon(_gem(c, 16.0), Pal.INK)
-		draw_colored_polygon(_gem(c, 12.0), Pal.FROST if i < left else Color(Pal.DIM, 0.16))
-		if i >= left: draw_polyline(_gem(c, 11.0) + PackedVector2Array([c + Vector2(0, -11)]), Pal.DIM, 2.0, true)
+		var g := _gem(Vector2(92 + i * 32, 18), 12.0)
+		if i < left: draw_colored_polygon(g, Pal.FROST)
+		else: draw_polyline(g + PackedVector2Array([g[0]]), Color(Pal.DIM, 0.8), 1.5, true)
 
 
 func _gem(c: Vector2, r: float) -> PackedVector2Array:
-	return PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.84, 0), c + Vector2(0, r), c + Vector2(-r * 0.84, 0)])
+	return PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.72, 0), c + Vector2(0, r), c + Vector2(-r * 0.72, 0)])

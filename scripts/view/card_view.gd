@@ -2,10 +2,20 @@ class_name CardView
 extends Control
 ## 一张牌。设计尺寸 270×382，手牌按 0.7 显示，悬停放大。
 
+const BOX := Vector2(270, 382)
+
 signal picked(card: CardView)
 signal dropped(card: CardView, at: Vector2)
 
 var id := ""
+var pol := 0
+var proof := false
+var line := 0.0                     ## 名字底下那道线的高度
+var words: Array = []
+var num: Label
+var drop: TextureRect
+var relic: TextureRect              ## 证物的图
+var small := false                  ## 躺在卦槽里：只留画和重量
 var home := Vector2.ZERO
 var home_turn := 0.0
 var rest_scale := 0.7
@@ -22,43 +32,54 @@ static func make(card: Dictionary, can_drag := true) -> CardView:
 	var v := CardView.new()
 	v.id = card.id
 	v.draggable = can_drag
-	v.size = Vector2(270, 382)
-	v.pivot_offset = Vector2(135, 191)
-	var p := int(card.pol)
-	var ev: bool = card.kind == "evidence"
-	var f := NinePatchRect.new()
-	f.texture = Pal.tex("frame_taiji" if p == 0 else ("frame_yang" if p > 0 else "frame_yin"))
-	f.patch_margin_left = 60
-	f.patch_margin_right = 60
-	f.patch_margin_top = 72
-	f.patch_margin_bottom = 60
-	f.size = v.size
-	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(f)
-	var has_text: bool = card.text != ""
-	var art := Rect2(37, 74, 196, 190 if has_text else 266)
-	if ev: Pal.pic(v, Pal.tex(card.art), Rect2(47, 78, 176, 180))
+	v.size = BOX
+	v.pivot_offset = BOX / 2
+	v.pol = int(card.pol)
+	v.proof = card.kind == "evidence"
+	var fg := Pal.PAPER_INK if v.proof else Pal.FROST
+	# 招式是一整幅画，证物是一页纸。画和纸都垫在本节点的细线底下
+	if v.proof:
+		Pal.paper(v, Rect2(Vector2.ZERO, BOX), 7.0).show_behind_parent = true
+		v.relic = Pal.pic(v, Pal.tex(card.art), Rect2(44, 40, 182, 176))
+		v.relic.show_behind_parent = true
+		Pal.ink(v, "seal_proof", Rect2(214, 18, 38, 38), Pal.SEAL)
 	else:
-		var box := Control.new()
-		box.position = art.position
-		box.size = art.size
-		box.clip_contents = true
-		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(box)
-		Pal.pic(box, Pal.tex(card.art), Rect2(-10, -14, 216, 277), TextureRect.STRETCH_SCALE)
-	Pal.label(v, card.name, Vector2(66, 27), 26 if card.name.length() < 5 else 24, Pal.DISPLAY, Pal.PAPER_INK if p < 0 or p == 0 else Pal.FROST, 168, HORIZONTAL_ALIGNMENT_CENTER).autowrap_mode = TextServer.AUTOWRAP_OFF
-	var w := "＝" if card.effect == "echo" else str(int(card.weight))
-	var gem := Pal.label(v, w, Vector2(0, 2), 54, Pal.NUM, Color.WHITE, 70, HORIZONTAL_ALIGNMENT_CENTER)
-	gem.add_theme_color_override("font_outline_color", Pal.YANG.darkened(0.55) if p > 0 else Pal.INK)
-	gem.add_theme_constant_override("outline_size", 20)
-	if has_text:
-		var l := Pal.label(v, card.text, Vector2(42, 266), 22, Pal.UI, Pal.PAPER_INK, 186, HORIZONTAL_ALIGNMENT_LEFT)
-		l.size.y = 76
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.add_theme_constant_override("line_spacing", -4)
+		var art := Pal.pic(v, Pal.tex(card.art), Rect2(Vector2.ZERO, BOX), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+		art.show_behind_parent = true
+		art.material = Pal.shader("res://shaders/card.gdshader", {"noise": Pal.NOISE, "size": BOX, "ink_from": 0.48 if card.text != "" else 0.62, "seed": fposmod(card.id.hash() * 0.013, 1.0)})
+	v.drop = Pal.ink(v, "blot", Rect2(-12, -12, 104, 104), Color(Pal.INK, 0.94))
+	v.drop.show_behind_parent = true
+	v.num = Pal.label(v, "＝" if card.effect == "echo" else str(int(card.weight)), Vector2(0, 2), 58, Pal.BOLD, Color.WHITE, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	var low: bool = card.text == ""
+	v.line = 322.0 if low else 272.0
+	v.words.append(Pal.label(v, card.name, Vector2(24, v.line - 56), 48 if card.name.length() < 5 else 44, Pal.DISPLAY, fg))
+	if not low:
+		var l := Pal.label(v, card.text, Vector2(24, v.line + 8), 22, Pal.UI, fg, 226)
+		l.add_theme_constant_override("line_spacing", -3)
+		v.words.append(l)
+	if v.pol == 0: v.words.append(Pal.pic(v, Pal.tex("orb_taiji"), Rect2(BOX.x - 57, v.line - 20, 40, 40)))
 	v.mouse_entered.connect(v._hover.bind(true))
 	v.mouse_exited.connect(v._hover.bind(false))
 	return v
+
+
+## 细线框、名字底下那道线、右下角的卦
+func _draw() -> void:
+	if small: return
+	var c := Color(Pal.side(pol), 0.85)
+	if proof: c = Color(Pal.YANG.darkened(0.25) if pol > 0 else (Color("2f6e8c") if pol < 0 else Pal.PAPER_INK), 0.8)
+	Hairline.draw_corners(self, Rect2(Vector2(11, 11), BOX - Vector2(22, 22)), 34.0, c, 2.0)
+	draw_line(Vector2(24, line), Vector2(BOX.x - 62, line), c, 2.0, true)
+	if pol != 0: Hairline.draw_gua(self, Rect2(BOX.x - 50, line - 11, 26, 22), 7 if pol > 0 else 0, c)
+
+
+func brief(on: bool) -> void:
+	small = on
+	for w in words: w.visible = not on
+	num.scale = Vector2.ONE * (2.0 if on else 1.0)
+	drop.scale = num.scale
+	if relic: relic.position = Vector2(64, 172) if on else Vector2(44, 40)      # 给放大的重量让开
+	queue_redraw()
 
 
 func place_at(pos: Vector2, turn := 0.0, time := 0.28) -> void:
@@ -86,18 +107,18 @@ func glow(on: bool) -> void:
 		return
 	var sb := StyleBoxFlat.new()
 	sb.draw_center = false
-	sb.border_color = Color(Pal.FROST * 1.5, 1.0)
-	sb.shadow_color = Color(Pal.FROST, 0.5)
-	sb.shadow_size = 24
-	sb.set_border_width_all(7)
-	sb.set_corner_radius_all(16)
+	sb.border_color = Color(Pal.FROST * 1.4, 1.0)
+	sb.shadow_color = Color(Pal.FROST, 0.45)
+	sb.shadow_size = 26
+	sb.set_border_width_all(3)
 	_glow = Panel.new()
-	_glow.position = Vector2(-7, -7)
-	_glow.size = size + Vector2(14, 14)
+	_glow.position = Vector2(-3, -3)
+	_glow.size = size + Vector2(6, 6)
 	_glow.show_behind_parent = true
 	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_glow.add_theme_stylebox_override("panel", sb)
 	add_child(_glow)
+	move_child(_glow, 0)              # 光在牌的最底下
 	var tw := _glow.create_tween().set_loops()
 	tw.tween_property(_glow, "modulate:a", 0.45, 0.55).from(1.0)
 	tw.tween_property(_glow, "modulate:a", 1.0, 0.55)

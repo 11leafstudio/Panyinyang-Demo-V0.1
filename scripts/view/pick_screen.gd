@@ -16,13 +16,14 @@ func build() -> void:
 	backdrop(Pal.tex(loc), 0.5, kind in ["pavilion", "reward"])
 	var head: Array = {"vault": ["经脉秘库", "三件证物，择一收入牌组。"], "pawnshop": ["当铺", "每换取一张牌，心劫向阳偏移 1。可随时离开。"],
 		"pavilion": ["香炉亭", "两项之中，仅可择一。"], "reward": ["拾遗", "三张新牌，择一收入牌组。"]}[kind]
-	Pal.rim(Pal.label(stage, head[0], Vector2(0, 110), 84, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER), 20)
+	Pal.ink(stage, "swash", Rect2(520, 50, 1080, 270), Pal.INK)
+	Pal.label(stage, head[0], Vector2(0, 84), 120, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
 	note = Pal.label(stage, head[1], Vector2(0, 236), 28, Pal.UI, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
 	Pal.rim(note)
 	stage.add_child(row)
 	if kind == "pavilion":
-		_choice("relic_burner", "调息", "心劫归零", Vector2(560, 360), run.heart != 0, func(): _leave(func(): run.rest()))
-		_choice("relic_lotus", "养神", "神识 +1", Vector2(1020, 360), run.spirit < int(run.t.spirit), func(): _leave(func(): run.mend()))
+		_choice("relic_burner", "调息", "心劫归零" if run.heart != 0 else "心劫已居中", Vector2(560, 360), run.heart != 0, func(): _leave(func(): run.rest()))
+		_choice("relic_lotus", "养神", "神识 +1" if run.spirit < int(run.t.spirit) else "神识已满", Vector2(1020, 360), run.spirit < int(run.t.spirit), func(): _leave(func(): run.mend()))
 		Pal.button(stage, "离开", Rect2(790, 900, 340, 64), func(): done.emit(null))
 		return
 	_show_cards(run.offers(side, "evidence" if kind == "vault" else ""))
@@ -107,9 +108,12 @@ func _open_pawn() -> void:
 
 
 func _choice(icon: String, title: String, text: String, at: Vector2, on: bool, act: Callable) -> void:
-	Pal.panel(stage, "panel_dialog", Rect2(at, Vector2(340, 430)), 56, 0.8)
-	Pal.pic(stage, Pal.tex(icon), Rect2(at + Vector2(60, 24), Vector2(220, 220)))
-	Pal.label(stage, title, at + Vector2(0, 250), 40, Pal.DISPLAY, Pal.FROST, 340, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.ink(stage, "blot", Rect2(at + Vector2(-50, -84), Vector2(440, 440)), Color(Pal.INK, 0.9))
+	var ring := Pal.ink(stage, "ring", Rect2(at + Vector2(-8, -42), Vector2(356, 356)), Color(Pal.FROST, 0.85))
+	ring.pivot_offset = ring.size / 2
+	create_tween().set_loops().tween_property(ring, "rotation", TAU, 40.0).from(0.0)
+	Pal.pic(stage, Pal.tex(icon), Rect2(at + Vector2(70, 36), Vector2(200, 200)))
+	Pal.rim(Pal.label(stage, title, at + Vector2(0, 254), 68, Pal.DISPLAY, Pal.FROST, 340, HORIZONTAL_ALIGNMENT_CENTER))
 	var b := Pal.button(stage, text, Rect2(at + Vector2(40, 330), Vector2(260, 60)), act)
 	b.disabled = not on
 

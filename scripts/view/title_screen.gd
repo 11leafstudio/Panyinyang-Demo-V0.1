@@ -15,11 +15,12 @@ func build() -> void:
 	tw.tween_property(logo, "modulate:a", 1.0, 0.25).set_delay(0.3)
 	tw.tween_property(logo, "scale", Vector2.ONE, 0.25).set_delay(0.3).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(shake.bind(6.0))
-	Pal.label(stage, "残月观星祠·判官失魂案", Vector2(1290, 590), 28, Pal.SERIF, Pal.DIM, 540, HORIZONTAL_ALIGNMENT_CENTER)
-	var y := 676
+	Pal.label(stage, "残月观星祠·判官失魂案", Vector2(1290, 582), 28, Pal.HEAD, Pal.FROST, 540, HORIZONTAL_ALIGNMENT_CENTER)
+	Hairline.rule(stage, Vector2(1400, 636), 320)
+	var y := 668
 	for b in [["开卷", "start", true], ["重温序章", "prologue", taught], ["动作台", "lab", true], ["离开", "quit", not OS.has_feature("web")]]:
 		if not b[2]: continue
-		Pal.button(stage, b[0], Rect2(1390, y, 340, 62), func(): done.emit(b[1]))
-		y += 74
+		Pal.button(stage, b[0], Rect2(1420, y, 280, 60), func(): done.emit(b[1]), 32)
+		y += 76
 	if not known.is_empty():
 		Pal.label(stage, "案卷已录真证 %d / 4" % known.size(), Vector2(1290, 984), 22, Pal.UI, Pal.YIN, 540, HORIZONTAL_ALIGNMENT_CENTER)

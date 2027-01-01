@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cuoe6niak0rqu"
-path="res://.godot/imported/YYSans-Bold.ttf-437d331e5a6c0c3a0cf3886dff24dd25.fontdata"
+uid="uid://clmdpx76bbdp"
+path="res://.godot/imported/YYSerif-SemiBold.ttf-a294b3bf0c5c718dceeee7ab4f916b66.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/YYSans-Bold.ttf"
-dest_files=["res://.godot/imported/YYSans-Bold.ttf-437d331e5a6c0c3a0cf3886dff24dd25.fontdata"]
+source_file="res://assets/fonts/YYSerif-SemiBold.ttf"
+dest_files=["res://.godot/imported/YYSerif-SemiBold.ttf-a294b3bf0c5c718dceeee7ab4f916b66.fontdata"]
 
 [params]
 
