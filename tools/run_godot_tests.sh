@@ -15,6 +15,9 @@ echo "== Godot 版本 =="
 "$GODOT" --version || { echo "✗ 找不到 Godot（$GODOT）"; exit 1; }
 
 echo "== 导入项目 =="
+# 刚克隆下来时没有导入缓存，引擎会先读主题、后导入主题里的字体，第一遍必然报“字体不存在”。
+# 所以第一遍只建缓存，第二遍再查错：真正坏掉的资源和脚本，第二遍和测试里照样会报。
+timeout 300 "$GODOT" --headless --path . --import 2>&1 | tail -n 3
 timeout 300 "$GODOT" --headless --path . --import 2>&1 | tee "$LOG"
 
 echo "== 运行测试 =="
