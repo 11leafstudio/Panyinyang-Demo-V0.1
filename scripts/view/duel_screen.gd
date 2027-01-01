@@ -311,8 +311,10 @@ func _outcome(f: Dictionary) -> String:
 	elif d.form != 0 and f.form == 0: heart = "　失控解除"
 	elif f.heart != d.heart and heart_bar.visible: heart = "　心劫至 " + Words.amount(f.heart)
 	match f.result:
-		"overturn": return Words.tone(signi(f.tilt), "[k]倾覆[/k]") + ("　破尽定印，获胜" if f.over == "win" else "　破 %d 印%s" % [f.broken, heart])
-		"taiji": return "[k]太极[/k]" + ("　破尽定印，获胜" if f.over == "win" else "　破 %d 印%s" % [f.broken, heart])
+		"overturn":
+			var back: int = f.spirit - d.spirit
+			return Words.tone(signi(f.tilt), "[k]倾覆[/k]") + ("　破尽定印，获胜" + ("　返还 %d 点神识" % back if back > 0 else "") if f.over == "win" else "　破 %d 印%s" % [f.broken, heart])
+		"taiji": return "[k]太极[/k]" + ("　破尽定印，获胜" if f.over == "win" else "　破 %d 印%s" % [f.broken, heart + ("　连用，下回合施压 +%d" % f.strain if f.strain > 0 else "")])
 		"struck": return Words.tone(signi(f.tilt), "[k]失衡[/k]") + heart
 	if f.tilt == 0 and gauge.taiji and d.slots.any(func(x): return x != null): return "天平归零，须阴牌与阳牌齐出，方成太极" + heart
 	return "距倾覆尚差 [k]%d[/k]　余势留存 %s%s" % [d.limit() - absi(f.tilt) if d.form != 0 else d.limit() + d.pol * f.tilt, Words.amount(f.carry), heart]
@@ -457,7 +459,9 @@ func _play() -> void:
 				_sync_status(d.spirit)
 				vfx("array", foe.position + Vector2(0, -400), 620, 0.0, Color(1.1, 1.1, 1.1), 0.7)
 				await wait(0.35)
-			"spirit": _sync_status(p.left)
+			"spirit":
+				_sync_status(p.left)
+				if p.has("back"): await _show_back()
 			"form":
 				main.set_heart(p.form * 6)
 				heart_bar.show_value(p.form * 6)
@@ -517,6 +521,13 @@ func _show_break(p: Dictionary, side: int) -> void:
 		foe.hit(0.8)
 	_seals(p.left)
 	await wait(0.75)
+
+
+## 失控时一击制胜，丢掉的神识回来了
+func _show_back() -> void:
+	banner("神识返还", Pal.FROST, 0.6, "失控之中，以倾覆制胜")
+	create_tween().tween_property(spirit_row, "modulate", Color.WHITE, 0.8).from(Color(2.4, 2.4, 2.4))
+	await wait(0.9)
 
 
 func _show_struck(pol: int) -> void:

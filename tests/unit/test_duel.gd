@@ -65,6 +65,45 @@ func test_form_locks_opposite_and_any_side_counts() -> void:
 	expect_eq(d.seals, 4, "3 印 + 压过头 1 印 + 入魔 1 印")
 
 
+## 拍板的两条：连用太极，敌方压得更重；失控时一次倾覆制胜，神识拿回来
+func test_repeated_taiji_presses_harder() -> void:
+	var d = _duel(["abacus", "redline"], {"push": [2, 2, 2, 2]})
+	for i in 3:
+		d.hand = ["abacus", "redline"]
+		d.slots = [null, null, null]
+		d.carry = 0
+		d.push = 2
+		_put(d, ["abacus", "redline"])
+		expect_eq(d.forecast().strain, int(i > 0), "第 %d 次太极" % (i + 1))
+		d.settle()
+		expect_eq([d.push, d.strain], [2, 0] if i == 0 else [3, 1], "第 %d 次太极之后" % (i + 1))
+	d.settle()
+	expect_eq([d.push, d.strain], [2, 0], "中间隔了一回合，就不再加压")
+
+
+func test_winning_in_form_returns_spirit() -> void:
+	var d = _duel(["burnseal"], {"seals": 3}, 5)
+	_put(d, ["burnseal"])
+	d.settle()
+	expect_eq([d.form, d.spirit], [1, 2])
+	d.hand = ["burnseal"]
+	_put(d, ["burnseal"])
+	expect_eq(d.forecast().spirit, 3, "落定之前就看得到")
+	d.settle()
+	expect_eq([d.over, d.spirit], ["win", 3], "失控时一击制胜，返还 1 点")
+	d = _duel(["burnseal"], {"seals": 9}, 5)
+	_put(d, ["burnseal"])
+	d.settle()
+	d.hand = ["burnseal"]
+	_put(d, ["burnseal"])
+	d.settle()
+	expect_eq([d.over, d.spirit], ["", 2], "没有制胜，不返还")
+	d = _duel(["abacus", "abacus", "jadewall"], {"seals": 3}, 0, 2)
+	_put(d, ["abacus", "abacus", "jadewall"])
+	d.settle()
+	expect_eq([d.over, d.spirit], ["win", 2], "平常制胜，不多给")
+
+
 func test_lose_when_spirit_empty() -> void:
 	var d = _duel(["burnseal"], {}, 5, 0)
 	_put(d, ["burnseal"])

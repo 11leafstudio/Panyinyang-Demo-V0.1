@@ -4,11 +4,11 @@ extends RefCounted
 ## 一根横梁说清所有数值：正数偏阳（左盘沉），负数偏阴（右盘沉）。
 ## 每回合敌方先施压，玩家把手牌置入卦槽，落定时看天平停在哪：
 ##   倾覆 overturn　越过敌方对侧的倾覆线 → 破印，心劫也往那侧偏
-##   太极 taiji　恰好归零，且阴牌阳牌都出过 → 破 1 印，心劫回落
+##   太极 taiji　恰好归零，且阴牌阳牌都出过 → 破 1 印，心劫回落；连着用，敌方下一回合压得更重
 ##   失衡 struck　越过敌方一侧的倾覆线 → 心劫大偏
 ##   余势 carry　都不是 → 倾斜留到下回合
 ## 心劫抵达一端就失控，丢 1 神识，入魔（极阳）或化傀（极阴）：两回合里倒向哪侧都算倾覆，
-## 而且破得更多。神识已经空了还失控，或者最后一次失控没能倾覆，就输。
+## 而且破得更多，以此击败对手还能把神识拿回来。神识已经空了还失控，或者最后一次失控没能倾覆，就输。
 
 const EventLog := preload("res://core/event_log.gd")
 
@@ -16,7 +16,7 @@ const YANG := 1
 const YIN := -1
 ## 一场对决里会变的东西。推演（forecast）靠它存档、退回。
 const STATE := ["seals", "pol", "carry", "push", "heart", "spirit", "form", "form_left", "turn", "draw_pile", "hand",
-	"discard", "slots", "jammed", "over", "_bonus_draw", "_overturned", "_fury"]
+	"discard", "slots", "jammed", "over", "strain", "_calm", "_bonus_draw", "_overturned", "_fury"]
 
 var log: EventLog
 var rng
@@ -28,6 +28,7 @@ var seals: int
 var pol: int                 ## 敌方现在站哪边
 var carry := 0               ## 上回合留下的倾斜
 var push := 0                ## 敌方这回合压了多少（带正负号）
+var strain := 0              ## 其中有多少是连用太极招来的
 var heart := 0
 var spirit: int
 var form := 0                ## 0 平常，1 走火入魔，-1 冰心化傀
@@ -40,6 +41,7 @@ var slots: Array = []        ## 每格 null 或 {"id", "flip"}
 var jammed := -1
 var over := ""               ## "" / "win" / "lose"
 
+var _calm := 0               ## 连着用了几回合太极
 var _bonus_draw := 0
 var _overturned := 0
 var _fury := false
@@ -145,7 +147,7 @@ func forecast() -> Dictionary:
 	log = EventLog.new()
 	settle()
 	var out := {"result": v.result, "tilt": v.tilt, "broken": int(keep.seals) - seals, "seals": seals, "heart": heart,
-		"form": form, "spirit": spirit, "carry": carry, "push": push, "over": over}
+		"form": form, "spirit": spirit, "carry": carry, "push": push, "strain": strain, "over": over}
 	log = real
 	rng.set_state(dice)
 	unpack(keep)
@@ -170,6 +172,7 @@ func settle() -> void:
 		if s != null: used.append(s.id)
 	log.push("settle", {"tilt": v.tilt, "result": v.result, "used": used})
 	carry = v.tilt
+	_calm = _calm + 1 if v.result == "taiji" else 0
 	match v.result:
 		"overturn": _overturn(v.tilt, used)
 		"taiji":
@@ -205,18 +208,22 @@ func _overturn(tilt: int, used: Array) -> void:
 	if was != 0:                 # 绝境翻盘：心劫归零
 		form = 0
 		heart = 0
-	_break(n, "overturn")
+	_break(n, "overturn", was != 0)
 	if over != "": return
 	if was != 0: log.push("form_end", {"form": was, "saved": true})
 	else: _move_heart(signi(tilt) * int(t.overturn_heart))
 
 
-func _break(n: int, by: String) -> void:
+## wild：失控期间的倾覆。以此击败对手，丢掉的神识拿回来
+func _break(n: int, by: String, wild := false) -> void:
 	n = mini(n, seals)
 	seals -= n
 	log.push("break", {"count": n, "left": seals, "by": by})
 	if seals <= 0:
 		over = "win"
+		if wild:
+			spirit = mini(spirit + int(t.form_refund), int(t.spirit))
+			log.push("spirit", {"left": spirit, "back": true})
 		log.push("duel_end", {"win": true, "heart": heart, "spirit": spirit})
 	elif foe.quirk == "swap":
 		pol = -pol
@@ -278,7 +285,11 @@ func _begin_turn() -> void:
 	if foe.quirk == "chase" and signi(carry) == pol: w += 1
 	if foe.quirk == "weight" and _fury: w += 2
 	_fury = false
-	if form == YIN: w = 0                                                     # 冰心：敌方被冻住
+	strain = int(t.taiji_press) if _calm > 1 else 0
+	if form == YIN:                                                           # 冰心：敌方被冻住
+		w = 0
+		strain = 0
+	w += strain
 	push = pol * w
 	jammed = rng.next_int(0, slots.size() - 1) if foe.quirk == "jam" else -1
 	log.push("turn", {"turn": turn, "push": push, "carry": carry, "hand": hand.duplicate(), "jam": jammed})
