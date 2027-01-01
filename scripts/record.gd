@@ -16,7 +16,7 @@ static func compose(f) -> Array:
 		out.append(_part("缘起", f.part(f.truth.yin_id).plot, not ok[-1], not was[-1]))
 		out.append(_part("始末", hand(f), not ok[1], not was[1]))
 	if ok[1] or ok[-1]: out.append(_part("破绽", flaws(f, ok)))
-	out.append(_part("判词", f.ending().text))
+	out.append(_part("判词", f.ending().text + ("" if f.later.is_empty() else ("漏掉的人，其后归案。" if ok[1] and ok[-1] else "漏掉的人，其后归案一名。"))))
 	if ok[1] or ok[-1]: out.append(_part("余墨", f.doc.case.echo))
 	return out
 

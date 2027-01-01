@@ -12,7 +12,7 @@ func build() -> void:
 	tw.tween_property(logo, "modulate:a", 1.0, 0.25).set_delay(0.3)
 	tw.tween_property(logo, "scale", Vector2.ONE, 0.25).set_delay(0.3).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(shake.bind(6.0))
-	Pal.label(stage, "残月观星祠·判官失魂案", Vector2(1290, 582), 28, Pal.HEAD, Pal.FROST, 540, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.label(stage, "一卷两案　判中的入狱，漏掉的再犯", Vector2(1290, 582), 28, Pal.HEAD, Pal.FROST, 540, HORIZONTAL_ALIGNMENT_CENTER)
 	Hairline.rule(stage, Vector2(1400, 636), 320)
 	var y := 668
 	for b in [["开卷", "start", true], ["重温序章", "prologue", not main.done.is_empty()], ["动作台", "lab", true], ["离开", "quit", not OS.has_feature("web")]]:
@@ -21,5 +21,5 @@ func build() -> void:
 		y += 76
 	var state: Array = []
 	if main.closed > 0: state.append("已结 %d 案" % main.closed)
-	if not main.open.get("known", []).is_empty(): state.append("此案未结，已录真证 %d 条" % main.open.known.size())
+	if not main.open.is_empty(): state.append(("后案未结" if not main.open.book.is_empty() else "前案未结") + ("，已录真证 %d 条" % main.open.known.size() if not main.open.known.is_empty() else ""))
 	Pal.label(stage, "　".join(state), Vector2(1290, 984), 22, Pal.UI, Pal.YIN, 540, HORIZONTAL_ALIGNMENT_CENTER)

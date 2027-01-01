@@ -3,7 +3,7 @@ extends Screen
 ## 动作台：挑一个角色，把每个动作单独看一遍。给制作人验收动作用。
 
 const WHO := [["hero_calm", "织墨行者", 590, 1, 0], ["inkmite", "墨蛉", 380, 1, 0], ["hound", "墨影机械犬", 400, 1, 0], ["censer", "焚香机灯", 470, 1, 90],
-	["umbrella", "墨伞卫", 560, -1, 0], ["talisman", "符纸数据灵", 560, -1, 30], ["cauldron", "赤鼎力士", 650, 1, 0], ["froststring", "霜弦", 640, -1, 0], ["wuchang", "无常机傀", 690, 1, 20]]
+	["swarm", "墨蛉群", 520, 1, 0], ["umbrella", "墨伞卫", 560, -1, 0], ["talisman", "符纸数据灵", 560, -1, 30], ["cauldron", "赤鼎力士", 650, 1, 0], ["froststring", "霜弦", 640, -1, 0], ["wuchang", "无常机傀", 690, 1, 20]]
 
 var who: Actor
 var index := 0

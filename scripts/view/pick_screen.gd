@@ -1,6 +1,8 @@
 class_name PickScreen
 extends Screen
-## 挑东西的页面共用这一张：战后三选一、秘库、当铺、香炉亭。
+## 挑东西的页面共用这一张：战后三选一、秘库、当铺、香炉亭，还有前案之后的判决。
+
+signal agreed                       ## 判决看过了
 
 var run
 var kind := "reward"
@@ -12,10 +14,10 @@ var pawned := false
 
 
 func build() -> void:
-	var loc: String = {"vault": "loc_vault", "pawnshop": "loc_pawnshop", "pavilion": "loc_pavilion", "reward": "loc_alley"}[kind]
-	backdrop(Pal.tex(loc), 0.5, kind in ["pavilion", "reward"])
+	if kind == "verdict": backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.94)
+	else: backdrop(Pal.tex({"vault": "loc_vault", "pawnshop": "loc_pawnshop", "pavilion": "loc_pavilion", "reward": "loc_alley"}[kind]), 0.5, kind in ["pavilion", "reward"])
 	var head: Array = {"vault": ["经脉秘库", "三件证物，择一收入牌组。"], "pawnshop": ["当铺", "每换取一张牌，心劫向阳偏移 1。可随时离开。"],
-		"pavilion": ["香炉亭", "两项之中，仅可择一。"], "reward": ["拾遗", "两张新牌，一支卦签，择一取走。"]}[kind]
+		"pavilion": ["香炉亭", "两项之中，仅可择一。"], "reward": ["拾遗", "两张新牌，一支卦签，择一取走。"], "verdict": ["判决", ""]}[kind]
 	Pal.ink(stage, "swash", Rect2(520, 50, 1080, 270), Pal.INK)
 	Pal.label(stage, head[0], Vector2(0, 84), 120, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
 	note = Pal.label(stage, head[1], Vector2(0, 236), 28, Pal.UI, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
@@ -26,12 +28,36 @@ func build() -> void:
 		_choice("relic_lotus", "养神", "神识 +1" if run.spirit < int(run.t.spirit) else "神识已满", Vector2(1020, 360), run.spirit < int(run.t.spirit), func(): _leave(func(): run.mend()))
 		Pal.button(stage, "离开", Rect2(790, 900, 340, 64), func(): done.emit(null))
 		return
+	if kind == "verdict":
+		await _sentence()
+		return
 	_show_cards(run.offers(side, kind))
 	if kind == "pawnshop": Pal.button(stage, "舍弃一张旧牌", Rect2(600, 900, 340, 64), _open_pawn)
 	Pal.button(stage, "离开" if kind == "pawnshop" else "放弃选取", Rect2(980 if kind == "pawnshop" else 790, 900, 340, 64), func(): done.emit(null))
 	if kind == "reward": await teach("tip_reward")
 	if views.any(func(v): return v is SignView): await teach("tip_sign")
 	elif views.any(func(v): return v.proof): await teach("tip_evidence")
+
+
+## 前案的判决：判中的人，罪证化作牌，直接收下；写错了名字，多一张冤案。随后挑一份人情
+func _sentence() -> void:
+	var got: Array = run.sentence()
+	if not got.is_empty():
+		note.text = "写下的名字俱已判错，牌组添一张冤案。" if got == ["wronged"] else "判中的人已经入狱，罪证收入牌组。"
+		_show_cards(got)
+		for v in views: v.locked = true          # 这几张由不得挑
+		await teach("tip_wronged" if got == ["wronged"] else "tip_sentence")
+		var b := Pal.button(stage, "收下", Rect2(790, 900, 340, 64), func(): agreed.emit())
+		await agreed
+		b.queue_free()
+		for v in views: _keep(v)
+		await wait(0.7)
+	var from: Array = run.favors()
+	if from.is_empty(): return done.emit(null)
+	note.text = "牵涉此案、未被写下名字的人，各送来一份人情，择一收下。"
+	_show_cards(from)
+	Pal.button(stage, "谢绝", Rect2(790, 900, 340, 64), func(): done.emit(null))
+	await teach("tip_favor")
 
 
 func _spots() -> Dictionary:
@@ -75,7 +101,8 @@ func pick(v: CardView) -> void:
 		await _keep(v)
 		return
 	_gone = true
-	run.take(v.id)
+	if kind == "verdict": run.accept(v.id)
+	else: run.take(v.id)
 	await _keep(v)
 	done.emit(null)
 

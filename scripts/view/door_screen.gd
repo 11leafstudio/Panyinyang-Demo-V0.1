@@ -23,23 +23,45 @@ func build() -> void:
 	Pal.ink(plate, "blot", Rect2(752, 356, 416, 200) if run.signs.is_empty() else Rect2(728, 344, 464, 256), Color(Pal.INK, 0.96))
 	Pal.label(plate, state, Vector2(660, 400), 30, Pal.BOLD, Pal.side(signi(v)), 600, HORIZONTAL_ALIGNMENT_CENTER)
 	SpiritRow.make(plate, Vector2(872, 442)).show_left(run.spirit, int(run.t.spirit))
-	Pal.label(plate, "真证　%d / %d" % [run.truth_list(true).size(), run.truth_list(false).size()], Vector2(660, 484), 24, Pal.HEAD, Pal.DIM, 600, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.label(plate, "真证　%d / %d" % [run.file.truth_list(true).size(), run.file.truth_list(false).size()], Vector2(660, 484), 24, Pal.HEAD, Pal.DIM, 600, HORIZONTAL_ALIGNMENT_CENTER)
 	if not run.signs.is_empty(): Pal.label(plate, "卦签　" + " ".join(run.signs.map(func(id): return run.trigrams[id].name)), Vector2(660, 518), 24, Pal.HEAD, Pal.FROST, 600, HORIZONTAL_ALIGNMENT_CENTER)
-	# 行程：五道门，再加首领。窗口偏方时跟着门往下让，偏扁时收窄，排进两块门牌之间。
-	var n: int = run.doc.steps.size()
+	_slip()
+	# 行程：几道门，再加首领。窗口偏方时跟着门往下让，偏扁时收窄，排进两块门牌之间。
+	var n: int = run.steps.size()
 	var y := minf(maxf(1012.0, on_plate(Rect2(0, 1006, 0, 0)).position.y), size.y - stage.position.y - 56.0)
 	var gap := 150.0 if y > on_plate(Rect2(0, 990, 0, 0)).position.y else 84.0
 	for i in n + 1:
-		var name: String = run.doc.steps[i].name if i < n else "无常"
+		var name: String = run.steps[i].name if i < n else run.file.doc.boss.word
 		var c := Pal.DIM
 		if i < run.step: c = Pal.side(run.path[i])
 		elif i == run.step: c = Pal.FROST
 		Pal.rim(Pal.label(stage, name, Vector2(895 + (i - n / 2.0) * gap, y - (8 if i == run.step else 0)), 38 if i == run.step else 26, Pal.DISPLAY if i == run.step else Pal.HEAD, c, 130, HORIZONTAL_ALIGNMENT_CENTER))
 	await teach("tip_doors")
+	if _due() != "": await teach("tip_due")
 
 
 func _spots() -> Dictionary:
-	return {"left": on_plate(Rect2(186, 500, 582, 508)), "right": on_plate(Rect2(1152, 500, 620, 508)), "heart": on_plate(Rect2(790, 392, 340, 90))}
+	return {"left": on_plate(Rect2(186, 500, 582, 508)), "right": on_plate(Rect2(1152, 500, 620, 508)), "heart": on_plate(Rect2(790, 392, 340, 90)), "due": Rect2(620, 26, 680, 128)}
+
+
+## 当期：走完这一程，哪一件证物会被赎走。没有就是空的
+func _due() -> String:
+	if run.step >= run.file.due.size(): return ""
+	for s in run.file.doc.scenes:
+		for e in s.items: if e.id == run.file.due[run.step]: return "%s的「%s」" % [s.name, e.name]
+	return ""
+
+
+## 门上贴的那张票：案子的名字，和今天到期的证物
+func _slip() -> void:
+	var due := _due()
+	if due == "":
+		Pal.rim(Pal.label(stage, run.file.doc.case.name, Vector2(0, 40), 34, Pal.HEAD, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER))
+		return
+	Pal.paper(stage, Rect2(630, 30, 660, 118), 9.0)
+	Pal.label(stage, run.file.doc.case.name, Vector2(630, 44), 26, Pal.HEAD, Pal.PAPER_INK, 560, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.label(stage, "此行之后，%s被赎走。" % due, Vector2(630, 90), 24, Pal.SERIF, Pal.PAPER_INK, 560, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.ink(stage, "seal_redeemed", Rect2(1186, 44, 88, 88), Color(Pal.SEAL, 0.85))
 
 
 func _heart(v: int) -> String:
@@ -64,7 +86,7 @@ func _door(side: int, to: Dictionary) -> void:
 	if to.kind == "duel":
 		var names: Array = to.pool_ids.map(func(id): return run.foes[id].name)
 		title = "对决·" + " 或 ".join(names)
-	elif to.kind == "desk": title = "勘案·" + run.desk(to.scene_id).name
+	elif to.kind == "desk": title = "勘案·" + run.file.desk(to.scene_id).name
 	var x := 250.0 if side > 0 else 1170.0
 	Pal.slab(plate, Rect2(x, 868, 500, 128))
 	Pal.label(plate, title, Vector2(x + 30, 880), 29, Pal.HEAD, Pal.side(side), 440)

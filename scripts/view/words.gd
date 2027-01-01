@@ -42,6 +42,14 @@ static func gua(g: Dictionary, n: int, key := "text") -> String:
 	return g[key].replace("{n}", str(n))
 
 
+## 后案开头说的那句：前案判得怎样。漏掉的是谁不说，只说他必在此案
+static func past(run) -> String:
+	if run.past == null: return ""
+	var jailed: String = "、".join(run.file.caught.map(func(id): return run.people[id].short))
+	if jailed == "": return "前案真凶俱未归案，必涉此案"
+	return "前案：%s入狱，%s" % [jailed, "另一人必涉此案" if not run.file.loose.is_empty() else "此案另有其人"]
+
+
 ## 这段字在给定字号和宽度里占几行，说明框按它定高。
 static func rows(text: String, px: int, width: float) -> int:
 	var n := 0

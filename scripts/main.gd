@@ -1,17 +1,19 @@
 extends Control
-## 流程：封面 → 序章（头一次）→ 案发 → 五道双扉 → 无常 → 定案 → 判录。页面只管画，规则只在 core/。
+## 流程：封面 → 序章（头一次）→ 一卷两案 → 封面。每桩案子：案发 → 几道双扉 → 首领 → 定案 → 判录；前案之后多一页判决。
+## 页面只管画，规则只在 core/。
 
 const Tables := preload("res://scripts/tables.gd")
 const SAVE := "user://case.json"
 const SAVED := ["open", "last", "closed", "marks", "done", "seen"]
+const CASE := "res://data/case/%s.json"
 const OLD_CASE := "old_ferry"
 ## 早先的存档只记“序章打过没有、旧卷做过没有”，换算成学过哪几课
 const WAS := {"taught": ["lesson_overturn", "lesson_taiji", "lesson_form"], "briefed": [OLD_CASE]}
 
 var run
 var screen: Screen
-var open := {}                      ## 还没结的案子：{"seed" 定真凶是谁, "known" 已经到手的真证}。结了案才换一桩
-var last: Array = []                ## 上一桩的两名真凶，下一桩不重样
+var open := {}                      ## 还没办完的一卷：{"case" 办到哪一桩, "seed" 定真凶是谁, "known" 到手的真证, "book" 前案的结果}
+var last: Array = []                ## 上一卷前案的两名真凶，下一卷不重样
 var closed := 0                     ## 结过几桩
 var marks: Array = []               ## 痕迹谱里已经认出的痕迹
 var done: Array = []                ## 序章里打过或跳过的课。以后添了新课，旧存档开卷时只补新的
@@ -31,7 +33,7 @@ func _ready() -> void:
 		if doc is Dictionary:
 			for k in SAVED: set(k, doc.get(k, get(k)))
 			for k in WAS: if doc.get(k, false): done.append_array(WAS[k])
-			if not open.is_empty(): open.seed = int(open.seed)
+			if not open.is_empty(): open = {"case": "yuansheng", "book": {}}.merged(open, true)      # 早先一局只有这一桩
 			closed = int(closed)
 	_flow.call_deferred()
 
@@ -106,16 +108,37 @@ func prologue(next: String, todo: Array) -> void:
 ## 旧卷：把勘案和定案从头到尾做一遍。做完返回 true，跳过返回 false。
 func old_case() -> bool:
 	var old = Tables.new_run(7, [], "res://data/guide/casebook.json")
-	if await show_screen(DeskScreen.new(), {"run": old, "scene_id": "ferry", "steps": old.doc.desk}) is String: return false
-	if await show_screen(VerdictScreen.new(), {"run": old, "steps": old.doc.verdict}) == "skip": return false
+	if await show_screen(DeskScreen.new(), {"run": old, "scene_id": "ferry", "steps": old.file.doc.desk}) is String: return false
+	if await show_screen(VerdictScreen.new(), {"run": old, "steps": old.file.doc.verdict}) == "skip": return false
 	for id in ["tip_trace", "tip_say"]:
 		if not seen.has(id): learn(id)          # 学过了，正式办案时不再从头讲
 	return true
 
 
 func play_run() -> String:
-	if open.is_empty(): open = {"seed": _fresh_case(), "known": []}
-	run = Tables.new_run(fixed_seed if fixed_seed != 0 else randi() % 1000000 + 1, open.known, Tables.CASE, open.seed)
+	if open.is_empty(): open = {"case": "changsheng", "seed": _fresh_case(), "known": [], "book": {}}
+	run = Tables.new_run(fixed_seed if fixed_seed != 0 else randi() % 1000000 + 1, open.known, CASE % open.case, int(open.seed), open.book)
+	while await _case() and run.has_next():
+		# 前案定了：读判录，收判决，随即翻开后案
+		await show_screen(EndingScreen.new(), {"run": run})
+		await show_screen(PickScreen.new(), {"run": run, "kind": "verdict"})
+		last = [run.file.truth.yang_id, run.file.truth.yin_id]
+		closed += int(run.file.closed())
+		run.next()
+		_keep()
+	if run.file.closed():
+		closed += 1
+		open = {}
+		_save()
+	else: _keep()
+	set_heart(0)
+	# 前案漏掉的人在后案落网：先把前案的判录补全
+	if run.past and not run.past.later.is_empty(): await show_screen(EndingScreen.new(), {"run": run, "file": run.past})
+	return await show_screen(EndingScreen.new(), {"run": run})
+
+
+## 办一桩案子：过门、会首领、定案。倒在半路，返回 false
+func _case() -> bool:
 	await show_screen(IntroScreen.new(), {"run": run})
 	while run.over == "" and not run.doors().is_empty():
 		set_heart(run.heart)
@@ -126,28 +149,29 @@ func play_run() -> String:
 			"duel":
 				if await show_screen(DuelScreen.new(), {"run": run, "foe_id": to.foe}):
 					await show_screen(PickScreen.new(), {"run": run, "kind": "reward", "side": side})
-			"desk": await show_screen(DeskScreen.new(), {"run": run, "scene_id": to.scene})
+			"desk":
+				await show_screen(DeskScreen.new(), {"run": run, "scene_id": to.scene})
+				_keep()
 			_: await show_screen(PickScreen.new(), {"run": run, "kind": to.kind, "side": side})
-	if run.over == "" and await show_screen(DuelScreen.new(), {"run": run, "foe_id": run.BOSS}):
-		await show_screen(VerdictScreen.new(), {"run": run})
-	if run.closed():
-		last = [run.truth.yang_id, run.truth.yin_id]
-		closed += 1
-		open = {}
-	else: open.known = run.truth_list(true).map(func(a): return a.id)
-	_save()
-	set_heart(0)
-	return await show_screen(EndingScreen.new(), {"run": run})
+	if run.over != "" or not await show_screen(DuelScreen.new(), {"run": run, "foe_id": run.boss()}): return false
+	await show_screen(VerdictScreen.new(), {"run": run})
+	return true
 
 
-## 抽一桩新案子，真凶不和上一桩重样
+## 抽一卷新案子，前案的真凶不和上一卷重样
 func _fresh_case() -> int:
 	if fixed_seed != 0: return fixed_seed
 	while true:
 		var n := randi() % 1000000 + 1
-		var t: Dictionary = Tables.new_run(1, [], Tables.CASE, n).truth
+		var t: Dictionary = Tables.new_run(1, [], Tables.FRONT, n).file.truth
 		if [t.yang_id, t.yin_id] != last: return n
 	return 1
+
+
+## 记下办到了哪里。中途落败或关掉游戏，真凶和到手的真证都还在
+func _keep() -> void:
+	open = {"case": run.file.doc.case.id, "seed": run.file.case_seed, "known": run.file.truth_list(true).map(func(a): return a.id), "book": run.book() if run.past else {}}
+	_save()
 
 
 func learn(tip: String) -> void:
