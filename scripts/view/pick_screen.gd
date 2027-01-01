@@ -1,0 +1,116 @@
+class_name PickScreen
+extends Screen
+## 挑东西的页面共用这一张：战后三选一、秘库、当铺、香炉亭。
+
+var run
+var kind := "reward"
+var side := 1
+var row := Control.new()
+var note: Label
+var views: Array = []
+var pawned := false
+
+
+func build() -> void:
+	var loc: String = {"vault": "loc_vault", "pawnshop": "loc_pawnshop", "pavilion": "loc_pavilion", "reward": "loc_alley"}[kind]
+	backdrop(Pal.tex(loc), 0.5, kind in ["pavilion", "reward"])
+	var head: Array = {"vault": ["经脉秘库", "架上三件证物，带走一件。"], "pawnshop": ["当铺", "每换一张牌，心劫向阳偏 1。想走随时走。"],
+		"pavilion": ["香炉亭", "雨声里能坐一炷香，只够做一件事。"], "reward": ["拾遗", "它倒下的地方留了三样东西，挑一样。"]}[kind]
+	Pal.rim(Pal.label(stage, head[0], Vector2(0, 110), 84, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER), 20)
+	note = Pal.label(stage, head[1], Vector2(0, 236), 28, Pal.UI, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.rim(note)
+	stage.add_child(row)
+	if kind == "pavilion":
+		_choice("relic_burner", "调息", "心劫归零", Vector2(560, 360), run.heart != 0, func(): _leave(func(): run.rest()))
+		_choice("relic_lotus", "养神", "神识补 1", Vector2(1020, 360), run.spirit < int(run.t.spirit), func(): _leave(func(): run.mend()))
+		Pal.button(stage, "上路", Rect2(790, 880, 340, 64), func(): done.emit(null))
+		return
+	_show_cards(run.offers(side, "evidence" if kind == "vault" else ""))
+	if kind == "pawnshop": Pal.button(stage, "当掉一张", Rect2(600, 880, 340, 64), _open_pawn)
+	Pal.button(stage, "不要，走", Rect2(980 if kind == "pawnshop" else 790, 880, 340, 64), func(): done.emit(null))
+
+
+func _show_cards(ids: Array, small := false) -> void:
+	for c in row.get_children(): c.queue_free()
+	views = []
+	var n := ids.size()
+	var gap := 360.0 if not small else minf(200.0, 1700.0 / n)
+	for i in n:
+		var c := CardView.make(run.cards[ids[i]], false)
+		c.rest_scale = 1.15 if not small else 0.72
+		c.position = Vector2(825, 700)
+		c.picked.connect(pick)
+		row.add_child(c)
+		c.place_at(Vector2(960 + (i - (n - 1) / 2.0) * gap - 135, 380), 0.0, 0.3 + i * 0.06)
+		views.append(c)
+
+
+var _gone := false
+
+func pick(v: CardView) -> void:
+	if _gone: return
+	if pawned and v.rest_scale < 1.0:
+		_gone = true
+		run.remove(v.id)
+		await _burn(v)
+		done.emit(null)
+		return
+	if kind == "pawnshop":
+		run.pawn(v.id)
+		main.set_heart(run.heart)
+		views.erase(v)
+		note.text = "换得「%s」。心劫现在%s。" % [run.cards[v.id].name, "居中" if run.heart == 0 else "偏%s %d" % [Pal.side_name(signi(run.heart)), absi(run.heart)]]
+		await _keep(v)
+		return
+	_gone = true
+	run.take(v.id)
+	await _keep(v)
+	done.emit(null)
+
+
+func _keep(v: CardView) -> void:
+	v.locked = true
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.z_index = 40
+	vfx("array", v.position + v.size / 2, 620, 0.0, Color(1.3, 1.3, 1.3), 0.6)
+	var tw := create_tween()
+	tw.tween_property(v, "scale", Vector2.ONE * 1.35, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.18)
+	tw.tween_property(v, "position", Vector2(100, 1000), 0.3).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(v, "scale", Vector2.ONE * 0.2, 0.3)
+	await tw.finished
+	v.queue_free()
+
+
+func _burn(v: CardView) -> void:
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vfx("burst", v.position + v.size / 2, 480, 0.0, Pal.YANG * 1.4, 0.5)
+	var tw := create_tween()
+	tw.tween_property(v, "modulate", Color(2.0, 0.5, 0.4, 0.0), 0.45)
+	tw.parallel().tween_property(v, "position:y", v.position.y - 80, 0.45)
+	await tw.finished
+
+
+func _open_pawn() -> void:
+	if pawned: return
+	pawned = true
+	note.text = "点哪张，哪张就留在柜上，再也赎不回来。"
+	_show_cards(run.deck, true)
+
+
+func _choice(icon: String, title: String, text: String, at: Vector2, on: bool, act: Callable) -> void:
+	Pal.panel(stage, "panel_dialog", Rect2(at, Vector2(340, 430)), 56, 0.8)
+	Pal.pic(stage, Pal.tex(icon), Rect2(at + Vector2(60, 24), Vector2(220, 220)))
+	Pal.label(stage, title, at + Vector2(0, 250), 40, Pal.DISPLAY, Pal.FROST, 340, HORIZONTAL_ALIGNMENT_CENTER)
+	var b := Pal.button(stage, text, Rect2(at + Vector2(40, 330), Vector2(260, 60)), act)
+	b.disabled = not on
+
+
+func _leave(act: Callable) -> void:
+	if _gone: return
+	_gone = true
+	act.call()
+	main.set_heart(run.heart)
+	vfx("mist", Vector2(960, 560), 1500, 0.0, Color(1.2, 1.2, 1.2), 1.0)
+	await wait(0.8)
+	done.emit(null)

@@ -1,0 +1,9 @@
+# 制作人要求 demo 克隆下来就能跑，切好的美术和裁过的字体例外放行（一行一个）
+assets/02_Characters_and_Enemies/cauldron.webp
+assets/02_Characters_and_Enemies/wuchang.webp
+assets/03_Stages_and_Scenes/locations.webp
+assets/03_Stages_and_Scenes/observatory.webp
+assets/fonts/YYSans-Bold.ttf
+assets/fonts/YYSans-Regular.ttf
+assets/fonts/YYSerif-Heavy.ttf
+assets/fonts/YYSerif-Medium.ttf

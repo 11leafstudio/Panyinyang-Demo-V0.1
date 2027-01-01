@@ -1,0 +1,18 @@
+{"cards": [
+{"id":"redline","name":"红线引","kind":"move","pol":1,"weight":1,"effect":"","text":"","art":"art_redline","start":1},
+{"id":"fanslash","name":"朱扇斩","kind":"move","pol":1,"weight":2,"effect":"","text":"","art":"art_fanslash","start":2},
+{"id":"burnseal","name":"焚符令","kind":"move","pol":1,"weight":3,"effect":"","text":"","art":"art_burnseal","start":1},
+{"id":"silvernet","name":"银丝网","kind":"move","pol":-1,"weight":1,"effect":"","text":"","art":"art_silvernet","start":1},
+{"id":"jadewall","name":"玉屏","kind":"move","pol":-1,"weight":2,"effect":"","text":"","art":"art_jadewall","start":2},
+{"id":"abacus","name":"算筹阵","kind":"move","pol":-1,"weight":3,"effect":"","text":"","art":"art_abacus","start":1},
+{"id":"stele","name":"镇碑","kind":"move","pol":1,"weight":3,"effect":"heavy","text":"倾覆时多破 1 印","art":"art_stele","start":0},
+{"id":"moonshade","name":"月影身","kind":"move","pol":-1,"weight":2,"effect":"calm","text":"落定后，心劫向中回 1","art":"art_moonshade","start":0},
+{"id":"ev_mask","name":"裂纹瓷面具","kind":"evidence","pol":-1,"weight":2,"effect":"flip","text":"放上槽后再点它，阴阳互换","art":"ev_mask","start":0},
+{"id":"ev_fan","name":"染血折扇","kind":"evidence","pol":1,"weight":1,"effect":"boost","text":"左邻的筹重 +2","art":"ev_fan","start":0},
+{"id":"ev_chip","name":"经脉芯片","kind":"evidence","pol":-1,"weight":1,"effect":"echo","text":"重量与左邻的筹相同","art":"ev_chip","start":0},
+{"id":"ev_wire","name":"断弦","kind":"evidence","pol":-1,"weight":1,"effect":"dampen","text":"敌方本回合少压 2","art":"ev_wire","start":0},
+{"id":"ev_seal","name":"太极印","kind":"evidence","pol":0,"weight":0,"effect":"both","text":"不占重量，同时算阳筹和阴筹","art":"ev_seal","start":0},
+{"id":"ev_scroll","name":"残卷","kind":"evidence","pol":-1,"weight":1,"effect":"draw","text":"下回合多摸 2 张","art":"ev_scroll","start":0},
+{"id":"ev_compass","name":"断针罗盘","kind":"evidence","pol":0,"weight":0,"effect":"turn","text":"敌方本回合压到对面那盘","art":"ev_compass","start":0},
+{"id":"ev_poison","name":"朱砂毒瓶","kind":"evidence","pol":1,"weight":5,"effect":"toxin","text":"落定后，心劫向阳偏 1","art":"ev_poison","start":0}
+]}

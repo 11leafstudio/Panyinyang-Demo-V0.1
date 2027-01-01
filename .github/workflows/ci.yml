@@ -1,0 +1,65 @@
+# CI 回归防线：每个 PR 和每次合进 main 都会自动跑这几道轻闸，任何一道不过就打回。
+name: CI 回归防线
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  # 白盒锁定的 Godot 版本。升级时只改这里（并在 AGENTS.md 同步）。
+  GODOT_VERSION: "4.8"
+
+jobs:
+  size-gate:
+    name: 闸一 · 体积闸（图片字体要登记）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/check_sizes.py
+
+  data-gate:
+    name: 闸二 · 数据表校验（牌名唯一、引用不悬空、数值合法）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/check_data.py
+
+  godot-tests:
+    name: 闸三+四 · 规则测试、种子回放与整局试玩
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 规则核心纯净检查（不挂节点、不用全局随机和时间）
+        run: python3 tools/check_core_purity.py
+
+      - name: 缓存 Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: 下载 Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -fsSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          chmod +x ~/godot/godot
+
+      - name: 跑测试
+        run: GODOT=~/godot/godot bash tools/run_godot_tests.sh
+
+      - name: 从封面自动玩到结局（阳线、阴线各一局）
+        run: |
+          timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yang | tee yang.log
+          timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yin | tee yin.log
+          grep -q "ending=end_yang .*ok" yang.log
+          grep -q "ending=end_yin .*ok" yin.log
+          ! grep -E "SCRIPT ERROR|Parse Error" yang.log yin.log
