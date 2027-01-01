@@ -57,12 +57,15 @@ func refresh() -> void:
 	elif used.size() >= s.d.slots.size(): text = "卦槽已满，尚未达成目标。\n点击卦槽中的牌，即可收回。"
 	elif used.size() > 0 and step.has("more"): text = step.more[mini(used.size(), step.more.size()) - 1]
 	guide.say(title, text, s.spots(focus), step.at, "", true)
-	s.glow(step.play_ids if not ready and (helped or step.get("show", false)) else [])
+	# 讲究次序的那几步，只亮下一张
+	var ids: Array = step.play_ids.slice(used.size(), used.size() + 1) if step.get("order", false) else step.play_ids
+	s.glow(ids if not ready and (helped or step.get("show", false)) else [])
 	clock.start(STALL)
 
 
-## 太极那一步，“走错”是指摆成了倾覆；其余的是指把牌放到了敌方那一侧。
+## 成卦那几步，“走错”是指放满了却不是要的卦；太极那一步，是指摆成了倾覆；其余的，是指把牌放到了敌方那一侧。
 func _wrong(f: Dictionary, used: Array) -> bool:
+	if step.goal.has("gua"): return used.size() == s.d.slots.size()
 	if step.goal.get("result", "") == "taiji": return f.result == "overturn"
 	return used.any(func(x): return int(s.d.cards[x.id].pol) == s.d.pol)
 

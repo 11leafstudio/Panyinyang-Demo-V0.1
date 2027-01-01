@@ -27,6 +27,9 @@ var beam: BalanceScale
 var gauge := TiltGauge.new()
 var outcome: RichTextLabel
 var tilt_num: Label
+var dial := GuaDial.new()
+var mark := GuaMark.new()
+var chart: Control                 ## 悬停时弹出的八卦表
 var hand_box := Control.new()
 var cards: Array = []
 var slot_cards: Array = [null, null, null]
@@ -39,6 +42,7 @@ var next_push: Label
 var quirk: RichTextLabel
 var seal_row := Control.new()
 var seal_pics: Array = []
+var seal_drop := 0.0               ## 定印排成两行时，底下的字往下让多少
 var settle_btn: TextureButton
 var settle_ring: TextureRect
 var tools := Control.new()
@@ -72,6 +76,7 @@ func build() -> void:
 		next_push.visible = false
 		for x in [heart_bar, spirit_row]: x.visible = lesson.show.has("heart")
 		gauge.taiji = lesson.show.has("taiji")
+		for x in [mark, dial]: x.visible = lesson.show.has("gua")
 
 	hero.enter()
 	await foe.enter()
@@ -107,23 +112,29 @@ func _build_foe(f: Dictionary) -> void:
 	if x > 1400.0: Pal.sub(stage, f.en, Vector2(x, 40))
 	foe_side = Pal.label(stage, "", Vector2(1368, 78), 25, Pal.BOLD, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
 	var total := int(f.seals)
-	seal_row.position = Vector2(1868 - total * 38, 120)
+	var per := total if total <= 10 else ceili(total / 2.0)
+	seal_drop = 38.0 if total > per else 0.0
+	seal_row.position = Vector2(1868 - per * 38, 120)
 	stage.add_child(seal_row)
 	Pal.rim(Pal.label(seal_row, "定印", Vector2(-66, 3), 25, Pal.BOLD))
 	for i in total:
-		var s := Pal.ink(seal_row, "seal_ding", Rect2(i * 38, 0, 37, 37), Color.WHITE)
+		var s := Pal.ink(seal_row, "seal_ding", Rect2(i % per * 38, i / per * 38, 37, 37), Color.WHITE)
 		s.self_modulate = Pal.SEAL * 1.15
 		seal_pics.append(s)
 	_seals(total)
-	next_push = Pal.label(stage, "", Vector2(1368, 168), 23, Pal.BOLD, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
-	quirk = Pal.rich(stage, "[right]%s[/right]" % f.text, Vector2(1368, 206), 22, 500)
+	next_push = Pal.label(stage, "", Vector2(1368, 168 + seal_drop), 23, Pal.BOLD, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
+	quirk = Pal.rich(stage, "[right]%s[/right]" % f.text, Vector2(1368, 206 + seal_drop), 22, 500)
 	quirk.visible = f.quirk != ""
 	for l in [foe_side, next_push, quirk]: Pal.rim(l)
-	Term.over(self, Rect2(1868 - total * 38 - 70, 116, total * 38 + 70, 44), "term_seals")
-	Term.over(self, Rect2(1630, 164, 240, 34), "term_next")
+	Term.over(self, Rect2(1868 - per * 38 - 70, 116, per * 38 + 70, 44 + seal_drop), "term_seals")
+	Term.over(self, Rect2(1630, 164 + seal_drop, 240, 34), "term_next")
 
 
 func _build_table() -> void:
+	dial.trigrams = run.trigrams
+	dial.signs = d.signs
+	dial.position = PIVOT
+	stage.add_child(dial)
 	beam = preload("res://scenes/balance_scale.tscn").instantiate()
 	beam.position = PIVOT
 	beam.scale = Vector2.ONE * 1.12
@@ -139,7 +150,7 @@ func _build_table() -> void:
 	for l in [outcome, tilt_num]: Pal.rim(l, 14)
 
 	for i in 3:
-		Hairline.trigram(stage, Rect2(SLOT_POS[i] - Vector2(20, 18), Vector2(40, 36)), [7, 5, 0][i], Color(Pal.FROST, 0.28))
+		Pal.label(stage, ["初", "中", "上"][i], SLOT_POS[i] - Vector2(40, 34), 50, Pal.DISPLAY, Color(Pal.FROST, 0.3), 80, HORIZONTAL_ALIGNMENT_CENTER)
 		var s := Pal.ink(stage, "ring_thin", Rect2(SLOT_POS[i] - Vector2(84, 84), Vector2(168, 168)), Color.WHITE)
 		s.self_modulate = Color(Pal.FROST, 0.6)
 		s.pivot_offset = Vector2(84, 84)
@@ -149,6 +160,11 @@ func _build_table() -> void:
 			if e is InputEventMouseButton and e.pressed: _slot_click(i))
 		slot_pics.append(s)
 	stage.add_child(hand_box)
+	mark.position = Vector2(478, 640)
+	mark.mouse_filter = Control.MOUSE_FILTER_STOP
+	mark.mouse_entered.connect(_open_chart)
+	mark.mouse_exited.connect(_close_chart)
+	stage.add_child(mark)
 
 	# 落定：一方朱印，背后一圈淡墨慢慢转
 	settle_ring = Pal.ink(stage, "ring", Rect2(1540, 830, 268, 268), Color(Pal.FROST, 0.3))
@@ -202,7 +218,7 @@ func _new_card(id: String, from: Vector2) -> CardView:
 	var c := CardView.make(d.cards[id])
 	c.position = from
 	c.scale = Vector2.ONE * 0.4
-	c.picked.connect(func(v): _place(v, _free_slot()))
+	c.picked.connect(_pick)
 	c.dropped.connect(_drop)
 	hand_box.add_child(c)
 	return c
@@ -219,18 +235,49 @@ func _fan() -> void:
 		hand_box.move_child(cards[i], i)
 
 
+func _pick(v: CardView) -> void:
+	if v in slot_cards: _slot_click(slot_cards.find(v))
+	else: _place(v, _free_slot())
+
+
 func _free_slot() -> int:
 	for i in 3:
 		if d.slots[i] == null and i != d.jammed: return i
 	return -1
 
 
+## 手牌拖进卦槽；槽里已有的牌，拖到另一格对调，拖出去就是收回。
 func _drop(v: CardView, at: Vector2) -> void:
 	var p := at - stage.global_position
+	var from := slot_cards.find(v)
 	for i in 3:
-		if p.distance_to(SLOT_POS[i]) < 110.0 and _place(v, i): return
+		if p.distance_to(SLOT_POS[i]) > 84.0: continue
+		if from >= 0:
+			_swap(from, i)
+			return
+		if slot_cards[i] != null and not busy and i != d.jammed and d.can_place(v.id): _take_back(i)
+		if _place(v, i): return
+	if from >= 0:
+		if busy: _seat(from)
+		else: _take_back(from)
+		return
 	if p.y < 640.0 and _place(v, _free_slot()): return
 	_fan()
+
+
+## 换一换次序，卦就变了
+func _swap(a: int, b: int) -> void:
+	if not busy and d.swap(a, b):
+		var v = slot_cards[a]
+		slot_cards[a] = slot_cards[b]
+		slot_cards[b] = v
+		_update()
+	for i in [a, b]: if slot_cards[i] != null: _seat(i)
+
+
+func _seat(slot: int) -> void:
+	slot_cards[slot].z_index = 2
+	slot_cards[slot].place_at(SLOT_POS[slot] - Vector2(135, 191), 0.0, 0.2)
 
 
 func _place(v: CardView, slot: int) -> bool:
@@ -241,11 +288,9 @@ func _place(v: CardView, slot: int) -> bool:
 	cards.erase(v)
 	slot_cards[slot] = v
 	v.glow(false)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.rest_scale = 0.32
 	v.brief(true)
-	v.z_index = 2
-	v.place_at(SLOT_POS[slot] - Vector2(135, 191), 0.0, 0.2)
+	_seat(slot)
 	_fan()
 	_update()
 	var p: int = d.preview().chips[slot].p
@@ -256,6 +301,7 @@ func _place(v: CardView, slot: int) -> bool:
 ## 点槽里的牌：面具先翻面，再点收回；别的直接收回。
 func _slot_click(i: int) -> void:
 	if busy or slot_cards[i] == null: return
+	if d.cards[slot_cards[i].id].effect == "flip": _seat(i)
 	if not d.slots[i].flip and d.flip(i):
 		var v: CardView = slot_cards[i]
 		var tw := create_tween()
@@ -264,10 +310,13 @@ func _slot_click(i: int) -> void:
 		tw.tween_property(v, "scale:x", v.rest_scale, 0.08)
 		_update()
 		return
+	_take_back(i)
+
+
+func _take_back(i: int) -> void:
 	d.take_back(i)
 	var v: CardView = slot_cards[i]
 	slot_cards[i] = null
-	v.mouse_filter = Control.MOUSE_FILTER_STOP
 	v.brief(false)
 	v.modulate = Color.WHITE
 	v.z_index = 0
@@ -285,7 +334,11 @@ func _update() -> void:
 	if v.push != 0: chips.append({"p": signi(v.push), "w": absi(v.push), "tag": "敌"})
 	for c in v.chips:
 		if c != null and c.p != 0: chips.append({"p": c.p, "w": c.w, "tag": ""})
+	var lean: int = d.power(v.gua, "lean")
+	if lean > 0: chips.append({"p": v.chips[0].p, "w": lean, "tag": d.trigrams[v.gua].name})
 	beam.fill(chips)
+	mark.show_duel(d)
+	dial.show_gua(v.gua)
 	beam.lean_to(v.tilt / float(d.limit()))
 	tilt_num.text = TiltGauge.amount(v.tilt)
 	tilt_num.add_theme_color_override("font_color", Pal.side(signi(v.tilt)))
@@ -310,14 +363,17 @@ func _outcome(f: Dictionary) -> String:
 	if f.form != 0 and d.form == 0: heart = "　触发" + Words.tone(f.form, FORM_NAME[f.form])
 	elif d.form != 0 and f.form == 0: heart = "　失控解除"
 	elif f.heart != d.heart and heart_bar.visible: heart = "　心劫至 " + Words.amount(f.heart)
+	var gain := "　破 %d 印" % f.broken if f.broken > 0 else ""
+	if f.over == "win":
+		gain = "　破尽定印，获胜"
+		heart = "　返还 %d 点神识" % (f.spirit - d.spirit) if f.spirit > d.spirit else ""
 	match f.result:
-		"overturn":
-			var back: int = f.spirit - d.spirit
-			return Words.tone(signi(f.tilt), "[k]倾覆[/k]") + ("　破尽定印，获胜" + ("　返还 %d 点神识" % back if back > 0 else "") if f.over == "win" else "　破 %d 印%s" % [f.broken, heart])
-		"taiji": return "[k]太极[/k]" + ("　破尽定印，获胜" if f.over == "win" else "　破 %d 印%s" % [f.broken, heart + ("　连用，下回合施压 +%d" % f.strain if f.strain > 0 else "")])
-		"struck": return Words.tone(signi(f.tilt), "[k]失衡[/k]") + heart
-	if f.tilt == 0 and gauge.taiji and d.slots.any(func(x): return x != null): return "天平归零，须阴牌与阳牌齐出，方成太极" + heart
-	return "距倾覆尚差 [k]%d[/k]　余势留存 %s%s" % [d.limit() - absi(f.tilt) if d.form != 0 else d.limit() + d.pol * f.tilt, Words.amount(f.carry), heart]
+		"overturn": return Words.tone(signi(f.tilt), "[k]倾覆[/k]") + gain + heart
+		"taiji": return "[k]太极[/k]" + gain + heart + ("　连用，下回合施压 +%d" % f.strain if f.strain > 0 else "")
+		"struck": return Words.tone(signi(f.tilt), "[k]失衡[/k]") + gain + heart
+	if f.over == "win": return gain.strip_edges()
+	if f.tilt == 0 and gauge.taiji and d.slots.any(func(x): return x != null): return "天平归零，须阴牌与阳牌齐出，方成太极" + gain + heart
+	return "距倾覆尚差 [k]%d[/k]　余势留存 %s" % [d.limit() - absi(f.tilt) if d.form != 0 else d.limit() + d.pol * f.tilt, Words.amount(f.carry)] + gain + heart
 
 
 # ---------- 左右两边的状态 ----------
@@ -351,9 +407,27 @@ func _sync_status(spirit: int) -> void:
 func _open_rules() -> void:
 	var p := RulesPanel.new()
 	p.main = main
+	p.signs = d.signs
 	add_child(p)
 	await p.done
 	p.queue_free()
+
+
+## 鼠标停在卦象上，弹出八卦表
+func _open_chart() -> void:
+	if chart or (hush and not lesson.get("show", []).has("gua")): return
+	chart = Control.new()
+	chart.z_index = 70
+	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(chart)
+	Pal.slab(chart, Rect2(440, 352, 872, 258), 0.97)
+	GuaTable.draw(chart, Vector2(474, 366), Vector2(420, 60), 23, d.signs)
+	chart.create_tween().tween_property(chart, "modulate:a", 1.0, 0.12).from(0.0)
+
+
+func _close_chart() -> void:
+	if chart: chart.queue_free()
+	chart = null
 
 
 ## 推演所有摆法，给出最稳妥的一手，并亮出对应的牌。
@@ -401,15 +475,16 @@ func _spots() -> Dictionary:
 		"foe": Rect2(foe.home.x - foe.tall * 0.36, 850 - foe.tall - foe.lift, foe.tall * 0.72, foe.tall + foe.lift + 30),
 		"push": beam.pan_rect(shown_pol, d.preview().tilt / float(d.limit())),
 		"goal": gauge.zone(-d.pol), "gauge": Rect2(500, 14, TiltGauge.W, 152),
-		"seals": Rect2(seal_row.position + Vector2(-78, -8), Vector2(1868 - seal_row.position.x + 90, 54)),
-		"hand": Rect2(left - 6, 662, (960 - left) * 2 + 12, 440), "slots": Rect2(708, 662, 504, 160),
+		"seals": Rect2(seal_row.position + Vector2(-78, -8), Vector2(1868 - seal_row.position.x + 90, 54 + seal_drop)),
+		"hand": Rect2(left - 6, 662, (960 - left) * 2 + 12, 440), "slots": Rect2(708, 662, 504, 160), "gua": Rect2(468, 630, 240, 190),
 		"heart": Rect2(36, 113, 486, 118), "vitals": Rect2(36, 72, 486, 159), "form": Rect2(36, 224, 470, 76),
-		"settle": Rect2(1580, 856, 188, 216), "next": Rect2(1620, 160, 258, 44),
-		"quirk": Rect2(1360, 198, 520, 74), "tools": Rect2(38, 976, 356, 84)}
+		"settle": Rect2(1580, 856, 188, 216), "next": Rect2(1620, 160 + seal_drop, 258, 44),
+		"quirk": Rect2(1360, 198 + seal_drop, 520, 74), "tools": Rect2(38, 976, 356, 84)}
 
 
 ## 正式一局里第一次遇到的东西，各讲一次。
 func _first_sights() -> void:
+	await teach("tip_gua")
 	await teach("tip_tools")
 	if d.foe.quirk == "swap": await teach("tip_boss")
 	elif d.foe.quirk != "": await teach("tip_quirk")
@@ -443,6 +518,7 @@ func _play() -> void:
 			"settle":
 				last = p.result
 				side = signi(p.tilt)
+				if p.gua != "": _show_gua(d.trigrams[p.gua].name)
 				if p.result in ["overturn", "struck"]:
 					await beam.slam(side)
 					shake(10)
@@ -510,6 +586,10 @@ func _show_break(p: Dictionary, side: int) -> void:
 		banner("倾覆", Pal.side(side), 0.5, "击破 %d 枚定印" % p.count)
 		foe.hit(1.2)
 		shake(20)
+	elif p.by == "trade":
+		vfx("array", at, 700, 0.0, Pal.YANG * 1.3, 0.6)
+		banner("兑", Pal.FROST, 0.4, "心劫回落，击破 %d 枚定印" % p.count)
+		foe.hit(0.8)
 	else:
 		hero.cast()
 		await hero.struck
@@ -521,6 +601,23 @@ func _show_break(p: Dictionary, side: int) -> void:
 		foe.hit(0.8)
 	_seals(p.left)
 	await wait(0.75)
+
+
+## 成卦那一下：卦名从卦槽里浮起来，不等它散就接着结算
+func _show_gua(word: String) -> void:
+	mark.pop()
+	var l := Pal.label(stage, word, Vector2(760, 600), 190, Pal.DISPLAY, Color(1.5, 1.5, 1.5), 400, HORIZONTAL_ALIGNMENT_CENTER)
+	l.z_index = 30
+	l.pivot_offset = Vector2(200, 130)
+	Pal.rim(l, 30)
+	vfx("array", Vector2(960, 742), 620, 0.0, Color(1.3, 1.3, 1.3), 0.6)
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector2.ONE, 0.14).from(Vector2.ONE * 1.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(l, "modulate:a", 1.0, 0.1).from(0.0)
+	tw.tween_interval(0.35)
+	tw.tween_property(l, "modulate:a", 0.0, 0.3)
+	tw.parallel().tween_property(l, "position:y", 540.0, 0.3)
+	tw.tween_callback(l.queue_free)
 
 
 ## 失控时一击制胜，丢掉的神识回来了

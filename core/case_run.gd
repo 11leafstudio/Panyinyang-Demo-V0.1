@@ -11,6 +11,7 @@ var log := EventLog.new()
 var rng: SeededRng
 var t: Dictionary
 var cards: Dictionary
+var trigrams: Dictionary            ## 八卦表
 var foes: Dictionary
 var doc: Dictionary                 ## 案件表
 var people: Dictionary              ## 人物表
@@ -21,6 +22,7 @@ var step := 0
 var heart := 0
 var spirit: int
 var deck: Array = []
+var signs: Array = []               ## 得到的卦签，记的是卦的 id
 var truths: Array = []              ## 本局连对的线，也就是真证
 var known: Array = []               ## 这桩案子以前几局得到的真证
 var tries := {}                     ## 每处现场盖过几次印
@@ -36,6 +38,7 @@ func _init(seed_value: int, case_seed: int, tuning: Dictionary, tables: Dictiona
 	rng = SeededRng.new(seed_value)
 	t = tuning
 	cards = tables.cards
+	trigrams = tables.trigrams
 	foes = tables.foes
 	people = tables.people
 	marks = tables.marks
@@ -105,15 +108,15 @@ func _heart(d: int) -> void:
 
 func start_duel(foe_id: String) -> Duel:
 	var broken := int(t.truth_seals) * truths.size() if foe_id == BOSS else 0
-	duel = Duel.new(log, rng, t, cards, foes[foe_id], deck, heart, spirit, broken)
+	duel = Duel.new(log, rng, t, cards, foes[foe_id], deck, heart, spirit, broken, [], trigrams, signs)
 	return duel
 
 
-## 序章的教学对决：敌方、心劫和手牌都是排定的。敌方照搬 foes 表里的一个，再改几项。
+## 序章的教学对决：敌方、心劫和手牌都是排定的。敌方照搬 foes 表里的一个，再改几项。讲到成卦才把八卦表给它。
 func start_lesson(l: Dictionary) -> Duel:
 	var foe: Dictionary = foes[l.foe_id].duplicate()
 	foe.merge(l.foe, true)
-	duel = Duel.new(log, rng, t, cards, foe, deck, int(l.heart), spirit, 0, [l.turn1_ids, l.turn2_ids, l.turn3_ids])
+	duel = Duel.new(log, rng, t, cards, foe, deck, int(l.heart), spirit, 0, l.hand_ids, trigrams if l.show.has("gua") else {})
 	return duel
 
 
@@ -126,13 +129,13 @@ func end_duel() -> bool:
 
 # ---------- 奖励 ----------
 
-## 三选一。阳门多给阳牌，阴门多给阴牌；已经有的证物不再出现。
-func offers(side: int, kind := "") -> Array:
+## 三选一。阳门多给阳牌，阴门多给阴牌；已经有的不再出现。战后的第三样是一支卦签。
+func offers(side: int, place := "reward") -> Array:
 	var near: Array = []
 	var far: Array = []
 	for id in cards:
 		var c: Dictionary = cards[id]
-		if int(c.start) > 0 or (kind != "" and c.kind != kind): continue
+		if int(c.start) > 0 or (place == "vault" and c.kind != "evidence"): continue
 		if deck.has(id): continue
 		(near if int(c.pol) in [side, 0] else far).append(id)
 	near = rng.shuffled(near)
@@ -140,12 +143,24 @@ func offers(side: int, kind := "") -> Array:
 	var out: Array = near.slice(0, 2)
 	for id in far + near.slice(2):
 		if out.size() < 3: out.append(id)
+	if place == "reward": out = out.slice(0, 2) + _sign(side)
 	log.push("offers", {"cards": out})
 	return out
 
 
+## 一支还没有的卦签。阳门多给阳爻多的卦，阴门多给阴爻多的。
+func _sign(side: int) -> Array:
+	var left: Array = rng.shuffled(trigrams.keys().filter(func(id): return not signs.has(id)))
+	left.sort_custom(func(a, b): return _leans(a, side) and not _leans(b, side))
+	return left.slice(0, 1)
+
+
+func _leans(gua: String, side: int) -> bool:
+	return (trigrams[gua].lines.count("1") > 1) == (side > 0)
+
+
 func take(id: String) -> void:
-	deck.append(id)
+	(signs if trigrams.has(id) else deck).append(id)
 	log.push("take", {"card": id})
 
 

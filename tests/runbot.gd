@@ -18,13 +18,13 @@ static func play(seed_value: int, level: int, door := 0, known: Array = [], case
 			"duel":
 				if not _duel(r, to.foe, level, q): break
 				r.take(r.offers(side)[q.next_int(0, 2)])
-			"vault": r.take(r.offers(side, "evidence")[0])
+			"vault": r.take(r.offers(side, "vault")[0])
 			"desk":
 				var links: Array = []
 				for a in r.desk(to.scene).answers:
 					links.append({"pol": a.pol, "from": a.from_id, "to": a.to_ids if level > 0 else [["pawnbroker", "coroner", "diviner"][q.next_int(0, 2)], ["songstress", "monk", "judge"][q.next_int(0, 2)]]})
 				r.submit(to.scene, links)
-			"pawnshop": r.pawn(r.offers(side)[0])
+			"pawnshop": r.pawn(r.offers(side, "pawnshop")[0])
 			"pavilion":
 				if r.spirit < 3: r.mend()
 				else: r.rest()

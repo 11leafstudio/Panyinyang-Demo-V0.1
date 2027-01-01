@@ -15,7 +15,7 @@ func build() -> void:
 	Pal.label(stage, "残月观星祠·判官失魂案", Vector2(1290, 582), 28, Pal.HEAD, Pal.FROST, 540, HORIZONTAL_ALIGNMENT_CENTER)
 	Hairline.rule(stage, Vector2(1400, 636), 320)
 	var y := 668
-	for b in [["开卷", "start", true], ["重温序章", "prologue", main.taught], ["动作台", "lab", true], ["离开", "quit", not OS.has_feature("web")]]:
+	for b in [["开卷", "start", true], ["重温序章", "prologue", not main.done.is_empty()], ["动作台", "lab", true], ["离开", "quit", not OS.has_feature("web")]]:
 		if not b[2]: continue
 		Pal.button(stage, b[0], Rect2(1420, y, 280, 60), func(): done.emit(b[1]), 32)
 		y += 76

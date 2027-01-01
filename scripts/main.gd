@@ -3,7 +3,10 @@ extends Control
 
 const Tables := preload("res://scripts/tables.gd")
 const SAVE := "user://case.json"
-const SAVED := ["open", "last", "closed", "marks", "taught", "briefed", "seen"]
+const SAVED := ["open", "last", "closed", "marks", "done", "seen"]
+const OLD_CASE := "old_ferry"
+## 早先的存档只记“序章打过没有、旧卷做过没有”，换算成学过哪几课
+const WAS := {"taught": ["lesson_overturn", "lesson_taiji", "lesson_form"], "briefed": [OLD_CASE]}
 
 var run
 var screen: Screen
@@ -11,8 +14,7 @@ var open := {}                      ## 还没结的案子：{"seed" 定真凶是
 var last: Array = []                ## 上一桩的两名真凶，下一桩不重样
 var closed := 0                     ## 结过几桩
 var marks: Array = []               ## 痕迹谱里已经认出的痕迹
-var taught := false                 ## 序章打过或跳过了
-var briefed := false                ## 旧卷做过或跳过了。规则改过，旧存档要补这一课
+var done: Array = []                ## 序章里打过或跳过的课。以后添了新课，旧存档开卷时只补新的
 var seen: Array = []                ## 讲过的首次提示
 var auto: Callable                  ## 自动测试：每换一页叫一次
 var fixed_seed := 0
@@ -28,6 +30,7 @@ func _ready() -> void:
 		var doc = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if doc is Dictionary:
 			for k in SAVED: set(k, doc.get(k, get(k)))
+			for k in WAS: if doc.get(k, false): done.append_array(WAS[k])
 			if not open.is_empty(): open.seed = int(open.seed)
 			closed = int(closed)
 	_flow.call_deferred()
@@ -63,37 +66,46 @@ func _flow() -> void:
 		set_heart(0)
 		match await show_screen(TitleScreen.new()):
 			"start":
-				if not taught: await prologue("接下此案")
-				elif not briefed: await old_case()
+				if not _todo().is_empty(): await prologue("接下此案", _todo())
 				while await play_run() == "again": pass
-			"prologue": await prologue("返回封面")
+			"prologue": await prologue("返回封面", _lessons())
 			"lab": await show_screen(LabScreen.new())
 			"quit":
 				get_tree().quit()
 				return
 
 
-## 序章：三场教学对决，一桩旧卷，最后翻一页要诀。输了重打这一场，随时可以跳过。
-func prologue(next: String) -> void:
-	var lessons := Words.list("prologue")
-	var i := 0
-	while i < lessons.size():
-		set_heart(int(lessons[i].heart))
-		var end = await show_screen(DuelScreen.new(), {"run": Tables.new_run(7), "lesson": lessons[i]})
-		if end is String: break
-		i += int(end)
-	set_heart(0)
-	taught = true
-	briefed = true                          # 半路跳过，也算讲过了
-	if i == lessons.size() and await old_case(): await show_screen(RulesPanel.new(), {"page": "maxims", "close_word": next})
+## 序章的全部课程：几场教学对决，再加一桩旧卷
+func _lessons() -> Array:
+	return Words.list("prologue").map(func(l): return l.id) + [OLD_CASE]
+
+
+func _todo() -> Array:
+	return _lessons().filter(func(id): return not done.has(id))
+
+
+## 依次上课，最后翻一页要诀。输了重打这一场；随时可以跳过，跳过也算学过了。
+func prologue(next: String, todo: Array) -> void:
+	done = _lessons()
 	_save()
+	while not todo.is_empty():
+		var l := Words.find("prologue", todo[0])
+		if l.is_empty():
+			if not await old_case(): return
+		else:
+			set_heart(int(l.heart))
+			var end = await show_screen(DuelScreen.new(), {"run": Tables.new_run(7), "lesson": l})
+			set_heart(0)
+			if end is String: return
+			if not end: continue
+			if l.show.has("gua") and not seen.has("tip_gua"): learn("tip_gua")
+		todo.pop_front()
+	await show_screen(RulesPanel.new(), {"page": "maxims", "close_word": next})
 
 
 ## 旧卷：把勘案和定案从头到尾做一遍。做完返回 true，跳过返回 false。
 func old_case() -> bool:
 	var old = Tables.new_run(7, [], "res://data/guide/casebook.json")
-	briefed = true
-	_save()
 	if await show_screen(DeskScreen.new(), {"run": old, "scene_id": "ferry", "steps": old.doc.desk}) is String: return false
 	if await show_screen(VerdictScreen.new(), {"run": old, "steps": old.doc.verdict}) == "skip": return false
 	for id in ["tip_trace", "tip_say"]:

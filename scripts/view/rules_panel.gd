@@ -1,11 +1,13 @@
 class_name RulesPanel
 extends Screen
-## 规则、探案、痕迹谱与要诀。对决和勘案中随时能盖在上面翻看；序章打完时单独成一页，先看要诀。
+## 规则、八卦、探案、痕迹谱与要诀。对决和勘案中随时能盖在上面翻看；序章打完时单独成一页，先看要诀。
 
 const Tables := preload("res://scripts/tables.gd")
+const MAXIM := Vector2i(790, 25)   ## 一条要诀多宽、多大的字。都写在一行之内
 
 var page := "rules"
 var close_word := "返回对决"
+var signs: Array = []              ## 这一局已有的卦签
 var body := Control.new()
 var tabs := {}
 
@@ -15,8 +17,8 @@ func build() -> void:
 	backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.97)
 	Hairline.corners(stage, Rect2(90, 120, 1740, 830), 40.0)
 	stage.add_child(body)
-	var x := 410
-	for t in [["rules", "对决"], ["case", "探案"], ["marks", "痕迹谱"], ["maxims", "要诀"]]:
+	var x := 265
+	for t in [["rules", "对决"], ["gua", "八卦"], ["case", "探案"], ["marks", "痕迹谱"], ["maxims", "要诀"]]:
 		tabs[t[0]] = Pal.button(stage, t[1], Rect2(x, 36, 230, 62), open.bind(t[0]))
 		x += 290
 	Pal.button(stage, close_word, Rect2(790, 976, 340, 64), func(): done.emit(null))
@@ -29,6 +31,7 @@ func open(p: String) -> void:
 	for c in body.get_children(): c.queue_free()
 	match p:
 		"rules": _rules()
+		"gua": _gua()
 		"case": _case()
 		"marks": _marks()
 		"maxims": _maxims()
@@ -58,6 +61,19 @@ func _rules() -> void:
 	for id in ["term_heart", "term_form", "term_yang", "term_yin", "term_spirit"]:
 		_entry(id, Vector2(1046, y), 130, 590)
 		y += 114.0
+
+
+## 八卦：左边讲怎么成卦，右边八种效果。有卦签的卦，数字已经翻倍
+func _gua() -> void:
+	Pal.label(body, "八卦", Vector2(160, 156), 64, Pal.DISPLAY)
+	var y := 268.0
+	for id in ["term_gua", "term_order", "term_sign"]:
+		var t := Words.find("terms", id)
+		Pal.label(body, t.name, Vector2(162, y), 30, Pal.HEAD)
+		Pal.rich(body, t.text, Vector2(162, y + 46), 24, 400)
+		y += 84.0 + Words.rows(t.text, 24, 400) * 42.0
+	Hairline.rule(body, Vector2(640, 202), 1120)
+	GuaTable.draw(body, Vector2(660, 262), Vector2(576, 166), 30, signs, true)
 
 
 func _entry(id: String, at: Vector2, gap: float, width: float) -> void:
@@ -102,12 +118,12 @@ func _marks() -> void:
 
 
 func _maxims() -> void:
-	for part in [["对决要诀", 148.0], ["探案要诀", 606.0]]:
+	for part in [["对决要诀", 136.0], ["探案要诀", 626.0]]:
 		Pal.label(body, part[0], Vector2(160, part[1]), 64, Pal.DISPLAY)
 		Hairline.rule(body, Vector2(440, part[1] + 46), 1320)
 		var i := 0
 		for m in Words.list("maxims").filter(func(x): return x.part == part[0]):
-			var at := Vector2(160 + (i % 2) * 830, part[1] + 106 + (i / 2) * 114)
+			var at := Vector2(160 + (i % 2) * 830, part[1] + 98 + (i / 2) * 98)
 			Pal.label(body, m.name, at, 30, Pal.HEAD)
-			Pal.rich(body, m.text, at + Vector2(0, 48), 25, 760)
+			Pal.rich(body, m.text, at + Vector2(0, 46), MAXIM.y, MAXIM.x)
 			i += 1

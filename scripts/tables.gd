@@ -35,5 +35,5 @@ static func doc(path: String) -> Dictionary:
 static func new_run(seed_value: int, known: Array = [], case_path := CASE, case_seed := 0):
 	var cards := table("res://data/cards/cards.json")
 	var who := doc("res://data/case/people.json")
-	var tables := {"cards": cards, "foes": table("res://data/foes/foes.json"), "people": rows(who.people), "marks": rows(who.marks)}
+	var tables := {"cards": cards, "trigrams": table("res://data/cards/trigrams.json"), "foes": table("res://data/foes/foes.json"), "people": rows(who.people), "marks": rows(who.marks)}
 	return load("res://core/case_run.gd").new(seed_value, case_seed if case_seed != 0 else seed_value, tuning(), tables, doc(case_path), start_deck(cards), known)

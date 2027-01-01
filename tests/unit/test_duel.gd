@@ -6,12 +6,12 @@ const Rng := preload("res://core/seeded_rng.gd")
 const Log := preload("res://core/event_log.gd")
 
 
-func _duel(hand: Array, foe := {}, heart := 0, spirit := 3):
+func _duel(hand: Array, foe := {}, heart := 0, spirit := 3, signs := []):
 	var f := {"id": "t", "pol": 1, "seals": 9, "limit": 5, "push": [2], "quirk": ""}
 	f.merge(foe, true)
 	var deck := hand.duplicate()
 	while deck.size() < 5: deck.append("redline")
-	var d = Duel.new(Log.new(), Rng.new(1), Tables.tuning(), Tables.table("res://data/cards/cards.json"), f, deck, heart, spirit)
+	var d = Duel.new(Log.new(), Rng.new(1), Tables.tuning(), Tables.table("res://data/cards/cards.json"), f, deck, heart, spirit, 0, [], Tables.table("res://data/cards/trigrams.json"), signs)
 	return d
 
 
@@ -23,9 +23,9 @@ func _put(d, ids: Array) -> void:
 func test_overturn_breaks_and_moves_heart() -> void:
 	var d = _duel(["abacus", "abacus", "jadewall"])
 	_put(d, ["abacus", "abacus", "jadewall"])
-	expect_eq(d.preview(), {"tilt": -6, "push": 2, "chips": [{"p": -1, "w": 3}, {"p": -1, "w": 3}, {"p": -1, "w": 2}], "result": "overturn"})
+	expect_eq(d.preview(), {"tilt": -8, "push": 2, "chips": [{"p": -1, "w": 3}, {"p": -1, "w": 3}, {"p": -1, "w": 2}], "gua": "gua_kun", "result": "overturn"}, "三张阴牌成坤，再偏阴 2")
 	d.settle()
-	expect_eq(d.seals, 6)
+	expect_eq(d.seals, 5, "3 印，超出 3 点再破 1 印")
 	expect_eq(d.heart, -2)
 	expect_eq(d.carry, 0)
 
@@ -126,6 +126,108 @@ func test_yin_form_freezes_foe() -> void:
 	expect_eq(d.push, 0)
 	_put(d, ["abacus"])
 	expect_eq(d.preview().chips[0].w, 4)
+
+
+## 八卦：同样的牌换个次序，落定的结果就不一样
+func _gua(ids: Array, foe := {}, heart := 0, signs := [], carry := 0):
+	var d = _duel(ids, foe, heart, 3, signs)
+	d.carry = carry
+	_put(d, ids)
+	return d
+
+
+func test_order_makes_the_trigram() -> void:
+	var names := {}
+	for x in [["redline", "redline", "redline"], ["redline", "redline", "silvernet"], ["redline", "silvernet", "redline"], ["redline", "silvernet", "silvernet"],
+			["silvernet", "redline", "redline"], ["silvernet", "redline", "silvernet"], ["silvernet", "silvernet", "redline"], ["silvernet", "silvernet", "silvernet"]]:
+		names[_gua(x).preview().gua] = true
+	expect_eq(names.keys(), ["gua_qian", "gua_dui", "gua_li", "gua_zhen", "gua_xun", "gua_kan", "gua_gen", "gua_kun"])
+	expect_eq(_gua(["redline", "silvernet"]).preview().gua, "", "没放满，不成卦")
+	expect_eq(_gua(["redline", "ev_seal", "silvernet"]).preview().gua, "", "太极印不分阴阳，不成卦")
+	var d = _gua(["ev_mask", "silvernet", "silvernet"])
+	expect_eq(d.preview().gua, "gua_kun")
+	d.flip(0)
+	expect_eq(d.preview().gua, "gua_zhen", "面具翻面，卦也跟着变")
+	d = _duel(["redline", "silvernet", "silvernet"])
+	d.trigrams = {}
+	_put(d, ["redline", "silvernet", "silvernet"])
+	expect_eq(d.preview().gua, "", "还没教到成卦的课，不成卦")
+
+
+## 差一张成卦时，先告诉玩家补阳、补阴各成什么；成卦以后，两张对调就换一卦。
+func test_swapping_slots_changes_the_trigram() -> void:
+	var d = _duel(["redline", "jadewall", "abacus"])
+	_put(d, ["redline", "jadewall"])
+	expect_eq(d.ahead(), {1: "gua_li", -1: "gua_zhen"}, "阳阴在先，补阳成离，补阴成震")
+	expect_true(not d.swap(2, 0), "空槽里没有牌可挪")
+	expect_true(d.place(d.hand.find("abacus"), 2))
+	expect_eq(d.ahead(), {}, "已经成卦，不再提示")
+	expect_eq(d.preview().gua, "gua_zhen")
+	expect_true(d.swap(0, 2))
+	expect_eq(d.preview().gua, "gua_gen", "阳牌换到最上，成艮")
+	expect_eq(d.preview().tilt, _gua(["abacus", "jadewall", "redline"]).preview().tilt, "对调只改卦，不改重量")
+	d.take_back(2)
+	expect_true(d.swap(0, 2), "可以挪进空槽")
+	expect_eq(d.slots[0], null)
+	d.take_back(1)
+	d.jammed = 1
+	expect_true(not d.swap(2, 1), "封住的槽挪不进去")
+	expect_true(d.place(d.hand.find("redline"), 0))
+	expect_eq(d.ahead(), {}, "封住一槽便成不了卦")
+
+
+func test_trigram_effects() -> void:
+	expect_eq(_gua(["redline", "redline", "redline"], {"push": [0]}).preview().tilt, 5, "乾：再偏阳 2")
+	expect_eq(_gua(["silvernet", "silvernet", "silvernet"], {"push": [0]}).preview().tilt, -5, "坤：再偏阴 2")
+	expect_eq(_gua(["redline", "abacus", "abacus"], {"push": [0]}).forecast().broken, 5, "震：倾覆多破 2 印")
+	expect_eq(_gua(["redline", "abacus", "fanslash"], {"push": [0]}).forecast().broken, 2, "离：太极多破 1 印")
+	expect_eq(_gua(["silvernet", "silvernet", "redline"], {"push": [0]}).forecast().carry, -4, "艮：余势 1 加重到 4")
+	expect_eq(_gua(["silvernet", "redline", "silvernet"], {"push": [3]}).forecast().push, 1, "坎：敌方少压 2")
+	expect_eq(_gua(["silvernet", "redline", "redline", "redline", "redline", "redline", "redline", "redline"].slice(0, 3)).forecast().draw, 0, "牌不够，多抽不出来")
+	var d = _gua(["silvernet", "redline", "redline"])
+	d.discard = ["redline", "redline", "redline", "redline"]
+	expect_eq(d.forecast().draw, 2, "巽：多抽 2 张")
+
+
+## 兑：心劫每回落 2 格，换 1 枚定印
+func test_dui_trades_heart_for_seals() -> void:
+	var f = _gua(["redline", "redline", "silvernet"], {"push": [0]}, 3).forecast()
+	expect_eq([f.heart, f.broken], [1, 1])
+	f = _gua(["redline", "redline", "silvernet"], {"push": [0]}, -1).forecast()
+	expect_eq([f.heart, f.broken], [0, 0], "只剩 1 格，回落了也换不到")
+	f = _gua(["burnseal", "burnseal", "silvernet"], {"pol": -1, "push": [0]}).forecast()
+	expect_eq([f.result, f.heart, f.broken], ["overturn", 0, 4], "倾覆添的心劫，当场换掉")
+	f = _gua(["burnseal", "burnseal", "silvernet"], {"pol": -1, "push": [0], "quirk": "swap"}).forecast()
+	expect_eq([f.broken, f.start], [4, 0])
+	var d = _gua(["burnseal", "burnseal", "silvernet"], {"pol": -1, "push": [1], "quirk": "swap"}, 2)
+	d.settle()
+	expect_eq(d.pol, 1, "一回合里破了两次印，施压方向也只反转一次")
+
+
+func test_signs_double_the_trigram() -> void:
+	expect_eq(_gua(["redline", "abacus", "abacus"], {"push": [0]}, 0, ["gua_zhen"]).forecast().broken, 7)
+	expect_eq(_gua(["redline", "abacus", "abacus"], {"push": [0]}, 0, ["gua_kan"]).forecast().broken, 5, "别的卦签不相干")
+	var f = _gua(["redline", "redline", "silvernet"], {"push": [0]}, 5, ["gua_dui"]).forecast()
+	expect_eq([f.heart, f.broken], [1, 2])
+
+
+func test_jammed_slot_blocks_trigrams() -> void:
+	var d = _duel(["silvernet", "silvernet", "silvernet"], {"quirk": "jam"})
+	for i in 3:
+		if i != d.jammed: d.place(d.hand.find("silvernet"), i)
+	expect_eq(d.preview().gua, "")
+
+
+## 久战伤神：从第 6 回合起，心劫每回合往敌方那侧偏一格
+func test_long_duels_wear_the_heart() -> void:
+	var d = _duel([], {"push": [0], "limit": 90})
+	for i in 4: d.settle()
+	expect_eq([d.turn, d.heart], [5, 0])
+	d.settle()
+	expect_eq([d.turn, d.heart, d.push], [6, 1, 0])
+	expect_eq(d.forecast().heart, 2, "落定之前就看得到")
+	for i in 5: d.settle()
+	expect_eq([d.form, d.spirit], [1, 2], "拖到尽头就失控")
 
 
 func test_evidence_effects() -> void:

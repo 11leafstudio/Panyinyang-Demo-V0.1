@@ -125,7 +125,7 @@ func glow(on: bool) -> void:
 
 
 func _hover(on: bool) -> void:
-	if _down: return
+	if _down or small: return
 	z_index = 30 if on else 0
 	if _tw: _tw.kill()
 	var tw := create_tween().set_parallel()
@@ -151,5 +151,6 @@ func _gui_input(e: InputEvent) -> void:
 		var to := get_global_mouse_position() - _grab
 		if _moved or to.distance_to(global_position) > 14.0:
 			_moved = true
+			if small: z_index = 40
 			global_position = to
 			rotation = clampf(e.relative.x * 0.01, -0.2, 0.2)

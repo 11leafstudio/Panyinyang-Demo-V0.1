@@ -151,12 +151,29 @@ func test_a_visited_scene_does_not_open_twice() -> void:
 # ---------- 首领和定案 ----------
 
 func test_truth_weakens_boss() -> void:
+	var full := int(Tables.table("res://data/foes/foes.json").wuchang.seals)
 	var r = Tables.new_run(1)
-	expect_eq(r.start_duel(r.BOSS).seals, 14)
+	expect_eq(r.start_duel(r.BOSS).seals, full)
 	r.truths = ["alley_yang", "shrine_yin"]
-	expect_eq(r.start_duel(r.BOSS).seals, 10)
+	expect_eq(r.start_duel(r.BOSS).seals, full - 4)
 	r = Tables.new_run(1, ["alley_yang"])
-	expect_eq(r.start_duel(r.BOSS).seals, 14, "上一局的真证只帮定案，不白送首领的印")
+	expect_eq(r.start_duel(r.BOSS).seals, full, "上一局的真证只帮定案，不白送首领的印")
+
+
+## 拾遗：两张新牌、一支卦签。取走的卦签不进牌组，也不会再出第二支。
+func test_signs_stay_out_of_the_deck() -> void:
+	var r = Tables.new_run(4)
+	for i in 8:
+		var size: int = r.deck.size()
+		var got: Array = r.offers([1, -1][i % 2])
+		expect_eq(got.size(), 3)
+		expect_eq(got.filter(func(id): return r.trigrams.has(id)).size(), 1, "每次恰好一支卦签")
+		expect_true(not r.signs.has(got[2]), "已有的卦签又出了一次")
+		r.take(got[2])
+		expect_eq(r.deck.size(), size)
+	expect_eq(r.signs.size(), 8)
+	expect_eq(r.offers(1).size(), 2, "八支都有了，便只剩两张新牌")
+	expect_true(r.offers(1, "vault").all(func(id): return r.cards[id].kind == "evidence"), "秘库只出证物")
 
 
 func test_endings() -> void:

@@ -4,6 +4,10 @@ extends RefCounted
 
 ## 心劫停在 0 到 5 时各嫌弃多少分：越靠近尽头越不愿意。
 const DREAD := [0.0, 0.0, 1.0, 2.0, 6.0, 14.0, 14.0]
+## 下回合开场时，天平往敌方那侧每偏 1 点，平均少得这么多分；多抽 0 到 4 张牌，平均多得这么多分。
+## 都是拿几百个局面试出来的平均数。
+const SLOPE := 6.0
+const DRAWS := [0.0, 6.0, 12.0, 13.0, 14.0]
 
 
 ## 所有摆法。一种摆法 = [[牌, 槽, 翻不翻], …]
@@ -66,11 +70,10 @@ static func score(d, f: Dictionary) -> float:
 	if f.over == "lose": return -1000.0
 	var s: float = f.broken * 20.0
 	if f.result == "struck": s -= 30.0
-	if f.result == "carry":
-		## 余势值多少，看下回合开场时还差几点越线：差 3 点以内就比当场取太极划算
-		var short: int = d.limit() + d.pol * (f.carry + f.push)
-		s += 2.0 * absi(f.tilt) if d.form != 0 else 36.0 - 4.8 * short
-	s -= 4.8 * f.strain
+	if f.result == "overturn" and d.guarded(): s += 40.0      # 先把伞掀了，往后的倾覆才破得多
+	## 这一手给下回合留下什么：开场时天平偏向哪边，手里多出几张牌
+	s -= SLOPE * f.start if f.form == 0 else -2.0 * absi(f.carry)
+	s += DRAWS[mini(f.draw, 4)]
 	if f.form != 0 and d.form == 0: s -= 45.0 if f.spirit > 0 else 300.0
 	elif f.form == 0: s -= DREAD[absi(f.heart)]
 	return s
