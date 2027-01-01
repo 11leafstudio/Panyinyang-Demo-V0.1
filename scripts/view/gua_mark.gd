@@ -17,7 +17,7 @@ var _tw: Tween
 func _ready() -> void:
 	size = BOX
 	pivot_offset = BOX / 2
-	var wash := Pal.ink(self, "blot", Rect2(-74, -58, 362, 286), Color(Pal.INK, 0.72))
+	var wash := Pal.ink(self, "blot", Rect2(-106, -78, 420, 320), Color(Pal.INK, 0.72))
 	wash.show_behind_parent = true
 	word = Pal.label(self, "", Vector2(104, -18), 84, Pal.DISPLAY, Pal.FROST, 110, HORIZONTAL_ALIGNMENT_CENTER)
 	text = Pal.rich(self, "", Vector2(-8, 82), 21, BOX.x + 16)
@@ -33,10 +33,10 @@ func show_duel(d) -> void:
 	word.text = g.get("name", "")
 	seal.visible = d.signs.has(v.gua)
 	var lines: Array = []
-	if v.gua != "": lines.append("[k]%s[/k]" % Words.gua(g, d.power(v.gua)))
+	if v.gua != "": lines.append("[k]%s[/k]" % Words.gua(g, d.power(v.gua)).replace("，", "\n"))
 	else:
 		var to: Dictionary = d.ahead()
-		for p in to: lines.append("%s成[k]%s[/k] %s" % [Words.tone(p, "补" + Pal.side_name(p)), d.trigrams[to[p]].name, Words.gua(d.trigrams[to[p]], d.power(to[p]))])
+		for p in to: lines.append("%s成[k]%s[/k]　%s" % [Words.tone(p, "补" + Pal.side_name(p)), d.trigrams[to[p]].name, Words.gua(d.trigrams[to[p]], d.power(to[p]), "brief")])
 		if lines.is_empty() and v.chips.count(null) == 3: lines = ["三张成卦，次序有别", "悬停此处，查阅八卦"]
 	text.text = Words.fill("[center]%s[/center]" % "\n".join(lines))
 	queue_redraw()

@@ -1,10 +1,10 @@
 {"trigrams": [
-{"id":"gua_qian","name":"乾","image":"天","lines":"111","effect":"lean","amount":2,"text":"天平再向[y]阳[/y]偏 {n}"},
-{"id":"gua_dui","name":"兑","image":"泽","lines":"110","effect":"trade","amount":2,"text":"心劫回落 {n}，每回落 2 破 1 印"},
-{"id":"gua_li","name":"离","image":"火","lines":"101","effect":"light","amount":1,"text":"太极多破 {n} 印"},
-{"id":"gua_zhen","name":"震","image":"雷","lines":"100","effect":"strike","amount":2,"text":"倾覆多破 {n} 印"},
-{"id":"gua_xun","name":"巽","image":"风","lines":"011","effect":"draw","amount":2,"text":"下回合多抽 {n} 张牌"},
-{"id":"gua_kan","name":"坎","image":"水","lines":"010","effect":"ease","amount":2,"text":"下回合敌方施压 −{n}"},
-{"id":"gua_gen","name":"艮","image":"山","lines":"001","effect":"hold","amount":3,"text":"余势加重 {n}"},
-{"id":"gua_kun","name":"坤","image":"地","lines":"000","effect":"lean","amount":2,"text":"天平再向[n]阴[/n]偏 {n}"}
+{"id":"gua_qian","name":"乾","image":"天","lines":"111","effect":"lean","amount":2,"brief":"偏[y]阳[/y] {n}","text":"天平再向[y]阳[/y]偏 {n}"},
+{"id":"gua_dui","name":"兑","image":"泽","lines":"110","effect":"trade","amount":2,"brief":"心劫换印","text":"心劫回落 {n}，每回落 2 破 1 印"},
+{"id":"gua_li","name":"离","image":"火","lines":"101","effect":"light","amount":1,"brief":"太极 +{n} 印","text":"太极多破 {n} 印"},
+{"id":"gua_zhen","name":"震","image":"雷","lines":"100","effect":"strike","amount":2,"brief":"倾覆 +{n} 印","text":"倾覆多破 {n} 印"},
+{"id":"gua_xun","name":"巽","image":"风","lines":"011","effect":"draw","amount":2,"brief":"多抽 {n} 张","text":"下回合多抽 {n} 张牌"},
+{"id":"gua_kan","name":"坎","image":"水","lines":"010","effect":"ease","amount":2,"brief":"施压 −{n}","text":"下回合敌方施压 −{n}"},
+{"id":"gua_gen","name":"艮","image":"山","lines":"001","effect":"hold","amount":3,"brief":"余势 +{n}","text":"余势加重 {n}"},
+{"id":"gua_kun","name":"坤","image":"地","lines":"000","effect":"lean","amount":2,"brief":"偏[n]阴[/n] {n}","text":"天平再向[n]阴[/n]偏 {n}"}
 ]}
