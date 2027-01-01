@@ -71,8 +71,7 @@ func _gua() -> void:
 	for id in ["term_gua", "term_order", "term_sign"]:
 		var t := Words.find("terms", id)
 		Pal.label(body, t.name, Vector2(162, y), 30, Pal.HEAD)
-		Pal.rich(body, t.text, Vector2(162, y + 46), 24, 400)
-		y += 84.0 + Words.rows(t.text, 24, 400) * 42.0
+		y += 84.0 + Pal.rich(body, t.text, Vector2(162, y + 46), 24, 400).get_content_height()
 	Hairline.rule(body, Vector2(640, 202), 1120)
 	GuaTable.draw(body, Vector2(660, 262), Vector2(576, 166), 30, signs, true)
 
@@ -92,8 +91,7 @@ func _case() -> void:
 		for id in side[2]:
 			var t := Words.find("terms", id)
 			Pal.label(body, t.name, Vector2(side[1], y), 30, Pal.HEAD)
-			Pal.rich(body, t.text, Vector2(side[1], y + 46), 24, 740)
-			y += 78.0 + Words.rows(t.text, 24, 740) * 42.0
+			y += 78.0 + Pal.rich(body, t.text, Vector2(side[1], y + 46), 24, 740).get_content_height()
 
 
 ## 一卷两案：左边讲两桩案子怎么相连，右边是六个人的手段，判决和人情得来的就是这些牌
@@ -101,11 +99,10 @@ func _pair() -> void:
 	Pal.label(body, "一卷两案", Vector2(160, 156), 64, Pal.DISPLAY)
 	Hairline.rule(body, Vector2(440, 202), 300)
 	var y := 268.0
-	for id in ["term_pair", "term_due", "term_sentence", "term_wronged"]:
+	for id in ["term_pair", _own(), "term_sentence", "term_wronged"]:
 		var t := Words.find("terms", id)
 		Pal.label(body, t.name, Vector2(162, y), 30, Pal.HEAD)
-		Pal.rich(body, t.text, Vector2(162, y + 44), 24, 590)
-		y += 62.0 + Words.rows(t.text, 24, 590) * 42.0
+		y += 72.0 + Pal.rich(body, t.text, Vector2(162, y + 44), 24, 590).get_content_height()
 	Pal.label(body, "六人手段", Vector2(840, 156), 64, Pal.DISPLAY)
 	Hairline.rule(body, Vector2(1120, 202), 640)
 	var cards := Tables.table("res://data/cards/cards.json")
@@ -118,6 +115,13 @@ func _pair() -> void:
 		Pal.label(body, c.name, at + Vector2(144, -6), 30, Pal.HEAD, Pal.side(int(c.pol)))
 		Pal.label(body, "%s　重 %d" % [Pal.side_name(int(c.pol)), int(c.weight)] if int(c.pol) != 0 else "不分阴阳", at + Vector2(258, 2), 22, Pal.UI, Pal.DIM)
 		Pal.rich(body, c.text.replace("\n", ""), at + Vector2(144, 42), 23, 300)
+
+
+## 手上这桩旧案自己的规矩。还没开卷，就讲头一桩的
+func _own() -> String:
+	var run = main.run
+	if run == null or not run.file.doc.has("then_id") and run.past == null: return Tables.doc(Tables.FRONT).rule_id
+	return (run.past if run.past else run.file).doc.rule_id
 
 
 ## 痕迹谱：横竖各三人，格子里是两人都留得下的那道痕迹。认出过的才写上

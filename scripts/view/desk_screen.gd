@@ -6,6 +6,7 @@ extends BoardScreen
 
 var scene_id: String
 var p: Dictionary
+var head := ""                     ## 现场的名字。听雨亭案连着时辰
 var brush := 1
 var links := {}                    ## 颜色 -> {"from": 证物, "who": {哪一侧: 人物}, "nodes": {哪一侧: 线}}
 var held := ""
@@ -22,9 +23,11 @@ var shown := false                 ## 结果已经摆出来了
 func build() -> void:
 	table("勘案")
 	p = file.desk(scene_id)
-	Pal.label(stage, p.name, Vector2(310, 26), 38, Pal.HEAD)
+	var hour: int = file.hours.get(scene_id, 0)
+	head = p.name + ("·" + HOUR[hour] if hour != 0 else "")
+	Pal.label(stage, head, Vector2(310, 26), 38, Pal.HEAD)
 	facts()
-	history(Vector2(350 + p.name.length() * 39, 40), 1212)
+	history(Vector2(350 + head.length() * 39, 40), 1212)
 	persons()
 	for i in p.evidence.size():
 		var r := Rect2(PAPER.position + Vector2(0, i * ROW), PAPER.size)
@@ -42,7 +45,7 @@ func build() -> void:
 		brush_btn[k] = Pal.button(tools, ASK[k], r, _press.bind(k))
 		if p.answers.any(func(a): return a.pol == k): continue
 		brush_btn[k].visible = false
-		Pal.label(tools, "%s一问，证物已被赎走" % WORD[k], r.position + Vector2(0, 16), 24, Pal.SERIF, Color(Pal.DIM, 0.8), 400, HORIZONTAL_ALIGNMENT_CENTER)
+		Pal.label(tools, "%s一问，%s" % [WORD[k], "证物已被赎走" if hour == 0 else "只在子时之前可查" if k > 0 else "子时之后才可查"], r.position + Vector2(0 if k > 0 else 90, 16), 24, Pal.SERIF, Color(Pal.DIM, 0.8), 400, HORIZONTAL_ALIGNMENT_CENTER)
 	_seal_button()
 	_brush(p.answers[0].pol)
 	speak()
@@ -88,7 +91,7 @@ func _spots() -> Dictionary:
 	var h: float = ROW * p.evidence.size() - 24
 	return {"evidence": Rect2(684, TOP - 10, 552, h), "left": Rect2(38, TOP - 10, 456, h), "right": Rect2(1426, TOP - 10, 458, h),
 		"facts": Rect2(300, 76, 1040, 46), "brushes": Rect2(66, 922, 1080, 90), "brush_yang": Rect2(66, 922, 460, 90), "brush_yin": Rect2(536, 922, 460, 90),
-		"stamp": Rect2(1594, 872, 156, 204), "result": Rect2(66, 890, 1440, 180), "help": Rect2(1358, 10, 506, 84), "past": Rect2(330 + p.name.length() * 39, 10, 1030 - p.name.length() * 39, 84)}
+		"stamp": Rect2(1594, 872, 156, 204), "result": Rect2(66, 890, 1440, 180), "help": Rect2(1358, 10, 506, 84), "past": Rect2(330 + head.length() * 39, 10, 1030 - head.length() * 39, 84)}
 
 
 # ---------- 连线 ----------

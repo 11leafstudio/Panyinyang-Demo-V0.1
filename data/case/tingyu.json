@@ -5,6 +5,8 @@
  "alone":"那截绳头转了一圈，又回到系结的人手里。",
  "echo":"钟的内壁新刻着一行小字，日期是明日。"},
 "then_id": "yuansheng",
+"rule_id": "term_hours",
+"brief": "两处现场各只去得了一次：\n子时之前查红线，子时之后查银线。",
 "split": true,
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "facts": ["更钟敲了十三下","香只烧了一半","上亭子只有一座桥","雨下了一整夜"],
@@ -12,11 +14,11 @@
  {"id":"bridge","name":"桥头",
   "items":[
    {"id":"t_stone","name":"石敢当","card_id":"ev_stone","pol":1,"note":"镇桥的石碑。动手的人站在碑后，等过敲钟人。","other":"雨水冲了一整夜，碑上什么也没有留下。","spot":"红布上"},
-   {"id":"t_rope","name":"钟绳","card_id":"ev_rope","pol":-1,"note":"绳上多出一个结，一共十三个，是有人刚系上去的。","other":"绳上十二个结，敲一下，数一个。此刻还没有人动过。","spot":"绳头上"},
+   {"id":"t_rope","name":"钟绳","card_id":"ev_rope","pol":-1,"note":"绳上多出一个结，一共十三个，是有人刚系上去的。","other":"绳上打着结，敲一下，数一个。此刻还没有人动过。","spot":"绳头上"},
    {"id":"t_mirror","name":"八卦镜","art":"relic_bagua","pol":0,"note":"挂在桥头镇邪用的，镜面积着旧年的灰。"}]},
  {"id":"kiosk","name":"亭中",
   "items":[
-   {"id":"t_incense","name":"半截香","card_id":"ev_incense","pol":1,"note":"香还燃着，正烧到一半。动手的人碰过这只香座。","other":"香已经灭了，只烧到一半。香灰被风吹散，看不出什么。","spot":"香座上"},
+   {"id":"t_incense","name":"半截香","card_id":"ev_incense","pol":1,"note":"香还燃着，正烧到一半。动手的人碰过这只香座。","other":"香还剩着半截。香灰被风吹散了，看不出什么。","spot":"香座上"},
    {"id":"t_clock","name":"漏壶","card_id":"ev_clock","pol":-1,"note":"有人添过水，亭里的子时，比别处迟了一刻。","other":"水位分毫不差，此刻还没有人动过。","spot":"木盖上"},
    {"id":"t_bell","name":"檐下铜铃","art":"relic_bell","pol":0,"note":"铃舌早就锈住了，多大的风雨，它也不会响。"}]}
 ],
