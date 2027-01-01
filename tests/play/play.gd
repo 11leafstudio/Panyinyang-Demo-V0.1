@@ -159,7 +159,9 @@ func _sentence(s: PickScreen) -> void:
 		await _wait(func(): return main.screen != s or not (is_instance_valid(s.views[0]) and s.views[0].locked))
 		await _shot("favor", 1.2)
 		await _untaught()
-	if main.screen == s and not s.views.is_empty(): s.pick(s.views[q.next_int(0, s.views.size() - 1)])
+	while main.screen == s and s.owed > 0:       # 四个人具结放还时，可以收两份
+		s.pick(s.views[q.next_int(0, s.views.size() - 1)])
+		await create_timer(0.5).timeout
 
 
 ## 先故意连错一个人，再重连。旧卷里连错要被拦下，没连完不许盖印。
@@ -269,25 +271,28 @@ func _verdict(s: VerdictScreen) -> void:
 	else:
 		var who: Array = RunBot.deduce(s.file)
 		if s.run.past and not await _past(s): return
-		if s.run.has_next() and front == "miss": who[1] = ""
-		if s.run.has_next() and front == "wrong": who = [_scapegoat(s.file, 1), ""]
+		if s.run.has_next() and front == "miss": who[1] = []
+		if s.run.has_next() and front == "wrong": who = _scapegoat(s.file)
 		for pol in [1, -1]:
 			s._brush(pol)
 			for x in s.file.doc.cast_ids:
 				if s.file.backed(pol, x): continue
 				s.choose(x)
-				if s.pick[pol] != "": return _end("没有真证经过的人，名字也写得上")
+				if not s.pick[pol].is_empty(): return _end("没有真证经过的人，名字也写得上")
 			await _shot("verdict_short", 0.4)
-			if who[0 if pol > 0 else 1] != "": s.choose(who[0 if pol > 0 else 1])
+			for x in who[0 if pol > 0 else 1]: s.choose(x)
 	await _shot("verdict_enough", 0.4)
 	s.seal()
 	cases += 1
 	await _shot("stamp", 0.7)
 
 
-## 写得上去、却不是真凶的人
-func _scapegoat(file, pol: int) -> String:
-	return file.heard().filter(func(x): return x != file.culprit(pol) and file.backed(pol, x))[0]
+## 写得上去、却不是真凶的人，只写一栏。四人同谋时，红线牵着的全是真凶，只能往阴凶那一栏里写错
+func _scapegoat(file) -> Array:
+	for pol in [1, -1]:
+		var who: Array = file.heard().filter(func(x): return not file.culprits(pol).has(x) and file.backed(pol, x))
+		if not who.is_empty(): return [[who[0]], []] if pol > 0 else [[], [who[0]]]
+	return [[], []]
 
 
 func _wait(ready: Callable) -> bool:

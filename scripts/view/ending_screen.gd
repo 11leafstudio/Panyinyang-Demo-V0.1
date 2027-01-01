@@ -38,7 +38,7 @@ func build() -> void:
 	elif run.over == "": list = [["续办后案", ""]]       # 前案刚判完，后案接着就来
 	for i in list.size(): Pal.button(stage, list[i][0], Rect2(LEFT + WIDE / 2 + (i - list.size() / 2.0) * 360.0 + 30, 984, 300, 64), func(): done.emit(list[i][1]))
 	await wait(n * 0.28 + 0.3)
-	if file.solved(1) or file.solved(-1): _seal(both, tall)
+	if file.solved(1) or file.solved(-1) or file.hit(1): _seal(both, tall)
 
 
 ## 一段：题头用行书，正文用宋体。返回下一段的起点
@@ -65,15 +65,15 @@ func _blot(y: float, tall: float) -> TextureRect:
 	return Pal.ink(sheet, "swash", Rect2(90, y - 14, TEXT * 1.1, tall + 30), Color(Pal.INK, 0.94))
 
 
-## 写下的两个名字。写错的，朱笔划去
+## 写下的名字。写错的一栏，朱笔划去
 func _names(y: float, delay: float) -> float:
 	var x := 200.0
 	for pol in [1, -1]:
-		var who: String = file.picks[0 if pol > 0 else 1]
-		var l := Pal.label(sheet, "%s　%s" % [VerdictScreen.ROLE[pol], run.people[who].name if who != "" else "未录"], Vector2(x, y), 28, Pal.HEAD, Pal.PAPER_INK if who != "" else Color(Pal.PAPER_INK, 0.5))
+		var who: Array = file.written(pol)
+		var l := Pal.label(sheet, "%s　%s" % [VerdictScreen.ROLE[pol], Words.names(run, who) if not who.is_empty() else "未录"], Vector2(x, y), 28, Pal.HEAD, Pal.PAPER_INK if not who.is_empty() else Color(Pal.PAPER_INK, 0.5))
 		_show(l, delay)
-		if who != "" and not file.named(pol): _sweep(Pal.ink(sheet, "line", Rect2(x + 76, y + 12, l.get_minimum_size().x * 1.15, 18), Pal.SEAL), 0.3, delay + 0.5)
-		x += 430.0
+		if not who.is_empty() and not file.hit(pol): _sweep(Pal.ink(sheet, "line", Rect2(x + 76, y + 12, l.get_minimum_size().x * 1.15, 18), Pal.SEAL), 0.3, delay + 0.5)
+		x += maxf(430.0, l.get_minimum_size().x + 50.0)
 	return y + 62.0
 
 

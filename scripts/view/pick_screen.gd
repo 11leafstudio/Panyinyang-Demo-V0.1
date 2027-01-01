@@ -10,7 +10,9 @@ var side := 1
 var row := Control.new()
 var note: Label
 var views: Array = []
+var hints := {}                     ## 牌 -> 牌下的用法，收走时一起收
 var pawned := false
+var owed := 0                       ## 人情还能收几份
 
 
 func build() -> void:
@@ -54,7 +56,8 @@ func _sentence() -> void:
 		await wait(0.7)
 	var from: Array = run.favors()
 	if from.is_empty(): return done.emit(null)
-	note.text = "牵涉此案、未被写下名字的人，各送来一份人情，择一收下。"
+	owed = mini(run.gifts(), from.size())
+	note.text = "牵涉此案、未被写下名字的人，各送来一份人情，择一收下。" if owed == 1 else "具结放还的人，各送来一份人情，择二收下。"
 	_show_cards(from)
 	Pal.button(stage, "谢绝", Rect2(790, 900, 340, 64), func(): done.emit(null))
 	await teach("tip_favor")
@@ -67,6 +70,7 @@ func _spots() -> Dictionary:
 func _show_cards(ids: Array, small := false) -> void:
 	for c in row.get_children(): c.queue_free()
 	views = []
+	hints = {}
 	var n := ids.size()
 	var gap := 360.0 if not small else minf(200.0, 1700.0 / n)
 	for i in n:
@@ -80,7 +84,8 @@ func _show_cards(ids: Array, small := false) -> void:
 		views.append(c)
 		var hint: String = run.cards[ids[i]].get("hint", "") if gua.is_empty() else "%s卦效果加倍：\n%s" % [gua.name, Words.plain(Words.gua(gua, int(gua.amount) * int(run.t.sign_times)))]
 		if small or hint == "": continue
-		Pal.rim(Pal.label(row, hint, Vector2(960 + (i - (n - 1) / 2.0) * gap - 160, 806), 22, Pal.UI, Pal.FROST, 320, HORIZONTAL_ALIGNMENT_CENTER))
+		hints[c] = Pal.label(row, hint, Vector2(960 + (i - (n - 1) / 2.0) * gap - 160, 806), 22, Pal.UI, Pal.FROST, 320, HORIZONTAL_ALIGNMENT_CENTER)
+		Pal.rim(hints[c])
 
 
 var _gone := false
@@ -100,9 +105,16 @@ func pick(v: CardView) -> void:
 		note.text = "获得「%s」。当前心劫：%s。" % [run.cards[v.id].name, "居中" if run.heart == 0 else TiltGauge.amount(run.heart)]
 		await _keep(v)
 		return
-	_gone = true
-	if kind == "verdict": run.accept(v.id)
+	if kind == "verdict":
+		run.accept(v.id)
+		owed -= 1
+		views.erase(v)
+		if owed > 0:
+			note.text = "还可再收一份。"
+			await _keep(v)
+			return
 	else: run.take(v.id)
+	_gone = true
 	await _keep(v)
 	done.emit(null)
 
@@ -117,6 +129,7 @@ func _keep(v: CardView) -> void:
 	tw.tween_interval(0.18)
 	tw.tween_property(v, "position", Vector2(100, 1000), 0.3).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(v, "scale", Vector2.ONE * 0.2, 0.3)
+	if hints.has(v): tw.parallel().tween_property(hints[v], "modulate:a", 0.0, 0.3)
 	await tw.finished
 	v.queue_free()
 
