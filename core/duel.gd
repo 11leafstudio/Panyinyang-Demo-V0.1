@@ -42,7 +42,7 @@ var turn := 0
 var draw_pile: Array = []
 var hand: Array = []
 var discard: Array = []
-var slots: Array = []        ## 每格 null 或 {"id", "turn" 点过几下}
+var slots: Array = []        ## 每格 null 或 {"id", "turn" 点过几下, "kept" 已经留了几回合}
 var jammed := -1
 var over := ""               ## "" / "win" / "lose"
 var pledged := 0             ## 活当押下的神识，获胜时赎回
@@ -113,13 +113,14 @@ func place(hand_index: int, slot: int) -> bool:
 		return false
 	if slots[slot] != null or slot == jammed or not can_place(hand[hand_index]):
 		return false
-	slots[slot] = {"id": hand[hand_index], "turn": 0}
+	slots[slot] = {"id": hand[hand_index], "turn": 0, "kept": 0}
 	hand.remove_at(hand_index)
 	return true
 
 
+## 上回合留下来的牌收不回，只能对调
 func take_back(slot: int) -> bool:
-	if over != "" or slots[slot] == null:
+	if over != "" or slots[slot] == null or slots[slot].kept > 0:
 		return false
 	hand.append(slots[slot].id)
 	slots[slot] = null
@@ -229,7 +230,7 @@ func forecast() -> Dictionary:
 	var dice: int = rng.get_state()
 	log = EventLog.new()
 	settle()
-	var out := {"result": v.result, "tilt": v.tilt, "gua": v.gua, "start": pol * (carry + push), "draw": maxi(0, hand.size() - int(t.hand_size)), "broken": int(keep.seals) - seals, "seals": seals, "heart": heart,
+	var out := {"result": v.result, "tilt": v.tilt, "gua": v.gua, "start": pol * (carry + push if slots.count(null) == slots.size() else preview().tilt), "draw": maxi(0, hand.size() - int(t.hand_size)), "broken": int(keep.seals) - seals, "seals": seals, "heart": heart,
 		"form": form, "spirit": spirit, "pledged": pledged, "carry": carry, "push": push, "strain": strain, "over": over}
 	log = real
 	rng.set_state(dice)
@@ -278,11 +279,7 @@ func settle() -> void:
 		pol = -pol
 		log.push("swap", {"pol": pol})
 	var keep := _count("keep") > 0
-	for s in slots.size():
-		if slots[s] == null: continue
-		discard.append(slots[s].id)
-		if cards[slots[s].id].effect == "void": voids.append(turn + 1 + slots[s].turn)
-		slots[s] = null
+	for s in slots.size(): if slots[s] != null: _clear(s, v.result)
 	if not keep:                     # 没用的也弃掉：手里不会攒一堆反色牌。有木箱就留着
 		discard.append_array(hand)
 		hand = []
@@ -292,6 +289,18 @@ func settle() -> void:
 
 
 # ---------- 结算细节 ----------
+
+## 落定之后收走槽里的牌。石敢当留着，直到天平归零或倾覆
+func _clear(s: int, result: String) -> void:
+	var x: Dictionary = slots[s]
+	var effect: String = cards[x.id].effect
+	if effect == "stand" and result == "carry":
+		x.kept += 1
+		return
+	discard.append(x.id)
+	if effect == "void": voids.append(turn + 1 + x.turn)
+	slots[s] = null
+
 
 func _overturn(tilt: int, used: Array, more: int) -> void:
 	var n := int(t.overturn_seals) + more
@@ -414,6 +423,7 @@ func _begin_turn() -> void:
 	if form == YIN or voids.has(turn): strain = 0                             # 冰心：敌方被冻住；铜钱卦：算准了这一回合
 	else: w += strain - _ease
 	push = 0 if form == YIN or voids.has(turn) else pol * maxi(0, w)
-	jammed = rng.next_int(0, slots.size() - 1) if quirk() == "jam" else -1
+	var free := range(slots.size()).filter(func(i): return slots[i] == null)
+	jammed = free[rng.next_int(0, free.size() - 1)] if quirk() == "jam" else -1
 	_plain = false
 	log.push("turn", {"turn": turn, "push": push, "carry": carry, "hand": hand.duplicate(), "jam": jammed})

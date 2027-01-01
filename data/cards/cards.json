@@ -19,6 +19,7 @@
 {"id":"ev_keys","name":"三把钥匙","kind":"evidence","pol":-1,"weight":1,"effect":"unlock","text":"本回合敌方\n特性失效","hint":"破伞、静息、定住无常，\n皆可用它。","art":"ev_keys","start":0},
 {"id":"ev_ticket","name":"当票","kind":"evidence","pol":1,"weight":4,"effect":"debt","text":"下回合敌方\n施压 +2","hint":"先取后偿，\n宜用于决胜一手。","art":"ev_ticket","start":0},
 {"id":"ev_ledger","name":"缺页账本","kind":"evidence","pol":-1,"weight":0,"effect":"mirror","text":"重量等同\n敌方本回合的施压","hint":"敌方压得越重，\n它便越重。","art":"ev_ledger","start":0},
+{"id":"ev_stone","name":"石敢当","kind":"evidence","pol":1,"weight":2,"effect":"stand","text":"落定成余势时，\n留在卦槽中，\n下回合照旧生效","hint":"一次打出，回回用力，\n直到天平归零或倾覆。","art":"relic_bagua","start":0},
 {"id":"pn_pawnbroker","name":"活当","kind":"person","pol":0,"weight":0,"effect":"pledge","text":"押下 1 点神识，本回合\n最重的牌重量翻倍。\n获胜即赎回","hint":"掌柜　与重牌同用，一击越线。","art":"pn_pawnbroker","start":0},
 {"id":"pn_coroner","name":"验尸针","kind":"person","pol":-1,"weight":1,"effect":"needle","text":"本回合倾覆线\n降低 2 点","hint":"仵作　两侧一并降低，\n当心失衡。","art":"pn_coroner","start":0},
 {"id":"pn_diviner","name":"铜钱卦","kind":"person","pol":-1,"weight":1,"effect":"void","text":"点选此后三回合之一，\n届时敌方不施压","hint":"算师　挑敌方压得\n最重的一回合。","art":"pn_diviner","start":0},

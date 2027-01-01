@@ -127,6 +127,12 @@ func glow(on: bool) -> void:
 	tw.tween_property(_glow, "modulate:a", 1.0, 0.55)
 
 
+## 拔不动：左右晃一下
+func nudge() -> void:
+	var tw := create_tween()
+	for a in [0.09, -0.09, 0.05, 0.0]: tw.tween_property(self, "rotation", a, 0.05)
+
+
 func _hover(on: bool) -> void:
 	if _down or small: return
 	z_index = 30 if on else 0

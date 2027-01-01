@@ -208,10 +208,11 @@ func _lift(k: float, ring: float) -> void:
 
 func _deal() -> void:
 	for c in cards: c.queue_free()
-	for c in slot_cards:
-		if c != null: c.queue_free()
+	for i in 3:
+		if slot_cards[i] == null or d.slots[i] != null: continue      # 留在槽里的那张，画面也不动它
+		slot_cards[i].queue_free()
+		slot_cards[i] = null
 	cards = []
-	slot_cards = [null, null, null]
 	for id in d.hand:
 		cards.append(_new_card(id, Vector2(1500, 1100)))
 	_fan()
@@ -316,8 +317,11 @@ func _slot_click(i: int) -> void:
 
 
 func _take_back(i: int) -> void:
-	d.take_back(i)
 	var v: CardView = slot_cards[i]
+	if not d.take_back(i):           # 上回合留下来的，拔不动
+		_seat(i)
+		v.nudge()
+		return
 	slot_cards[i] = null
 	v.brief(false)
 	v.modulate = Color.WHITE
@@ -347,7 +351,8 @@ func _update() -> void:
 	tilt_num.add_theme_color_override("font_color", Pal.side(signi(v.tilt)))
 	for i in 3:
 		slot_pics[i].modulate = Color(0.35, 0.35, 0.4) if i == d.jammed else Color.WHITE
-		slot_notes[i].text = _use(i)
+		slot_notes[i].text = _use(i, v.result)
+		slot_notes[i].add_theme_color_override("font_color", Pal.side(d.cards[d.slots[i].id].pol) if d.slots[i] != null else Pal.FROST)
 	_weigh()
 	quirk.modulate.a = 0.35 if d.slots.any(func(x): return x != null and d.cards[x.id].effect == "unlock") else 1.0
 	gauge.pol = d.pol
@@ -370,11 +375,14 @@ func _weigh() -> void:
 		c.num.text = str(absi(d.push) if d.cards[c.id].effect == "mirror" else d.weight(c.id))
 
 
-## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少
-func _use(i: int) -> String:
-	if d.slots[i] == null or d.cards[d.slots[i].id].effect != "void": return ""
-	var k: int = d.slots[i].turn
-	return "%s　施压 %d" % [["下一回合", "第二回合", "第三回合"][k], int(d.foe.push[(d.turn + k) % d.foe.push.size()])]
+## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少；石敢当：照现在落定，留不留得住
+func _use(i: int, result: String) -> String:
+	if d.slots[i] == null: return ""
+	var x: Dictionary = d.slots[i]
+	match d.cards[x.id].effect:
+		"void": return "%s　施压 %d" % [["下一回合", "第二回合", "第三回合"][x.turn], int(d.foe.push[(d.turn + x.turn) % d.foe.push.size()])]
+		"stand": return "留在槽中" if result == "carry" else "落定后离槽"
+	return ""
 
 
 ## 标尺下面那行字：照现在的布局落定，会怎样。
@@ -508,6 +516,7 @@ func _spots() -> Dictionary:
 func _first_sights() -> void:
 	await teach("tip_gua")
 	await teach("tip_tools")
+	if d.slots.any(func(x): return x != null): await teach("tip_stay")
 	if d.foe.quirk == "swap": await teach("tip_boss")
 	elif d.foe.quirk != "": await teach("tip_quirk")
 	if d.form != 0: await teach("tip_form")
