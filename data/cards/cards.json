@@ -24,6 +24,7 @@
 {"id":"ev_incense","name":"半截香","kind":"evidence","pol":1,"weight":0,"effect":"fever","text":"重量等同\n当前心劫的格数","hint":"心劫居中时毫无分量，\n将满时最重。","art":"ev_incense","start":0},
 {"id":"ev_clock","name":"漏壶","kind":"evidence","pol":-1,"weight":1,"effect":"clock","text":"留在卦槽两回合，\n滴尽后的下一回合，\n敌方不施压","hint":"提前两回合布下，\n对准敌方最重的一击。","art":"ev_clock","start":0},
 {"id":"ev_bill","name":"半张戏单","kind":"evidence","pol":-1,"weight":1,"effect":"encore","text":"上回合成的卦，\n再生效一次","hint":"上回合成了好卦，\n这一回合便再得一次。","art":"ev_scroll","start":0},
+{"id":"ev_faces","name":"一叠画像","kind":"evidence","pol":-1,"weight":0,"effect":"rest","text":"手中每剩一张牌，\n重量 +1","hint":"出得越少，它越重。\n多抽牌的回合最合用。","art":"ev_scroll","start":0},
 {"id":"pn_pawnbroker","name":"活当","kind":"person","pol":0,"weight":0,"effect":"pledge","text":"押下 1 点神识，本回合\n最重的牌重量翻倍。\n获胜即赎回","hint":"掌柜　与重牌同用，一击越线。","art":"pn_pawnbroker","start":0},
 {"id":"pn_coroner","name":"验尸针","kind":"person","pol":-1,"weight":1,"effect":"needle","text":"本回合倾覆线\n降低 2 点","hint":"仵作　两侧一并降低，\n当心失衡。","art":"pn_coroner","start":0},
 {"id":"pn_diviner","name":"铜钱卦","kind":"person","pol":-1,"weight":1,"effect":"void","text":"点选此后三回合之一，\n届时敌方不施压","hint":"算师　挑敌方压得\n最重的一回合。","art":"pn_diviner","start":0},

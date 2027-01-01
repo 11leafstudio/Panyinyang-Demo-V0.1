@@ -389,11 +389,11 @@ func _update() -> void:
 	if coach: coach.refresh()
 
 
-## 牌面上的数照眼下的写：有的越打越重，有的跟着敌方的施压走
+## 牌面上的数照眼下的写：有的越打越重，有的跟着敌方的施压、心劫或手牌走
 func _weigh() -> void:
 	for c in cards + slot_cards:
 		if c == null or d.cards[c.id].effect == "echo": continue
-		c.num.text = str(d.weight(c.id))
+		c.num.text = str(d.weight(c.id, c in cards))
 
 
 ## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少；留槽的牌：照现在落定，还留不留

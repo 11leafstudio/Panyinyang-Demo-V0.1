@@ -441,6 +441,23 @@ func test_bill_plays_the_last_gua_again() -> void:
 	expect_eq([d.preview().gua, d.preview().tilt], ["gua_kun", -3 - 2 + 4])
 
 
+## 一叠画像：手里剩几张牌就有多重，再打出一张，它便轻一点
+func test_faces_weigh_the_cards_left() -> void:
+	var d = _duel(["ev_faces", "redline", "redline", "silvernet", "silvernet"], {"push": [0]})
+	expect_eq([d.hand.size(), d.weight("ev_faces", true)], [5, 4], "还在手里时，写的是打出去会有多重")
+	_put(d, ["ev_faces"])
+	expect_eq([d.weight("ev_faces"), d.preview().tilt], [4, -4])
+	_put_at(d, "silvernet", 1)
+	expect_eq([d.weight("ev_faces"), d.preview().tilt], [3, -4])
+	_put_at(d, "redline", 2)
+	expect_eq([d.weight("ev_faces"), d.forecast().tilt], [2, -2])
+	d.take_back(2)
+	d.take_back(1)
+	expect_eq(d.weight("ev_faces"), 4, "收回来就恢复")
+	d.hand = []
+	expect_eq(d.preview().tilt, 0, "手里空了，它便毫无分量")
+
+
 func _put_at(d, id: String, slot: int) -> void:
 	expect_true(d.place(d.hand.find(id), slot), "放不上 " + id)
 

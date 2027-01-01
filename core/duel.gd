@@ -90,11 +90,13 @@ func quirk() -> String:
 	return "" if _plain else foe.quirk
 
 
-## 一张牌眼下有多重。半截香跟着心劫走，缺页账本跟着敌方的施压走
-func weight(id: String) -> int:
+## 一张牌眼下有多重。半截香跟着心劫走，缺页账本跟着敌方的施压走，一叠画像跟着手里还剩几张牌走。
+## held：它还在手里，问的是这就打出去会有多重
+func weight(id: String, held := false) -> int:
 	match cards[id].effect:
 		"fever": return absi(heart)
 		"mirror": return absi(push)
+		"rest": return hand.size() - int(held)
 	return int(cards[id].weight) + int(grown.get(id, 0))
 
 
