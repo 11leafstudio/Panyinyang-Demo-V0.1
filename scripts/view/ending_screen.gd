@@ -1,7 +1,7 @@
 class_name EndingScreen
 extends Screen
 ## 判录：结案之后写成的一页，讲这桩案子从头到尾是怎么回事。文字由 scripts/record.gd 拼好。
-## 漏掉的真凶，整段用墨盖着；想知道的，可以揭开来看。
+## 漏掉的真凶，整段用墨盖着，不给线索。
 
 const Record := preload("res://scripts/record.gd")
 const LEFT := 400.0                ## 纸的左边和宽，高跟着字数走
@@ -10,8 +10,6 @@ const TEXT := 1090.0
 
 var run
 var sheet := Control.new()
-var blots: Array = []              ## 盖着墨的段落：[墨, 字, 原文]
-var peek: InkButton
 
 
 func build() -> void:
@@ -34,10 +32,7 @@ func build() -> void:
 	sheet.move_child(Pal.paper(sheet, Rect2(0, 0, WIDE, tall), 14.0), 0)
 	Pal.label(stage, _trail(), Vector2(LEFT, 936), 22, Pal.UI, Pal.DIM, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
 	var list: Array = [["再开一案" if run.closed() else "续查此案", func(): done.emit("again")], ["回到封面", func(): done.emit("title")]]
-	if not blots.is_empty(): list.append(["揭开墨渍", reveal])
-	for i in list.size():
-		var b := Pal.button(stage, list[i][0], Rect2(LEFT + WIDE / 2 + (i - list.size() / 2.0) * 360.0 + 30, 984, 300, 64), list[i][1])
-		if i == 2: peek = b
+	for i in list.size(): Pal.button(stage, list[i][0], Rect2(LEFT + WIDE / 2 + (i - list.size() / 2.0) * 360.0 + 30, 984, 300, 64), list[i][1])
 	await wait(n * 0.28 + 0.3)
 	if run.named(1) or run.named(-1): _seal(both, tall)
 
@@ -52,9 +47,7 @@ func _part(p: Dictionary, y: float, delay: float) -> float:
 	if p.hidden:
 		# 一个字都不先画出来，免得隔着墨认出是谁
 		l.text = ""
-		var b := Pal.ink(sheet, "swash", Rect2(90, y - 14, TEXT * 1.1, tall + 30), Color(Pal.INK, 0.94))
-		_sweep(b, 0.45, delay)
-		blots.append([b, l, p.text])
+		_sweep(Pal.ink(sheet, "swash", Rect2(90, y - 14, TEXT * 1.1, tall + 30), Color(Pal.INK, 0.94)), 0.45, delay)
 	else: _show(l, delay)
 	return y + tall + 22.0
 
@@ -92,15 +85,6 @@ func _seal(both: bool, tall: float) -> void:
 	Pal.ink(box, "seal_case", Rect2(0, 0, 176, 176), Color(Pal.SEAL, 0.92))
 	shake(10.0)
 	vfx("burst", sheet.position + box.position + Vector2(88, 88), 420, 0.0, Pal.YANG * 1.3, 0.5)
-
-
-func reveal() -> void:
-	peek.disabled = true
-	for b in blots:
-		b[1].text = b[2]
-		_show(b[1], 0.2)
-		create_tween().tween_property(b[0], "modulate:a", 0.0, 0.7)
-	blots = []
 
 
 func _trail() -> String:
