@@ -8,7 +8,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import ncnn
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
@@ -26,28 +25,14 @@ PLACES = {"shop": (27, 21, 660, 364),   # 几处场景在图版里的位置
 
 
 def upscale(im):
-    """放大四倍，分块跑。原有图版的线条就是这样补清楚的"""
-    a = np.asarray(im.convert("RGB")).astype(np.float32) / 255
-    h, w, _ = a.shape
-    net = ncnn.Net()
-    net.opt.use_vulkan_compute = False
-    net.opt.use_winograd_convolution = False        # 开着它，有时会整块算黑
-    net.load_param(f"{MODELS}/realesrgan-x4plus-anime.param")
-    net.load_model(f"{MODELS}/realesrgan-x4plus-anime.bin")
-    t, p, s = 192, 12, 4
-    pad = np.pad(a, ((p, p), (p, p), (0, 0)), "reflect")
-    out = np.zeros((h * s, w * s, 3), np.float32)
-    for y in range(0, h, t):
-        for x in range(0, w, t):
-            th, tw = min(t, h - y), min(t, w - x)
-            src = pad[y:y + th + 2 * p, x:x + tw + 2 * p]
-            ex = net.create_extractor()
-            ex.input("data", ncnn.Mat(np.ascontiguousarray(src.transpose(2, 0, 1))).clone())
-            o = np.array(ex.extract("output")[1], copy=True).transpose(1, 2, 0)
-            off = np.abs(o.clip(0, 1).reshape(th + 2 * p, s, tw + 2 * p, s, 3).mean((1, 3)) - src).mean(-1)
-            assert max(off[j:j + 24, i:i + 24].mean() for j in range(0, off.shape[0], 24) for i in range(0, off.shape[1], 24)) < 0.10, f"放大之后和原图对不上：{x}, {y}"
-            out[y * s:(y + th) * s, x * s:(x + tw) * s] = o[p * s:(p + th) * s, p * s:(p + tw) * s]
-    return Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype(np.uint8))
+    """放大四倍。原有图版的线条就是这样补清楚的"""
+    src, dst = TMP / "up_src.png", TMP / "up_dst.png"
+    im.convert("RGB").save(src)
+    for _ in range(16):
+        code = subprocess.run([sys.executable, HERE / "upscale.py", MODELS, src, dst]).returncode
+        if code == 0: return Image.open(dst).convert("RGB")
+        assert code == 3, "放大没有跑起来"
+    raise RuntimeError("放大之后一直和原图对不上")
 
 
 def atlas(name, sheet, x, y, w, h):
@@ -174,7 +159,76 @@ def theatre():
     Image.fromarray(im.clip(0, 255).astype(np.uint8)).save(ART / "03_Stages_and_Scenes/stage_opera.webp", quality=84, method=6)
 
 
+def puppet():
+    """无面戏傀：它学的是你，所以用主角那张没有用过的守势立绘翻过来改。脸换成主角自己的无面银盔，红光换成青光，几根线从暗处提着，腿往下散成墨"""
+    who = ART / "02_Characters_and_Enemies"
+    src = Image.open(who / "hero_guard.webp").convert("RGBA")
+    w, h = src.size
+    rgb, a = np.asarray(src).astype(float)[..., :3], src.getchannel("A")
+    lum = (rgb * [.3, .55, .15]).sum(-1, keepdims=True)
+    r, g, b = rgb[..., :1], rgb[..., 1:2], rgb[..., 2:]
+    hot, ice = np.clip((r - np.maximum(g, b) - 10) / 50, 0, 1), np.clip((np.minimum(g, b) - r - 10) / 50, 0, 1)
+    grey = np.clip(lum / 255 * 0.99 - 0.02, 0, 1) ** 1.18 * 246 * np.array([.94, 1.0, 1.04])
+    cold = grey * (1 - hot) + (lum * 0.5 + r * np.array([.20, .66, .74])) * hot
+    cold = cold * (1 - ice) + rgb * ice
+    im = Image.fromarray(cold.clip(0, 255).astype(np.uint8)).convert("RGBA")
+    hood = Image.new("L", (w * 4, h * 4), 0)                                   # 兜帽里面涂黑，再放进银盔
+    ImageDraw.Draw(hood).polygon([(x * 4, y * 4) for x, y in [(379, 96), (394, 80), (412, 71), (428, 66), (446, 61), (461, 72), (468, 92), (471, 112), (466, 132), (454, 150), (440, 168), (420, 176), (400, 170), (386, 152), (378, 128), (375, 110)]], fill=255)
+    im.paste((13, 15, 20), (0, 0), hood.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.2)))
+    calm = Image.open(who / "hero_calm.webp").convert("RGBA")
+    dark = Image.new("RGBA", calm.size, (20, 22, 28, 255))
+    dark.alpha_composite(calm)
+    face = ImageEnhance.Brightness(ImageEnhance.Color(upscale(dark.crop((196, 28, 260, 108)))).enhance(0.4)).enhance(1.16)
+    cut = Image.new("L", face.size, 0)
+    ImageDraw.Draw(cut).polygon([((140 + x / 7 - 196) * 4, (y / 7 - 28) * 4) for x, y in [(700, 262), (748, 290), (778, 345), (776, 440), (742, 560), (692, 682), (655, 714), (600, 706), (540, 672), (468, 612), (436, 560), (478, 500), (556, 392), (620, 306)]], fill=255)
+    for line in ([(706, 300), (690, 368), (722, 430), (700, 500), (716, 560)], [(722, 430), (752, 448)], [(690, 368), (660, 396)]):       # 银盔上的裂纹
+        ImageDraw.Draw(face).line([((140 + x / 7 - 196) * 4, (y / 7 - 28) * 4) for x, y in line], fill=(120, 232, 246), width=4)
+    k = 1.66 / 4
+    face.putalpha(cut.filter(ImageFilter.GaussianBlur(2)))
+    face = face.resize((round(face.width * k), round(face.height * k)), Image.LANCZOS).rotate(-2, Image.BICUBIC, expand=True)
+    im.alpha_composite(face, (430 - face.width // 2, 117 - face.height // 2))
+    im.putalpha(a)
+    im = ImageOps.mirror(im)
+    # 提线：拴在兜帽、两肩、两腕、两膝上
+    top, s = 176, 3
+    big = Image.new("RGBA", (w, h + top), (0, 0, 0, 0))
+    line = Image.new("L", (w * s, (h + top) * s), 0)
+    knots = [(352, 12, 372), (262, 176, 318), (474, 186, 430), (92, 214, 214), (640, 292, 560), (196, 676, 268), (588, 640, 500)]
+    for x, y, up in knots: ImageDraw.Draw(line).line((up * s, 0, x * s, (y + top) * s), fill=255, width=4)
+    fade = np.clip(np.linspace(0, 1, h + top) / 0.20, 0, 1)[:, None, None]
+    strings = np.asarray(line.resize(big.size, Image.LANCZOS)).astype(float)[..., None] / 255 * fade
+    behind = Image.fromarray(np.concatenate([np.ones((h + top, w, 3)) * [150, 236, 248], strings * 235], -1).astype(np.uint8))
+    big.alpha_composite(im, (0, top))
+    front = np.asarray(behind).astype(float)
+    front[..., 3] *= 0.78
+    big.alpha_composite(Image.fromarray(front.astype(np.uint8)))
+    for x, y, _ in knots:
+        dot = Image.new("RGBA", (26 * s, 26 * s), (0, 0, 0, 0))
+        ImageDraw.Draw(dot).ellipse((5 * s, 5 * s, 21 * s, 21 * s), fill=(20, 24, 30, 255), outline=(9, 11, 14, 255), width=4)
+        ImageDraw.Draw(dot).ellipse((9 * s, 9 * s, 17 * s, 17 * s), outline=(140, 236, 248, 255), width=5)
+        big.alpha_composite(dot.resize((26, 26), Image.LANCZOS), (x - 13, y + top - 13))
+    # 腿往下散成墨：先碎成片，再淡掉，碎边发黑
+    v = np.asarray(big).astype(float)
+    H = h + top
+    grain = 0.50 * noise(w, H, 70, 5) + 0.32 * noise(w, H, 26, 6) + 0.18 * noise(w, H, 9, 7)
+    low = np.clip((np.arange(H) / H - 0.72) / 0.26, 0, 1)[:, None]
+    left = np.clip((grain - low * 0.86 + 0.02) / 0.05, 0, 1)
+    left = np.where(low > 0, left, 1)
+    v[..., :3] *= np.where(low > 0, np.clip((grain - low * 0.86 - 0.01) / 0.10, 0.12, 1), 1)[..., None]
+    v[..., 3] *= left
+    # 青光的晕
+    lit = (np.clip((np.minimum(v[..., 1], v[..., 2]) - v[..., 0] - 42) / 60, 0, 1) * v[..., 3]).astype(np.uint8)
+    halo = sum(np.asarray(Image.fromarray(lit).filter(ImageFilter.GaussianBlur(n))).astype(float) * m for n, m in ((4, .35), (13, .55), (30, .60)))[..., None] / 255
+    halo = np.clip(halo, 0, 1)
+    a = v[..., 3:] / 255
+    c = 255 - (255 - v[..., :3]) * (1 - 0.50 * halo * np.array([.25, .80, .92]))
+    out = a + halo * 0.60 * (1 - a)
+    c = (c * a + np.array([78, 196, 220.]) * halo * 0.60 * (1 - a)) / np.maximum(out, 1e-4)
+    im = Image.fromarray(np.concatenate([c.clip(0, 255), out.clip(0, 1) * 255], -1).astype(np.uint8))
+    im.crop(im.point(lambda x: 255 if x > 14 else 0).getbbox()).save(who / "puppet.webp", quality=88, method=6)
+
+
 if __name__ == "__main__":
     TMP.mkdir(parents=True, exist_ok=True)
-    for job in [props, persons, swarm, places, theatre]:
+    for job in [props, persons, swarm, places, theatre, puppet]:
         if len(sys.argv) < 7 or job.__name__ in sys.argv[6:]: job()
