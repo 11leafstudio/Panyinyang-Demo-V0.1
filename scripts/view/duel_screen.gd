@@ -76,6 +76,7 @@ func build() -> void:
 	hero.enter()
 	await foe.enter()
 	if coach: await banner(lesson.name, Pal.FROST, 0.5, "序章")
+	elif d.seals < int(f.seals): await _show_truths(int(f.seals) - d.seals)
 	await _play()
 
 
@@ -113,7 +114,7 @@ func _build_foe(f: Dictionary) -> void:
 		var s := Pal.ink(seal_row, "seal_ding", Rect2(i * 38, 0, 37, 37), Color.WHITE)
 		s.self_modulate = Pal.SEAL * 1.15
 		seal_pics.append(s)
-	_seals(d.seals)
+	_seals(total)
 	next_push = Pal.label(stage, "", Vector2(1368, 168), 23, Pal.BOLD, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
 	quirk = Pal.rich(stage, "[right]%s[/right]" % f.text, Vector2(1368, 206), 22, 500)
 	quirk.visible = f.quirk != ""
@@ -314,7 +315,7 @@ func _outcome(f: Dictionary) -> String:
 		"taiji": return "[k]太极[/k]" + ("　破尽定印，获胜" if f.over == "win" else "　破 %d 印%s" % [f.broken, heart])
 		"struck": return Words.tone(signi(f.tilt), "[k]失衡[/k]") + heart
 	if f.tilt == 0 and gauge.taiji and d.slots.any(func(x): return x != null): return "天平归零，须阴牌与阳牌齐出，方成太极" + heart
-	return "距倾覆尚差 [k]%d[/k]%s" % [d.limit() - absi(f.tilt) if d.form != 0 else d.limit() + d.pol * f.tilt, heart]
+	return "距倾覆尚差 [k]%d[/k]　余势留存 %s%s" % [d.limit() - absi(f.tilt) if d.form != 0 else d.limit() + d.pol * f.tilt, Words.amount(f.carry), heart]
 
 
 # ---------- 左右两边的状态 ----------
@@ -400,7 +401,7 @@ func _spots() -> Dictionary:
 		"goal": gauge.zone(-d.pol), "gauge": Rect2(500, 14, TiltGauge.W, 152),
 		"seals": Rect2(seal_row.position + Vector2(-78, -8), Vector2(1868 - seal_row.position.x + 90, 54)),
 		"hand": Rect2(left - 6, 662, (960 - left) * 2 + 12, 440), "slots": Rect2(708, 662, 504, 160),
-		"heart": Rect2(36, 106, 486, 124), "spirit": Rect2(36, 70, 330, 44), "form": Rect2(36, 224, 470, 76),
+		"heart": Rect2(36, 113, 486, 118), "vitals": Rect2(36, 72, 486, 159), "form": Rect2(36, 224, 470, 76),
 		"settle": Rect2(1580, 856, 188, 216), "next": Rect2(1620, 160, 258, 44),
 		"quirk": Rect2(1360, 198, 520, 74), "tools": Rect2(38, 976, 356, 84)}
 
@@ -483,6 +484,15 @@ func _play() -> void:
 	busy = false
 	_update()
 	if auto.is_valid(): auto.call_deferred(self)
+
+
+## 见首领时，本局的真证先兑现成破印
+func _show_truths(broken: int) -> void:
+	banner("真证", Pal.YANG, 0.7, "%d 条真证，先破 %d 枚定印" % [run.truths.size(), broken])
+	await wait(0.2)
+	foe.hit(0.8)
+	_seals(d.seals)
+	await wait(1.0)
 
 
 func _show_break(p: Dictionary, side: int) -> void:

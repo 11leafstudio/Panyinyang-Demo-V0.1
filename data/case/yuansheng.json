@@ -1,33 +1,35 @@
 {
 "case": {"id":"yuansheng","name":"残月观星祠·判官失魂案",
- "intro":["子时，观星祠。","判官谢无咎死在星盘正中，一剑穿胸。","他的魂核不见了。天亮之前，你得给出一个名字。"]},
+ "intro":["子时，观星祠。","判官谢无咎死在星盘正中，胸口插着一把剑，剑下却没有血。","他的魂核不见了。天亮之前，你得给出一个名字。"]},
 "suspects": [
  {"id":"diviner","name":"盲眼算师","face":"face_diviner","say":"我算到他要死，没算到他会回来。"},
  {"id":"songstress","name":"瓷面歌姬","face":"face_songstress","say":"那晚我在台上，唱到三更。"},
  {"id":"coroner","name":"铜臂仵作","face":"face_coroner","say":"子时三刻断的气，我亲手验的。"},
  {"id":"judge","name":"墨衣判官","face":"face_judge","say":"本官已死。画像而已，何必多看。"},
- {"id":"pawnbroker","name":"当铺掌柜","face":"face_pawnbroker","say":"当晚闭店，我没出过门。"},
+ {"id":"pawnbroker","name":"当铺掌柜","face":"face_pawnbroker","say":"我这双手只碰银钱，从不沾别的。"},
  {"id":"monk","name":"机关苦行僧","face":"face_monk","say":"贫僧只替他数过一百零八遍。"}
 ],
 "puzzles": [
  {"id":"alley","name":"雨巷现场","side":1,"place":"loc_alley",
-  "ask_yang":"红线：谁带来了凶器","ask_yin":"银线：谁的行踪是假的",
+  "ask_yang":"红线：谁经手过毒药","ask_yin":"银线：谁的行踪是假的",
+  "hint_yang":"毒瓶上的指印灼得发红。\n比对三人的手。","hint_yin":"面具的裂纹照着一张脸。\n再看谁自称整晚未离开。",
   "evidence":[
-   {"id":"p_poison","name":"朱砂毒瓶","card_id":"ev_poison","note":"瓶颈上烙着一圈指印，烫得发红。"},
-   {"id":"p_mask","name":"裂纹瓷面具","card_id":"ev_mask","note":"掉在巷口。裂纹的走向，像是照着谁的脸裂的。"},
-   {"id":"p_wire","name":"断弦","card_id":"ev_wire","note":"雨前就断了，断口上全是锈。"}],
+   {"id":"p_poison","name":"朱砂毒瓶","card_id":"ev_poison","note":"瓶中余毒，正是死因。瓶颈烙着一圈指印，灼得发红。"},
+   {"id":"p_mask","name":"裂纹瓷面具","card_id":"ev_mask","note":"遗落在巷口。裂纹的走向，像是照着一张脸裂开的。"},
+   {"id":"p_wire","name":"断弦","card_id":"ev_wire","note":"断口生满铁锈，早在落雨之前便已断了。"}],
   "suspect_ids":["pawnbroker","songstress","coroner"],
-  "answers":[{"id":"t_poison","name":"凶器出自当铺掌柜之手","pol":1,"from_id":"p_poison","to_id":"pawnbroker","why":"掌柜十指灼红，指印对得上。"},
-             {"id":"t_mask","name":"歌姬当晚到过雨巷","pol":-1,"from_id":"p_mask","to_id":"songstress","why":"她脸上的裂纹和面具一模一样。"}]},
+  "answers":[{"id":"t_poison","name":"毒药出自当铺掌柜之手","pol":1,"from_id":"p_poison","to_id":"pawnbroker","why":"瓶颈的指印，与他灼红的十指相合。剑是死后才插上的。"},
+             {"id":"t_mask","name":"歌姬当晚到过雨巷","pol":-1,"from_id":"p_mask","to_id":"songstress","why":"面具的裂纹，与她脸上的分毫不差。"}]},
  {"id":"shrine","name":"祠中尸身","side":-1,"place":"loc_vault",
-  "ask_yang":"红线：谁有动机","ask_yin":"银线：谁的时辰是假的",
+  "ask_yang":"红线：今夜之事，谁早有准备","ask_yin":"银线：谁报的时辰是假的",
+  "hint_yang":"判词的落款是明日。\n想想那是谁的手笔。","hint_yin":"经脉停在亥时。\n对照口供里报出的时辰。",
   "evidence":[
-   {"id":"p_chip","name":"经脉芯片","card_id":"ev_chip","note":"死者的经脉图。亥时就停了，比报上来的早。"},
-   {"id":"p_scroll","name":"残卷","card_id":"ev_scroll","note":"谢无咎亲笔的判词，落款却是明日。"},
-   {"id":"p_compass","name":"断针罗盘","card_id":"ev_compass","note":"指针停在正北，积着灰，没人动过。"}],
+   {"id":"p_chip","name":"经脉芯片","card_id":"ev_chip","note":"死者的经脉图。脉象停在亥时，此后再无起伏。"},
+   {"id":"p_scroll","name":"残卷","card_id":"ev_scroll","note":"谢无咎亲笔写下的判词，落款的日期却是明日。"},
+   {"id":"p_compass","name":"断针罗盘","card_id":"ev_compass","note":"指针停在正北，积着一层灰，许久没有人动过。"}],
   "suspect_ids":["coroner","judge","diviner"],
-  "answers":[{"id":"t_chip","name":"仵作改过死亡时辰","pol":-1,"from_id":"p_chip","to_id":"coroner","why":"他验的是子时三刻，经脉亥时就停了。"},
-             {"id":"t_scroll","name":"判官知道自己明日还在","pol":1,"from_id":"p_scroll","to_id":"judge","why":"死人不会给明天落款。"}]}
+  "answers":[{"id":"t_chip","name":"仵作虚报了死亡时辰","pol":-1,"from_id":"p_chip","to_id":"coroner","why":"经脉亥时已停，他却报作子时三刻。"},
+             {"id":"t_scroll","name":"判官早有准备","pol":1,"from_id":"p_scroll","to_id":"judge","why":"死人不会在明日落款。"}]}
 ],
 "steps": [
  {"id":"s1","name":"入局","yang":{"kind":"duel","pool_ids":["inkmite"]},"yin":{"kind":"vault"}},
@@ -36,9 +38,13 @@
  {"id":"s4","name":"重关","yang":{"kind":"duel","pool_ids":["cauldron"]},"yin":{"kind":"duel","pool_ids":["froststring"]}},
  {"id":"s5","name":"将明","yang":{"kind":"pawnshop"},"yin":{"kind":"pavilion"}}
 ],
+"verdicts": [
+ {"suspect_id":"pawnbroker","need_ids":["t_poison"],"ending_id":"end_yang"},
+ {"suspect_id":"judge","need_ids":["t_chip","t_scroll"],"ending_id":"end_yin"}
+],
 "endings": [
- {"id":"end_yin","name":"阴面·判官未死","text":["你在红印底下写了死者自己的名字。","祠里的尸身是一具空傀。谢无咎把魂核装进了无常，好亲手判完那些他活着判不了的案子。","天亮了。卷宗上第一次出现了真相。"]},
- {"id":"end_yang","name":"阳面·掌柜伏法","text":["当铺掌柜画了押，凶器、指印，样样对得上。","案子结了，赏银也发了。","只是卷宗末尾那行落款，日期写的是明天。"]},
+ {"id":"end_yin","name":"阴面·判官未死","text":["你在红印底下写了死者自己的名字。","祠里的尸身是一具空傀。\n谢无咎把魂核装进了无常，好亲手判完那些他活着判不了的案子。","天亮了。卷宗上第一次出现了真相。"]},
+ {"id":"end_yang","name":"阳面·掌柜伏法","text":["当铺掌柜画了押，毒瓶、指印，样样对得上。","案子结了，赏银也发了。","只是卷宗末尾那行落款，日期写的是明天。"]},
  {"id":"end_wrong","name":"错案","text":["名字写下去，红印盖上，人被带走了。","三天后，观星祠又死了一个。","你翻回卷宗，发现有几条线从来没连上过。"]},
  {"id":"end_lost","name":"失魂","text":["天平最后一次倾过去，你没能拉住它。","更夫路过时，祠里多了一具没有魂核的躯壳。"]}
 ]

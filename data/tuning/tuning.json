@@ -11,5 +11,7 @@
 {"id":"taiji_calm","name":"太极后心劫回落几格","value":1},
 {"id":"struck_heart","name":"失衡后心劫偏移几格","value":3},
 {"id":"door_heart","name":"过一道门心劫偏移几格","value":1},
-{"id":"wrong_heart","name":"指认错误一次心劫偏移几格","value":2}
+{"id":"wrong_heart","name":"指认错误一次心劫加剧几格","value":2},
+{"id":"desk_tries","name":"每处现场最多盖几次印","value":2},
+{"id":"truth_seals","name":"每条真证让首领少几枚定印","value":2}
 ]}

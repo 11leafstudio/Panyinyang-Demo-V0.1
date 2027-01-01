@@ -19,6 +19,7 @@ var only_prologue := false
 var seen: Array = []
 var ended := ""
 var lessons := 0
+var cases := 0                       # 定过几次案，旧卷也算
 var tips := 0
 var drawing := 0                     # 有几张截图正等着画面
 
@@ -56,7 +57,8 @@ func _initialize() -> void:
 
 func _end(why := "") -> void:
 	if why == "" and not skip and lessons != 3: why = "序章只打完 %d 场" % lessons
-	print("YY_PLAY_RESULT ending=%s screens=%d lessons=%d tips=%d %s" % [ended, seen.size(), lessons, tips, "ok" if why == "" else "FAIL " + why])
+	if why == "" and cases != int(not skip) + int(not only_prologue): why = "定案只做了 %d 次" % cases
+	print("YY_PLAY_RESULT ending=%s screens=%d lessons=%d cases=%d tips=%d %s" % [ended, seen.size(), lessons, cases, tips, "ok" if why == "" else "FAIL " + why])
 	quit(0 if why == "" else 1)
 
 
@@ -106,22 +108,16 @@ func _on_screen(s) -> void:
 		if ended != "" or (only_prologue and lessons > 0): _end()
 		else: s.done.emit("prologue" if only_prologue else "start")
 	elif s is RulesPanel:
-		s.open("rules")
-		await _shot("rules", 0.5)
+		for p in ["rules", "case"]:
+			s.open(p)
+			await _shot(p, 0.5)
 		s.done.emit(null)
 	elif s is IntroScreen:
 		for i in first: s.run.path.append(1 if door == 0 else door)
 		s.run.step = first
 		s.done.emit(null)
 	elif s is DoorScreen: s.choose(door if door != 0 else q.next_int(0, 1) * 2 - 1)
-	elif s is DeskScreen:
-		for a in s.p.answers:
-			s._brush(int(a.pol))
-			s.link(a.from_id, a.to_id)
-		await _shot("desk_linked", 0.5)
-		s.submit()
-		await _shot("desk_done", 2.6)
-		s.done.emit(null)
+	elif s is DeskScreen: await _desk(s)
 	elif s is PickScreen:
 		if s.views.is_empty(): s.done.emit(null)
 		elif s.kind == "pawnshop":
@@ -129,13 +125,88 @@ func _on_screen(s) -> void:
 			await _shot("pawned", 1.2)
 			s.done.emit(null)
 		else: s.pick(s.views[q.next_int(0, s.views.size() - 1)])
-	elif s is VerdictScreen:
-		s.choose("judge" if s.run.has_truth("t_chip") else "pawnbroker")
-		s.seal()
-		await _shot("stamp", 0.7)
+	elif s is VerdictScreen: await _verdict(s)
 	elif s is EndingScreen:
 		ended = s.run.over
 		s.done.emit("title")
+
+
+# ---------- 探案 ----------
+
+## 先故意连错一条，再重连。旧卷里连错要被拦下，没连完不许盖印。
+func _desk(s: DeskScreen) -> void:
+	var old: bool = s.coach != null
+	s.submit()
+	if s.sealed: return _end("一条线都没连也能盖印")
+	if not old:
+		s.advise()
+		await _shot("desk_hint", 0.4)
+	for a in s.p.answers:
+		if old and not await _wait(func(): return s.coach.step.get("goal", "") == ("yang" if int(a.pol) > 0 else "yin")): return _end("旧卷没走到连线那一步")
+		var other: String = s.p.suspect_ids.filter(func(x): return x != a.to_id)[0]
+		if s.brush != int(a.pol): s._brush(int(a.pol))
+		if old or a == s.p.answers[1]:
+			s.link(a.from_id, other)
+			await _shot("desk_wrong", 0.4)
+			if old:
+				s.submit()
+				if s.sealed: return _end("旧卷还没连对就能盖印")
+			if s.brush != int(a.pol): s._brush(int(a.pol))
+		if old or a == s.p.answers[0]: s.link(a.from_id, a.to_id)
+	await _shot("desk_linked", 0.5)
+	var was: int = s.run.heart
+	if old:                          # 两条都连对之后又改错一条，也不许盖
+		s._brush(-1)
+		s.link("o_seal", "old_songstress")
+		s.submit()
+		if s.sealed: return _end("旧卷改错了线还能盖印")
+		s.link("o_seal", "old_monk")
+	s.submit()
+	if old:
+		await _wait(func(): return s.coach.step.is_empty() or not s.coach.step.has("goal"))
+		return
+	await _wait(func(): return s.shown)
+	await _shot("desk_done", 0.5)
+	if s.run.truths.size() != 1 or s.run.heart == was: return _end("连对一条、连错一条，结果不对：%s 心劫 %d" % [s.run.truths, s.run.heart])
+	s._retry()
+	var a: Dictionary = s.p.answers[1]
+	if s.brush != int(a.pol): return _end("重连时应当只剩没解开的那一问")
+	s.link(a.from_id, a.to_id)
+	await _shot("desk_retry", 0.5)
+	s.submit()
+	await _wait(func(): return s.shown)
+	await _shot("desk_done", 0.5)
+	if s.run.truths.size() != 2: return _end("重连没有得出真证")
+	s.done.emit(null)
+
+
+func _verdict(s: VerdictScreen) -> void:
+	if s.coach:
+		s.choose("old_monk")
+		await _shot("verdict_short", 0.4)
+		s.seal()
+		s.choose("old_songstress")
+		await _wait(func(): return s.coach.step.get("goal", "") == "accused")
+		s.choose("old_monk")
+		s.seal()
+		if s._gone: return _end("真证不足，旧卷也放行了")
+		s.choose("old_songstress")
+	else:
+		s.choose("monk")
+		await _shot("verdict_short", 0.4)
+		s.choose("judge" if s.run.has_truth("t_chip") else "pawnbroker")
+		if not s.run.against(s.chosen).enough: return _end("该有的真证没有")
+	await _shot("verdict_enough", 0.4)
+	s.seal()
+	cases += 1
+	await _shot("stamp", 0.7)
+
+
+func _wait(ready: Callable) -> bool:
+	for i in 200:
+		if ready.call(): return true
+		await create_timer(0.1).timeout
+	return false
 
 
 # ---------- 序章 ----------

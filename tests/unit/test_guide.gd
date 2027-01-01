@@ -95,7 +95,7 @@ func _every(d) -> Array:
 
 
 func test_guide_texts_fill_in() -> void:
-	for file in ["prologue", "terms", "tips", "maxims"]:
+	for file in ["prologue", "terms", "tips", "maxims", "casebook"]:
 		var all := JSON.stringify(Tables.doc("res://data/guide/%s.json" % file).values()[0])
 		for text in _texts(Tables.doc("res://data/guide/%s.json" % file)):
 			expect_true(not text.format(Tables.tuning()).contains("{"), "没填上的数：" + text)
