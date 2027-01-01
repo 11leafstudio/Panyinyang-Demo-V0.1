@@ -161,17 +161,17 @@ def blot():
     save(drops(a, 6, 16, x=(.05, .95), y=(.05, .95)), "blot")
 
 
-def seal(text, w, h, name, seed, size, frame=True):
-    """白文方印：手刻的边，印泥不匀。"""
+def seal(text, w, h, name, seed, size, frame=True, relief=False):
+    """白文方印：手刻的边，印泥不匀。relief 是朱文，字和边框是红的，盖在画像上也认得出。"""
     s = 3
     w, h, size = w * s, h * s, size * s
     rng = np.random.default_rng(seed)
     low = min(w, h)
     p, q = int(low * .035), int(low * .07)
     base, cut = Image.new("L", (w, h)), Image.new("L", (w, h))
-    ImageDraw.Draw(base).rounded_rectangle([p, p, w - p, h - p], radius=int(low * .05), fill=255)
+    ImageDraw.Draw(base).rounded_rectangle([p, p, w - p, h - p], radius=int(low * .05), fill=0 if relief else 255, outline=255, width=int(low * .05))
     d = ImageDraw.Draw(cut)
-    if frame: d.rounded_rectangle([p + q, p + q, w - p - q, h - p - q], radius=int(low * .03), outline=255, width=max(2, int(low * .022)))
+    if frame and not relief: d.rounded_rectangle([p + q, p + q, w - p - q, h - p - q], radius=int(low * .03), outline=255, width=max(2, int(low * .022)))
     f = ImageFont.truetype(HEAVY, size)
     for i, c in enumerate(text):
         b = f.getbbox(c)
@@ -184,7 +184,7 @@ def seal(text, w, h, name, seed, size, frame=True):
     shape = nd.map_coordinates(np.asarray(base, np.float64) / 255, [yy + (big + small * .5) * off, xx + (big + small * .5)[::-1] * off], order=1)
     text_ = nd.map_coordinates(np.asarray(cut, np.float64) / 255, [yy + small * off * .25, xx + small[::-1] * off * .25], order=1)
     wear = norm(nd.gaussian_filter(rng.standard_normal((h, w)), 1.1 * s)) * .62 + norm(nd.gaussian_filter(rng.standard_normal((h, w)), 9 * s)) * .50
-    save(shape * (1 - text_) * step(wear, .20, .34), name, s)
+    save((np.maximum(shape, text_) if relief else shape * (1 - text_)) * step(wear, .20, .34), name, s)
 
 
 def seals():
@@ -192,7 +192,7 @@ def seals():
     seal("证", 84, 84, "seal_proof", 15, 56, False)
     seal("落定", 150, 232, "seal_settle", 11, 92)
     seal("盖印", 150, 232, "seal_stamp", 12, 92)
-    seal("凶", 260, 260, "seal_guilty", 14, 176)
+    seal("凶", 260, 260, "seal_guilty", 14, 205, relief=True)
 
 
 def paper():

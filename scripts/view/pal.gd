@@ -195,7 +195,9 @@ static func shader(path: String, params := {}) -> ShaderMaterial:
 	return m
 
 
+## 压暗一层墨。网页版的混色方式不同，同一个数会黑得多，折算到和本地版一样深
 static func dark(parent: Node, a: float) -> ColorRect:
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility": a = 1.0 - pow(1.0 - a, 0.6)
 	var c := ColorRect.new()
 	c.color = Color(INK, a)
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)

@@ -46,8 +46,8 @@
 
 ## 美术怎么来的
 
-`assets/` 由 24 张原创设定图版切出，脚本在 `tools/art/`。`assets/atlas/` 里每个小件是一个 AtlasTexture，可以直接拖进场景。主标题字形由 `tools/art/logo.py` 生成。
+`assets/` 由 24 张原创设定图版切出，脚本在 `tools/art/`。`assets/atlas/` 里每个小件是一个 AtlasTexture，可以直接拖进场景。主标题字形由 `tools/art/logo.py` 生成。界面用的笔触、圆圈、方印和宣纸在 `assets/07_Ink_Kit/`，由 `tools/art/ink.py` 一笔笔画出来，不取自任何图片。
 
 ## 字体授权
 
-思源宋体、思源黑体、Chakra Petch、JetBrains Mono，都是 SIL OFL 1.1，授权书在 `assets/fonts/`。中文字体只留了常用字，按授权要求改了名字（YY Serif、YY Sans）。遇到缺字，用 `tools/art/fonts.py` 重新裁。
+思源宋体、思源黑体、钟齐志莽行书、Chakra Petch、JetBrains Mono，都是 SIL OFL 1.1，授权书在 `assets/fonts/`。中文字体只留了常用字，按授权要求改了名字（YY Serif、YY Sans、YY Brush）。遇到缺字，用 `tools/art/fonts.py` 重新裁。
