@@ -10,10 +10,10 @@ var _gone := false
 
 
 func build() -> void:
-	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.82)
-	Pal.label(stage, "定案", Vector2(0, 26), 72, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
-	Pal.panel(stage, "panel_dossier", Rect2(110, 140, 560, 800), 60, 1.0)
-	Pal.label(stage, "卷中真证", Vector2(170, 196), 38, Pal.DISPLAY, Pal.PAPER_INK)
+	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.94)
+	Pal.label(stage, "定案", Vector2(0, 0), 110, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.paper(stage, Rect2(110, 140, 560, 800), 14.0)
+	Pal.label(stage, "卷中真证", Vector2(166, 168), 62, Pal.DISPLAY, Pal.PAPER_INK)
 	var y := 262
 	var any := false
 	for pz in run.doc.puzzles:
@@ -34,7 +34,7 @@ func build() -> void:
 		t.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed: choose(s.id))
 		frames[s.id] = t
-		Pal.label(stage, s.name, at + Vector2(0, 306), 30, Pal.DISPLAY, Pal.FROST, 300, HORIZONTAL_ALIGNMENT_CENTER)
+		Pal.label(stage, s.name, at + Vector2(0, 306), 30, Pal.HEAD, Pal.FROST, 300, HORIZONTAL_ALIGNMENT_CENTER)
 	stamp = Pal.button(stage, "选择指认对象", Rect2(1100, 964, 380, 70), seal)
 	stamp.disabled = true
 	await teach("tip_verdict")
@@ -59,14 +59,12 @@ func seal() -> void:
 	_gone = true
 	stamp.visible = false
 	var f: TextureRect = frames[chosen]
-	var s := Pal.pic(stage, Pal.tex("seal_red"), Rect2(f.position + Vector2(40, 40), Vector2(230, 230)))
+	var s := Pal.ink(stage, "seal_guilty", Rect2(f.position + Vector2(40, 40), Vector2(230, 230)), Color.WHITE)
+	s.self_modulate = Pal.SEAL
 	s.pivot_offset = Vector2(115, 115)
 	s.scale = Vector2.ONE * 3.0
 	s.rotation = -0.2
 	s.modulate = Color(1.5, 1.5, 1.5, 0.0)
-	var l := Pal.label(s, "凶", Vector2(0, 44), 110, Pal.DISPLAY, Pal.FROST, 230, HORIZONTAL_ALIGNMENT_CENTER)
-	l.add_theme_color_override("font_outline_color", Pal.INK)
-	l.add_theme_constant_override("outline_size", 26)
 	var tw := create_tween()
 	tw.tween_property(s, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(s, "modulate:a", 1.0, 0.12)

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dxp31ujrw2rll"
-path="res://.godot/imported/YYSerif-Heavy.ttf-b35f9428a850048d2503be8782bda7b3.fontdata"
+uid="uid://djvhmufrsybr8"
+path="res://.godot/imported/YYSans-Medium.ttf-ff2a3b3d26be3720052e4c2d264ad9b0.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/YYSerif-Heavy.ttf"
-dest_files=["res://.godot/imported/YYSerif-Heavy.ttf-b35f9428a850048d2503be8782bda7b3.fontdata"]
+source_file="res://assets/fonts/YYSans-Medium.ttf"
+dest_files=["res://.godot/imported/YYSans-Medium.ttf-ff2a3b3d26be3720052e4c2d264ad9b0.fontdata"]
 
 [params]
 
@@ -16,7 +16,7 @@ Rendering=null
 antialiasing=1
 generate_mipmaps=false
 disable_embedded_bitmaps=true
-multichannel_signed_distance_field=true
+multichannel_signed_distance_field=false
 msdf_pixel_range=8
 msdf_size=48
 allow_system_fallback=true

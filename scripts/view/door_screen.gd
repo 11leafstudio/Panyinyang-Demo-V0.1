@@ -20,9 +20,8 @@ func build() -> void:
 	# 心劫徽记
 	var v: int = run.heart
 	var state := "心劫　" + _heart(v)
-	var l := Pal.label(plate, state, Vector2(660, 420), 30, Pal.BOLD, Pal.side(signi(v)), 600, HORIZONTAL_ALIGNMENT_CENTER)
-	l.add_theme_color_override("font_outline_color", Pal.INK)
-	l.add_theme_constant_override("outline_size", 14)
+	Pal.ink(plate, "blot", Rect2(752, 356, 416, 200), Color(Pal.INK, 0.96))
+	Pal.label(plate, state, Vector2(660, 420), 30, Pal.BOLD, Pal.side(signi(v)), 600, HORIZONTAL_ALIGNMENT_CENTER)
 	SpiritRow.make(plate, Vector2(872, 462)).show_left(run.spirit, int(run.t.spirit))
 	# 行程：五道门，再加首领。窗口偏方时跟着门往下让，偏扁时收窄，排进两块门牌之间。
 	var n: int = run.doc.steps.size()
@@ -33,9 +32,7 @@ func build() -> void:
 		var c := Pal.DIM
 		if i < run.step: c = Pal.side(run.path[i])
 		elif i == run.step: c = Pal.FROST
-		var t := Pal.label(stage, name, Vector2(895 + (i - n / 2.0) * gap, y), 30 if i == run.step else 24, Pal.DISPLAY, c, 130, HORIZONTAL_ALIGNMENT_CENTER)
-		t.add_theme_color_override("font_outline_color", Pal.INK)
-		t.add_theme_constant_override("outline_size", 14)
+		Pal.rim(Pal.label(stage, name, Vector2(895 + (i - n / 2.0) * gap, y - (8 if i == run.step else 0)), 38 if i == run.step else 26, Pal.DISPLAY if i == run.step else Pal.HEAD, c, 130, HORIZONTAL_ALIGNMENT_CENTER))
 	await teach("tip_doors")
 
 
@@ -57,9 +54,7 @@ func _door(side: int, to: Dictionary) -> void:
 	swirl.mouse_filter = Control.MOUSE_FILTER_STOP
 	swirl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	plate.add_child(swirl)
-	var sign := Pal.plaque(plate, "阳门" if side > 0 else "阴门", Vector2(r.position.x + (-148 if side > 0 else r.size.x + 48), 560), 62, Pal.side(side))
-	sign.add_theme_color_override("font_outline_color", Pal.INK)
-	sign.add_theme_constant_override("outline_size", 20)
+	Pal.plaque(plate, "阳门" if side > 0 else "阴门", Vector2(r.position.x + (-122 if side > 0 else r.size.x + 122), 660), 104, Pal.side(side))
 	var w: Array = WHAT[to.kind]
 	var title: String = w[0]
 	if to.kind == "duel":
@@ -67,8 +62,8 @@ func _door(side: int, to: Dictionary) -> void:
 		title = "对决·" + " 或 ".join(names)
 	elif to.kind == "desk": title = "勘案·" + run.puzzle(to.puzzle_id).name
 	var x := 250.0 if side > 0 else 1170.0
-	Pal.panel(plate, "panel_dialog", Rect2(x, 868, 500, 128), 50, 0.6)
-	Pal.label(plate, title, Vector2(x + 30, 884), 28, Pal.BOLD, Pal.side(side), 440)
+	Pal.slab(plate, Rect2(x, 868, 500, 128))
+	Pal.label(plate, title, Vector2(x + 30, 880), 29, Pal.HEAD, Pal.side(side), 440)
 	Pal.label(plate, w[1], Vector2(x + 30, 920), 22, Pal.UI, Pal.FROST, 440)
 	var top: int = int(run.t.heart_max) - 1
 	var next := clampi(run.heart + side * int(run.t.door_heart), -top, top)

@@ -51,13 +51,8 @@ func fill(chips: Array) -> void:
 			s.position = Vector2((i - (mine.size() - 1) / 2.0) * gap, -38 - (16 if i % 2 else 0))
 			s.modulate = Color(0.62, 0.62, 0.68) if mine[i].tag != "" else Color(1.12, 1.12, 1.12)
 			pile.add_child(s)
-			var l := Pal.label(s, str(mine[i].w), Vector2(-77, -48), 76, Pal.NUM, Color.WHITE, 154, HORIZONTAL_ALIGNMENT_CENTER)
-			l.add_theme_color_override("font_outline_color", Pal.INK)
-			l.add_theme_constant_override("outline_size", 30)
-			if mine[i].tag != "":
-				var tag := Pal.label(s, mine[i].tag, Vector2(-97, -142), 48, Pal.BOLD, Pal.FROST, 194, HORIZONTAL_ALIGNMENT_CENTER)
-				tag.add_theme_color_override("font_outline_color", Pal.INK)
-				tag.add_theme_constant_override("outline_size", 22)
+			Pal.rim(Pal.label(s, str(mine[i].w), Vector2(-77, -46), 72, Pal.NUM, Color.WHITE, 154, HORIZONTAL_ALIGNMENT_CENTER), 20)
+			if mine[i].tag != "": Pal.rim(Pal.label(s, mine[i].tag, Vector2(-97, -146), 50, Pal.HEAD, Pal.FROST, 194, HORIZONTAL_ALIGNMENT_CENTER), 20)
 
 
 func drop(p: int) -> void:

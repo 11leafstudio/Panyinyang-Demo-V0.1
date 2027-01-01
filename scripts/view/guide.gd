@@ -51,12 +51,14 @@ func say(title: String, text: String, holes: Array, at: Array, prompt: String, a
 	_since = Time.get_ticks_msec()
 	for c in box.get_children(): c.queue_free()
 	var lines := Words.plain(text).split("\n")
-	var w := Pal.DISPLAY.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x + (150.0 if prompt != "" else 0.0)
+	var head := Pal.DISPLAY.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
+	var w := head + (190.0 if prompt != "" else 60.0)
 	for l in lines: w = maxf(w, Pal.BOLD.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, PX).x)
 	w += 12.0
-	Pal.panel(box, "panel_dialog", Rect2(0, 0, w + PAD.x * 2, 62.0 + lines.size() * 43.0 + PAD.y * 2), 56, 0.62)
-	Pal.label(box, title, PAD + Vector2(0, -6), 36, Pal.DISPLAY)
+	Pal.slab(box, Rect2(0, 0, w + PAD.x * 2, 62.0 + lines.size() * 43.0 + PAD.y * 2), 0.97)
+	Pal.label(box, title, PAD + Vector2(0, -16), 46, Pal.DISPLAY)
 	if prompt != "": Pal.label(box, prompt, Vector2(PAD.x, PAD.y + 4), 21, Pal.UI, Pal.DIM, w, HORIZONTAL_ALIGNMENT_RIGHT)
+	Hairline.rule(box, PAD + Vector2(head + 16, 22), maxf(w - head - (128.0 if prompt != "" else 16.0), 24.0))
 	Pal.rich(box, text, PAD + Vector2(0, 56), PX, w + 8)
 	_slide(Vector2(at[0], at[1]), Vector2(0, 14))
 

@@ -18,6 +18,7 @@ var fixed_seed := 0
 
 
 func _ready() -> void:
+	veil.material = Pal.shader("res://shaders/wipe.gdshader", {"noise": Pal.NOISE, "fill": 1.0})
 	if FileAccess.file_exists(SAVE):
 		var doc = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if doc is Dictionary:
@@ -33,18 +34,23 @@ func set_heart(v: int) -> void:
 
 func show_screen(s: Screen, props := {}):
 	veil.mouse_filter = Control.MOUSE_FILTER_STOP
-	var tw := create_tween()
-	tw.tween_property(veil, "color:a", 1.0, 0.18)
-	await tw.finished
+	await _veil(1.0, 0.28).finished
 	if screen: screen.queue_free()
 	screen = s
 	s.main = self
 	for k in props: s.set(k, props[k])
 	holder.add_child(s)
-	create_tween().tween_property(veil, "color:a", 0.0, 0.25)
+	_veil(0.0, 0.34)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if auto.is_valid(): auto.call_deferred(s)
 	return await s.done
+
+
+## 换页：一片墨洇过来，再散开
+func _veil(to: float, time: float) -> Tween:
+	var tw := create_tween()
+	tw.tween_method(Pal.uniform.bind(veil.material, "fill"), veil.material.get_shader_parameter("fill"), to, time)
+	return tw
 
 
 func _flow() -> void:

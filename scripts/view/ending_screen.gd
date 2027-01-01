@@ -8,10 +8,11 @@ func build() -> void:
 	var end: Dictionary
 	for e in run.doc.endings:
 		if e.id == run.over: end = e
-	backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.62)
-	Pal.panel(stage, "panel_dialog", Rect2(260, 170, 1400, 720), 70, 1.0)
+	backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.93)
+	Pal.ink(stage, "swash", Rect2(300, 130, 1560, 330), Pal.INK)
+	Hairline.corners(stage, Rect2(260, 150, 1400, 760), 40.0)
 	var c: Color = {"end_yin": Pal.YIN, "end_yang": Pal.YANG_TEXT}.get(run.over, Pal.FROST)
-	Pal.label(stage, end.name, Vector2(0, 226), 72, Pal.DISPLAY, c, 1920, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.label(stage, end.name, Vector2(0, 196), 120, Pal.DISPLAY, c, 1920, HORIZONTAL_ALIGNMENT_CENTER)
 	var y := 370
 	for s in end.text:
 		Pal.label(stage, s, Vector2(400, y), 30, Pal.SERIF, Pal.FROST, 1120, HORIZONTAL_ALIGNMENT_CENTER)
