@@ -24,14 +24,16 @@ func build() -> void:
 	l.add_theme_color_override("font_outline_color", Pal.INK)
 	l.add_theme_constant_override("outline_size", 14)
 	SpiritRow.make(plate, Vector2(872, 462)).show_left(run.spirit, int(run.t.spirit))
-	# 行程：五道门，再加首领
+	# 行程：五道门，再加首领。窗口偏方时跟着门往下让，偏扁时收窄，排进两块门牌之间。
 	var n: int = run.doc.steps.size()
+	var y := minf(maxf(1012.0, on_plate(Rect2(0, 1006, 0, 0)).position.y), size.y - stage.position.y - 56.0)
+	var gap := 150.0 if y > on_plate(Rect2(0, 990, 0, 0)).position.y else 84.0
 	for i in n + 1:
 		var name: String = run.doc.steps[i].name if i < n else "无常"
 		var c := Pal.DIM
 		if i < run.step: c = Pal.side(run.path[i])
 		elif i == run.step: c = Pal.FROST
-		var t := Pal.label(stage, name, Vector2(520 + i * 150, 1012), 30 if i == run.step else 24, Pal.DISPLAY, c, 130, HORIZONTAL_ALIGNMENT_CENTER)
+		var t := Pal.label(stage, name, Vector2(895 + (i - n / 2.0) * gap, y), 30 if i == run.step else 24, Pal.DISPLAY, c, 130, HORIZONTAL_ALIGNMENT_CENTER)
 		t.add_theme_color_override("font_outline_color", Pal.INK)
 		t.add_theme_constant_override("outline_size", 14)
 	await teach("tip_doors")
@@ -55,7 +57,7 @@ func _door(side: int, to: Dictionary) -> void:
 	swirl.mouse_filter = Control.MOUSE_FILTER_STOP
 	swirl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	plate.add_child(swirl)
-	var sign := Pal.plaque(plate, "阳门" if side > 0 else "阴门", Vector2(r.position.x + (-148 if side > 0 else r.size.x + 92), 560), 62, Pal.side(side))
+	var sign := Pal.plaque(plate, "阳门" if side > 0 else "阴门", Vector2(r.position.x + (-148 if side > 0 else r.size.x + 48), 560), 62, Pal.side(side))
 	sign.add_theme_color_override("font_outline_color", Pal.INK)
 	sign.add_theme_constant_override("outline_size", 20)
 	var w: Array = WHAT[to.kind]
@@ -70,7 +72,7 @@ func _door(side: int, to: Dictionary) -> void:
 	Pal.label(plate, w[1], Vector2(x + 30, 920), 22, Pal.UI, Pal.FROST, 440)
 	var top: int = int(run.t.heart_max) - 1
 	var next := clampi(run.heart + side * int(run.t.door_heart), -top, top)
-	Pal.label(plate, "入门后，心劫由%s变为%s" % [_heart(run.heart), _heart(next)] if next != run.heart else "心劫不再偏移", Vector2(x + 30, 954), 20, Pal.UI, Pal.DIM, 440)
+	Pal.label(plate, "入门后，心劫由%s变为%s" % [_heart(run.heart) + (" " if run.heart != 0 else ""), _heart(next)] if next != run.heart else "心劫不再偏移", Vector2(x + 30, 954), 20, Pal.UI, Pal.DIM, 440)
 	var m: ShaderMaterial = swirl.material
 	swirl.mouse_entered.connect(func(): create_tween().tween_method(Pal.uniform.bind(m, "gain"), m.get_shader_parameter("gain"), 1.7, 0.2))
 	swirl.mouse_exited.connect(func(): create_tween().tween_method(Pal.uniform.bind(m, "gain"), m.get_shader_parameter("gain"), 0.7, 0.3))
