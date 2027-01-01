@@ -19,8 +19,8 @@
 - `scripts/view/` 是画面：读事件流来演，不改规则。天平照 `duel.preview()` 摆，标尺、心劫、定印的预告照 `duel.forecast()` 写，所见就是落定的结果。
 - 随机只走 `core/seeded_rng.gd`。同种子加同操作，整局事件流必须逐条一致。
 - 数值在 `data/`，不写死在代码里。
-- 一局连审两桩案子。一桩案子的状态全在 `core/case_file.gd`（真相、真证、口供、当期、判决），两案共有的在 `core/case_run.gd`（牌组、心劫、神识、走到第几道门）。画面里 `run.file` 是眼下这一桩，`run.past` 是前案。
-- 一桩案子的真凶由 `core/truth.gd` 照案子的种子抽，整桩案子不变；后案抽的时候排除入狱的、必含漏网的。一局的种子只管发牌和次序。加案子只加一份 `data/case/*.json`（接在哪一案后面写 `then_id`），人物和痕迹共用 `people.json`。每种真相都必须推得出来：`tests/unit/test_case_run.gd` 会把所有真相和留痕的摆法过一遍，`tests/unit/test_record.gd` 会把每一篇判录拼一遍。
+- 一局连审两桩案子：前案从 `scripts/tables.gd` 的 `FRONTS` 里挑，后案固定。一桩案子的状态全在 `core/case_file.gd`（真相、真证、口供、当期、时辰、判决），两案共有的在 `core/case_run.gd`（牌组、心劫、神识、走到第几道门）。画面里 `run.file` 是眼下这一桩，`run.past` 是前案。
+- 一桩案子的真凶由 `core/truth.gd` 照案子的种子抽，整桩案子不变；后案抽的时候排除入狱的、必含漏网的。一局的种子只管发牌和次序。加旧案：写一份 `data/case/*.json`（接在哪一案后面写 `then_id`，自己的规矩写 `rule_id` 和 `brief`），再登记进 `FRONTS`；人物和痕迹共用 `people.json`。每种真相都必须推得出来：`tests/unit/test_case_run.gd` 会把所有真相和留痕的摆法过一遍，`tests/unit/test_record.gd` 会把每一篇判录拼一遍。
 
 ## 美术与排版（制作人定的规范）
 
@@ -39,6 +39,7 @@
 - 游戏里的规则文字用书面语：动词起句，一句一事，数字用阿拉伯数字。不用口语（“压翻”“想走随时走”），也不用生僻的文言。故事文字（案情、口供、结局）另有语气，不受此限。
 - 一个概念只用一个词，以 `data/guide/terms.json` 的词条为准。不许出现的写法列在 `data/rules/glossary.json`，闸二会拦。
 - 说明里的数字写成 `{hand_size}` 这样的占位，自动取调参表的值；颜色和粗体用 `[y]`阳、`[n]`阴、`[k]`关键词。
+- 新牌一张一张加，每张单独提交，规则、测试、强弱都核对过再加下一张；制作人在动作台的「试牌」里单独试手感。
 - 新机制先让玩家动手，再解释；一次只讲一件事。改了规则，序章、旧卷（`data/guide/casebook.json`）和词条要一起改：`tests/unit/test_guide.gd` 会照着序章打一遍，核对说的是不是真的；`tests/play/play.gd` 会把旧卷做一遍，包括故意做错。
 
 ## 和《禁武城》仓库不同的地方
@@ -51,7 +52,7 @@
 ```bash
 python3 tools/check_sizes.py && python3 tools/check_data.py && python3 tools/check_core_purity.py
 GODOT=godot bash tools/run_godot_tests.sh
-godot --headless --path . -s tests/play/play.gd -- yang     # 先打序章，再从封面自动玩到结局；加 skip 跳过序章，miss 前案漏一名，wrong 前案判错
+godot --headless --path . -s tests/play/play.gd -- yang     # 先打序章，再从封面自动玩到结局；加 skip 跳过序章，miss 前案漏一名，wrong 前案判错，case=tingyu 换一桩旧案
 godot --headless --path . -s tests/sim/runs.gd -- 20        # 整局胜率
 godot --headless --path . -s tests/sim/balance.gd -- 30     # 每种敌人的难度
 ```
