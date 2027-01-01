@@ -15,12 +15,14 @@
  {"title":"失控","focus":["form","gauge"],"at":[56,330],"text":"失控持续 {form_turns} 回合，倒向任意一侧均算倾覆。\n期间完成一次倾覆，即可恢复，心劫归零。"}]},
 {"id":"tip_reward","name":"牌组构筑","steps":[
  {"title":"牌组","focus":["row"],"at":[610,100],"text":"选中的牌收入牌组，此后每场对决均可抽到。\n牌组宜兼顾阴阳：一侧用于倾覆，另一侧用于归零。"}]},
-{"id":"tip_evidence","name":"证物牌","steps":[
- {"title":"证物","focus":["row"],"at":[640,100],"text":"证物也是牌，并附有独特效果。\n涉及「左侧」的效果，与置入卦槽的次序有关。"}]},
+{"id":"tip_evidence","name":"证物牌的用法","steps":[
+ {"title":"证物","focus":["row"],"at":[640,100],"text":"证物也是牌，并附有独特效果。\n「左侧紧邻」只看相连的一格，隔着空槽便不生效。\n此处所得仅用于对决，不能充作真证。"}]},
 {"id":"tip_desk","name":"勘案流程","steps":[
- {"title":"比对","focus":["evidence","suspects"],"at":[700,16],"text":"左侧为证物，右侧为人物与口供。\n寻找证物与人物之间的吻合或矛盾。"},
- {"title":"连线","focus":["brushes","evidence","suspects"],"at":[690,16],"text":"[y]红线[/y]与[n]银线[/n]各回答一个问题，各限一条。\n自证物拖动至人物，即可连线。"},
- {"title":"盖印","focus":["stamp"],"at":[1000,620],"text":"盖印后不可更改。\n指认正确：证物收入牌组，首领定印减少 2 枚。\n指认错误：心劫偏移 {wrong_heart}。"}]},
+ {"title":"比对","focus":["evidence","suspects"],"at":[640,868],"text":"左侧为证物，右侧为人物与口供。\n寻找证物与人物之间的吻合或矛盾。"},
+ {"title":"连线","focus":["brushes","evidence","suspects"],"at":[1180,838],"text":"[y]红线[/y]与[n]银线[/n]，各答一问，\n每问限连一条。\n自证物拖向人物，即可连线。"},
+ {"title":"盖印","focus":["stamp"],"at":[1000,620],"text":"指认无误，即成[k]真证[/k]：录入案卷，首领的定印减少 {truth_seals} 枚。\n指认有误，心劫加剧 {wrong_heart}；尚未解开的一问，可重连一次。"}]},
+{"id":"tip_scene","name":"勘案要领","steps":[
+ {"title":"现场","focus":["evidence","suspects","help"],"at":[640,850],"text":"证物与人物之中，各有一项与案情无关。\n停留于证物或画像，可放大细看；\n「指点」会提示比对的方向。"}]},
 {"id":"tip_verdict","name":"定案条件","steps":[
- {"title":"定案","focus":["truths"],"at":[720,300],"text":"指认须有对应的真证支撑。\n真证不足，即使姓名无误，仍为错案。"}]}
+ {"title":"定案","focus":["truths","state"],"at":[720,620],"text":"点选一人，下方即写明与之相关的真证是否足以定案。\n真证不足，即使姓名无误，仍为错案。"}]}
 ]}

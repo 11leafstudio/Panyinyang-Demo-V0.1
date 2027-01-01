@@ -67,7 +67,7 @@ func _flow() -> void:
 				return
 
 
-## 序章：几场教学对决，最后翻一页要诀。输了重打这一场，随时可以跳过。
+## 序章：三场教学对决，一桩旧卷，最后翻一页要诀。输了重打这一场，随时可以跳过。
 func prologue(next: String) -> void:
 	var lessons := Words.list("prologue")
 	var i := 0
@@ -77,9 +77,19 @@ func prologue(next: String) -> void:
 		if end is String: break
 		i += int(end)
 	set_heart(0)
-	if i == lessons.size(): await show_screen(RulesPanel.new(), {"page": "maxims", "close_word": next, "alone": true})
+	if i == lessons.size() and await old_case(): await show_screen(RulesPanel.new(), {"page": "maxims", "close_word": next})
 	taught = true
 	_save()
+
+
+## 旧卷：把勘案和定案从头到尾做一遍。做完返回 true，跳过返回 false。
+func old_case() -> bool:
+	var old = Tables.new_run(7, [], "res://data/guide/casebook.json")
+	if await show_screen(DeskScreen.new(), {"run": old, "puzzle_id": "ferry", "steps": old.doc.desk}) is String: return false
+	if await show_screen(VerdictScreen.new(), {"run": old, "steps": old.doc.verdict}) == "skip": return false
+	for id in ["tip_desk", "tip_verdict"]:
+		if not seen.has(id): learn(id)          # 学过了，正式办案时不再从头讲
+	return true
 
 
 func play_run() -> String:

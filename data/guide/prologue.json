@@ -20,9 +20,9 @@
    "ready":"落定后，[n]阴 3[/n] 将保留为余势；\n未出的牌弃置，下回合重新抽取 {hand_size} 张。"},
   {"turn":3,"title":"倾覆","focus":["push","hand","slots","gauge"],"at":[56,470],
    "goal":{"result":"overturn"},"play_ids":["abacus"],
-   "text":"余势[n]阴 3[/n] 与敌方施压[y]阳 1[/y] 相抵，\n剩余[n]阴 2[/n]。再补 3 点即可越线。",
+   "text":"余势[n]阴 3[/n] 与敌方施压[y]阳 1[/y] 相抵，\n剩余[n]阴 2[/n]。再补 3 点即可越线，\n卦槽不必放满。",
    "wrong":"[y]阳牌[/y]会抵消已有的余势。\n点击卦槽中的牌，即可收回。",
-   "ready":"落定，击破剩余的定印。","ready_focus":["settle","gauge","seals"]}
+   "ready":"一张牌已足够越线，空着的卦槽不影响结算。\n落定，击破剩余的定印。","ready_focus":["settle","gauge","seals"]}
  ]},
 {"id":"lesson_taiji","name":"其二·太极","foe_id":"talisman","heart":2,"show":["heart","taiji"],
  "foe":{"name":"符纸数据灵·残影","pol":-1,"seals":7,"limit":5,"push":[2,2,1],"quirk":""},

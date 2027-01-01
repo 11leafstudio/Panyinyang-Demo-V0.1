@@ -5,6 +5,7 @@ extends Control
 var color := Color(Pal.DIM, 0.5)
 var arm := 0.0                      ## 大于 0 画四个角标
 var gua := -1                       ## 0 到 7 画一个卦：从下往上，1 是阳爻
+var dot := false                    ## 连线的端点：一圈一点
 
 
 ## 一条分隔线，末端带个小环
@@ -24,6 +25,12 @@ static func trigram(parent: Node, rect: Rect2, bits: int, c := Color(Pal.DIM, 0.
 	return h
 
 
+static func pin(parent: Node, at: Vector2, c := Color(Pal.FROST, 0.9)) -> Hairline:
+	var h := _make(parent, Rect2(at, Vector2.ZERO), c)
+	h.dot = true
+	return h
+
+
 static func _make(parent: Node, rect: Rect2, c: Color) -> Hairline:
 	var h := Hairline.new()
 	h.position = rect.position
@@ -35,6 +42,11 @@ static func _make(parent: Node, rect: Rect2, c: Color) -> Hairline:
 
 
 func _draw() -> void:
+	if dot:
+		draw_circle(Vector2.ZERO, 11.0, Pal.INK)
+		draw_arc(Vector2.ZERO, 9.0, 0.0, TAU, 28, color, 2.0, true)
+		draw_circle(Vector2.ZERO, 3.5, color)
+		return
 	if gua >= 0: return draw_gua(self, Rect2(Vector2.ZERO, size), gua, color)
 	if arm > 0.0: return draw_corners(self, Rect2(Vector2.ZERO, size), arm, color)
 	draw_line(Vector2.ZERO, Vector2(size.x - 7, 0), color, 1.5, true)

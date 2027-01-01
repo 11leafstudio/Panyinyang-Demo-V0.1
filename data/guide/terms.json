@@ -1,6 +1,6 @@
 {"terms": [
 {"id":"term_goal","name":"目标","text":"击破敌方全部[k]定印[/k]，即可获胜。"},
-{"id":"term_turn","name":"回合","text":"敌方先行施压；随后置入至多 {slot_count} 张牌，按下「落定」结算。未出的牌弃置，下回合重新抽取 {hand_size} 张。"},
+{"id":"term_turn","name":"回合","text":"敌方先行施压；随后置入至多 {slot_count} 张牌，按下「落定」结算。卦槽不必放满，空槽不计重量。未出的牌弃置，下回合重新抽取 {hand_size} 张。"},
 {"id":"term_gauge","name":"倾覆线","text":"天平越过敌方对侧的倾覆线，即为倾覆；越过敌方一侧的倾覆线，则为失衡。"},
 {"id":"term_overturn","name":"倾覆","text":"天平越过敌方对侧的倾覆线。击破 {overturn_seals} 枚定印，超出 {overturn_extra} 点再破 1 枚；心劫向该侧偏移 {overturn_heart}。"},
 {"id":"term_taiji","name":"太极","text":"阴牌与阳牌均已打出，且天平归零。击破 {taiji_seals} 枚定印，心劫回落 {taiji_calm}。"},
@@ -14,5 +14,13 @@
 {"id":"term_seals","name":"定印","text":"相当于敌方的生命。全部击破即获胜。闪烁的定印，将在落定后被击破。"},
 {"id":"term_settle","name":"落定","text":"结算天平，结束本回合。未打出的牌进入弃牌堆，下回合重新抽取 {hand_size} 张。"},
 {"id":"term_next","name":"下回合施压","text":"按当前布局落定后，敌方在下一回合的施压。"},
-{"id":"term_slots","name":"卦槽","text":"每回合最多置入 {slot_count} 张牌，效果由左至右生效。点击槽中的牌即可收回。"}
+{"id":"term_slots","name":"卦槽","text":"每回合最多置入 {slot_count} 张牌，不必放满；一张不出，也可落定。效果由左至右生效，「紧邻」只看相连的一格。"},
+{"id":"term_desk","name":"勘案","text":"每处现场陈列三件证物、三名人物。[y]红线[/y]与[n]银线[/n]各答一问，各连一条；证物与人物之中，各有一项与案情无关。"},
+{"id":"term_clue","name":"线索","text":"藏于证物的记录、人物的口供与画像之中。彼此[k]吻合[/k]，或彼此[k]矛盾[/k]，即可连线。"},
+{"id":"term_stamp","name":"盖印","text":"盖印后逐线验证。尚未解开的一问，每处现场可重新连线一次。"},
+{"id":"term_wrong","name":"指认有误","text":"心劫加剧 {wrong_heart}：已偏向哪一侧，便继续向那一侧偏移；居中时，红线向阳，银线向阴。"},
+{"id":"term_truth","name":"真证","text":"指认无误，即成真证。本局每得一条，首领的定印减少 {truth_seals} 枚。"},
+{"id":"term_proof","name":"证物牌","text":"得出真证时，对应的证物收入牌组。自拾遗、秘库与当铺取得的证物只用于对决，不能充作真证。"},
+{"id":"term_verdict","name":"定案","text":"击败首领后，指认一人。与之相关的真证足以定案，方能了结此案；否则即为错案。"},
+{"id":"term_casebook","name":"案卷","text":"真证录入案卷，跨局保留。两处现场分处两门，一局只能择一。"}
 ]}

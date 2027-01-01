@@ -28,6 +28,6 @@ static func doc(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 
-static func new_run(seed_value: int, known: Array = []):
+static func new_run(seed_value: int, known: Array = [], case_path := "res://data/case/yuansheng.json"):
 	var cards := table("res://data/cards/cards.json")
-	return load("res://core/case_run.gd").new(seed_value, tuning(), cards, table("res://data/foes/foes.json"), doc("res://data/case/yuansheng.json"), start_deck(cards), known)
+	return load("res://core/case_run.gd").new(seed_value, tuning(), cards, table("res://data/foes/foes.json"), doc(case_path), start_deck(cards), known)

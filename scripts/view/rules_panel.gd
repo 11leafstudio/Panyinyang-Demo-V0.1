@@ -1,22 +1,22 @@
 class_name RulesPanel
 extends Screen
-## 规则与要诀。对决中随时能盖在上面翻看；序章打完时单独成一页，先看要诀。
+## 规则、探案与要诀。对决和勘案中随时能盖在上面翻看；序章打完时单独成一页，先看要诀。
 
 var page := "rules"
 var close_word := "返回对决"
-var alone := false                  ## 单独成页时铺自己的背景
 var body := Control.new()
 var tabs := {}
 
 
 func build() -> void:
 	z_index = 80
-	if alone: backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.95)
-	else: Pal.dark(plate, 0.99)
+	backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.95)
 	Hairline.corners(stage, Rect2(90, 120, 1740, 830), 40.0)
 	stage.add_child(body)
-	tabs["rules"] = Pal.button(stage, "规则", Rect2(690, 36, 260, 62), open.bind("rules"))
-	tabs["maxims"] = Pal.button(stage, "要诀", Rect2(970, 36, 260, 62), open.bind("maxims"))
+	var x := 540
+	for t in [["rules", "对决"], ["case", "探案"], ["maxims", "要诀"]]:
+		tabs[t[0]] = Pal.button(stage, t[1], Rect2(x, 36, 240, 62), open.bind(t[0]))
+		x += 300
 	Pal.button(stage, close_word, Rect2(790, 976, 340, 64), func(): done.emit(null))
 	open(page)
 
@@ -25,8 +25,10 @@ func open(p: String) -> void:
 	page = p
 	for k in tabs: tabs[k].mark(k == p)
 	for c in body.get_children(): c.queue_free()
-	if p == "rules": _rules()
-	else: _maxims()
+	match p:
+		"rules": _rules()
+		"case": _case()
+		"maxims": _maxims()
 
 
 func _rules() -> void:
@@ -59,6 +61,19 @@ func _entry(id: String, at: Vector2, gap: float, width: float) -> void:
 	var t := Words.find("terms", id)
 	Pal.label(body, t.name, at + Vector2(0, -3), 26, Pal.HEAD, {"term_yang": Pal.YANG_TEXT, "term_yin": Pal.YIN}.get(id, Pal.FROST))
 	Pal.rich(body, t.text, at + Vector2(gap, 0), 23, width)
+
+
+## 探案：左边是怎么查，右边是查到的东西有什么用
+func _case() -> void:
+	for side in [["查证", 160.0, ["term_desk", "term_clue", "term_stamp", "term_wrong"]], ["定案", 1010.0, ["term_truth", "term_proof", "term_verdict", "term_casebook"]]]:
+		Pal.label(body, side[0], Vector2(side[1], 156), 64, Pal.DISPLAY)
+		Hairline.rule(body, Vector2(side[1] + 150, 202), 590)
+		var y := 268.0
+		for id in side[2]:
+			var t := Words.find("terms", id)
+			Pal.label(body, t.name, Vector2(side[1], y), 30, Pal.HEAD)
+			Pal.rich(body, t.text, Vector2(side[1], y + 46), 24, 740)
+			y += 78.0 + Words.rows(t.text, 24, 740) * 42.0
 
 
 func _maxims() -> void:

@@ -16,7 +16,7 @@ func build() -> void:
 	var y := 370
 	for s in end.text:
 		Pal.label(stage, s, Vector2(400, y), 30, Pal.SERIF, Pal.FROST, 1120, HORIZONTAL_ALIGNMENT_CENTER)
-		y += 92
+		y += 34 + 44 * (s.count("\n") + 1)
 	var ways := "　".join(run.path.map(func(x): return "阳门" if x > 0 else "阴门"))
 	Pal.label(stage, "本局行迹：" + ways, Vector2(0, 690), 24, Pal.UI, Pal.DIM, 1920, HORIZONTAL_ALIGNMENT_CENTER)
 	Pal.label(stage, _hint(), Vector2(0, 734), 24, Pal.UI, Pal.DIM, 1920, HORIZONTAL_ALIGNMENT_CENTER)
@@ -28,8 +28,7 @@ func _hint() -> String:
 	if run.over == "end_lost":
 		var m := Words.find("maxims", "maxim_calm")
 		return "要诀 · %s　%s" % [m.name, Words.plain(m.text)]
-	var n := 0
-	for pz in run.doc.puzzles:
-		for a in pz.answers: n += int(run.has_truth(a.id))
-	if n == 4: return "四条真证均已集齐。"
-	return "真证 %d / 4，已归入案卷，下一局继续保留。另一侧的门后，尚有未勘察的现场。" % n
+	var n: int = run.truth_list(true).size()
+	var all: int = run.truth_list(false).size()
+	if n == all: return "全部真证均已集齐。"
+	return "真证 %d / %d%s。余下的线索，留待下一局查证。" % [n, all, "，已归入案卷" if n > 0 else ""]
