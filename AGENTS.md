@@ -20,7 +20,7 @@
 - 随机只走 `core/seeded_rng.gd`。同种子加同操作，整局事件流必须逐条一致。
 - 数值在 `data/`，不写死在代码里。
 - 一局连审两桩案子：前案从 `scripts/tables.gd` 的 `FRONTS` 里挑，后案固定。一桩案子的状态全在 `core/case_file.gd`（真相、真证、口供、当期、时辰、判决），两案共有的在 `core/case_run.gd`（牌组、心劫、神识、走到第几道门）。画面里 `run.file` 是眼下这一桩，`run.past` 是前案。
-- 一桩案子的真凶由 `core/truth.gd` 照案子的种子抽，整桩案子不变；后案抽的时候排除入狱的、必含漏网的。一局的种子只管发牌和次序。加旧案：写一份 `data/case/*.json`（接在哪一案后面写 `then_id`，自己的规矩写 `rule_id` 和 `brief`），再登记进 `FRONTS`；人物和痕迹共用 `people.json`。每种真相都必须推得出来：`tests/unit/test_case_run.gd` 会把所有真相和留痕的摆法过一遍，`tests/unit/test_record.gd` 会把每一篇判录拼一遍。
+- 一桩案子的真凶由 `core/truth.gd` 照案子的种子抽，整桩案子不变；后案抽的时候排除入狱的、必含漏网的。一局的种子只管发牌和次序。加旧案：写一份 `data/case/*.json`（接在哪一案后面写 `then_id`，自己的规矩写 `rule_id` 和 `brief`），再登记进 `FRONTS`；动手的可能是四个人的案子写 `crowd`，这时 `truth.yang_id` 空着，名字在 `truth.crowd_ids`，一律用 `file.culprits(pol)` 取；人物和痕迹共用 `people.json`。每种真相都必须推得出来：`tests/unit/test_case_run.gd` 会把所有真相和留痕的摆法过一遍，`tests/unit/test_record.gd` 会把每一篇判录拼一遍。
 
 ## 美术与排版（制作人定的规范）
 
@@ -52,7 +52,7 @@
 ```bash
 python3 tools/check_sizes.py && python3 tools/check_data.py && python3 tools/check_core_purity.py
 GODOT=godot bash tools/run_godot_tests.sh
-godot --headless --path . -s tests/play/play.gd -- yang     # 先打序章，再从封面自动玩到结局；加 skip 跳过序章，miss 前案漏一名，wrong 前案判错，case=tingyu 换一桩旧案
+godot --headless --path . -s tests/play/play.gd -- yang     # 先打序章，再从封面自动玩到结局；加 skip 跳过序章，both 两处现场都查，miss 前案漏一名，wrong 前案判错，case=tingyu、case=changqiao 换一桩旧案
 godot --headless --path . -s tests/sim/runs.gd -- 20        # 整局胜率
 godot --headless --path . -s tests/sim/balance.gd -- 30     # 每种敌人的难度
 ```
