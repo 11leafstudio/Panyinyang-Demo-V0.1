@@ -61,4 +61,4 @@
 
 ## 字体授权
 
-思源宋体、思源黑体、钟齐志莽行书、Chakra Petch、JetBrains Mono，都是 SIL OFL 1.1，授权书在 `assets/fonts/`。中文字体只留了常用字，按授权要求改了名字（YY Serif、YY Sans、YY Brush）。遇到缺字，用 `tools/art/fonts.py` 重新裁。
+思源宋体、朱雀仿宋、钟齐志莽行书、Chakra Petch、JetBrains Mono，都是 SIL OFL 1.1，授权书在 `assets/fonts/`。中文字体只留了常用字，按授权要求改了名字（YY Serif、YY Fang、YY Brush）。遇到缺字，用 `tools/art/fonts.py` 重新裁。

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c78oyk3gl0scp"
-path="res://.godot/imported/ChakraPetch-SemiBold.ttf-87a6da42122dc6ad3132f6ee6c79d8d9.fontdata"
+uid="uid://d3k6ece3nakfv"
+path="res://.godot/imported/YYFang.ttf-2174809e905202f649c4af8f5ab60480.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/ChakraPetch-SemiBold.ttf"
-dest_files=["res://.godot/imported/ChakraPetch-SemiBold.ttf-87a6da42122dc6ad3132f6ee6c79d8d9.fontdata"]
+source_file="res://assets/fonts/YYFang.ttf"
+dest_files=["res://.godot/imported/YYFang.ttf-2174809e905202f649c4af8f5ab60480.fontdata"]
 
 [params]
 
