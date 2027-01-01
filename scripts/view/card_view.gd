@@ -14,6 +14,7 @@ var line := 0.0                     ## 名字底下那道线的高度
 var words: Array = []
 var num: Label
 var drop: TextureRect
+var relic: TextureRect              ## 证物的图
 var small := false                  ## 躺在卦槽里：只留画和重量
 var home := Vector2.ZERO
 var home_turn := 0.0
@@ -39,7 +40,8 @@ static func make(card: Dictionary, can_drag := true) -> CardView:
 	# 招式是一整幅画，证物是一页纸。画和纸都垫在本节点的细线底下
 	if v.proof:
 		Pal.paper(v, Rect2(Vector2.ZERO, BOX), 7.0).show_behind_parent = true
-		Pal.pic(v, Pal.tex(card.art), Rect2(44, 40, 182, 176)).show_behind_parent = true
+		v.relic = Pal.pic(v, Pal.tex(card.art), Rect2(44, 40, 182, 176))
+		v.relic.show_behind_parent = true
 		Pal.ink(v, "seal_proof", Rect2(214, 18, 38, 38), Pal.SEAL)
 	else:
 		var art := Pal.pic(v, Pal.tex(card.art), Rect2(Vector2.ZERO, BOX), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
@@ -76,6 +78,7 @@ func brief(on: bool) -> void:
 	for w in words: w.visible = not on
 	num.scale = Vector2.ONE * (2.0 if on else 1.0)
 	drop.scale = num.scale
+	if relic: relic.position = Vector2(64, 172) if on else Vector2(44, 40)      # 给放大的重量让开
 	queue_redraw()
 
 
