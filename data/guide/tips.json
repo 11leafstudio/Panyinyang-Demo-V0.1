@@ -1,0 +1,26 @@
+{"tips": [
+{"id":"tip_doors","name":"阴阳双扉","steps":[
+ {"title":"双扉","focus":["left","right"],"at":[650,180],"text":"每段行程，择一门进入。\n门下标明此行内容，以及心劫的变化。"},
+ {"title":"择门","focus":["heart","left","right"],"at":[630,180],"text":"[y]阳门[/y]使心劫偏阳，[n]阴门[/n]使心劫偏阴。\n心劫偏向一侧时，选择另一侧的门可使其回落。"}]},
+{"id":"tip_tools","name":"对决辅助","steps":[
+ {"title":"预判","focus":["next"],"at":[1290,230],"text":"此处标明敌方下回合的施压，\n可据此决定是否积蓄余势。"},
+ {"title":"规则与指点","focus":["tools"],"at":[56,740],"text":"「规则」可随时查阅各项说明。\n「指点」会给出本回合的出牌建议。"}]},
+{"id":"tip_quirk","name":"敌方特性","steps":[
+ {"title":"特性","focus":["quirk"],"at":[1180,290],"text":"部分敌手带有特性，说明列于名号下方。\n出牌前，先确认其影响。"}]},
+{"id":"tip_boss","name":"首领特性","steps":[
+ {"title":"无常","focus":["quirk","gauge"],"at":[1040,290],"text":"每次破印，无常的施压方向随即反转，\n倾覆线也随之换至另一侧。"}]},
+{"id":"tip_heart","name":"心劫偏高","steps":[
+ {"title":"心劫偏高","focus":["heart","spirit"],"at":[56,256],"text":"再向同一侧倾覆，即会触发失控。\n可改用[k]太极[/k]使心劫回落，\n或将失控留作最后一击。"}]},
+{"id":"tip_form","name":"失控期间","steps":[
+ {"title":"失控","focus":["form","gauge"],"at":[56,330],"text":"失控持续 {form_turns} 回合，倒向任意一侧均算倾覆。\n期间完成一次倾覆，即可恢复，心劫归零。"}]},
+{"id":"tip_reward","name":"牌组构筑","steps":[
+ {"title":"牌组","focus":["row"],"at":[610,100],"text":"选中的牌收入牌组，此后每场对决均可抽到。\n牌组宜兼顾阴阳：一侧用于倾覆，另一侧用于归零。"}]},
+{"id":"tip_evidence","name":"证物牌","steps":[
+ {"title":"证物","focus":["row"],"at":[640,100],"text":"证物也是牌，并附有独特效果。\n涉及「左侧」的效果，与置入卦槽的次序有关。"}]},
+{"id":"tip_desk","name":"勘案流程","steps":[
+ {"title":"比对","focus":["evidence","suspects"],"at":[700,16],"text":"左侧为证物，右侧为人物与口供。\n寻找证物与人物之间的吻合或矛盾。"},
+ {"title":"连线","focus":["brushes","evidence","suspects"],"at":[690,16],"text":"[y]红线[/y]与[n]银线[/n]各回答一个问题，各限一条。\n自证物拖动至人物，即可连线。"},
+ {"title":"盖印","focus":["stamp"],"at":[1000,620],"text":"盖印后不可更改。\n指认正确：证物收入牌组，首领定印减少 2 枚。\n指认错误：心劫偏移 {wrong_heart}。"}]},
+{"id":"tip_verdict","name":"定案条件","steps":[
+ {"title":"定案","focus":["truths"],"at":[720,300],"text":"指认须有对应的真证支撑。\n真证不足，即使姓名无误，仍为错案。"}]}
+]}

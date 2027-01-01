@@ -1,14 +1,21 @@
 class_name DuelScreen
 extends Screen
-## 天平博弈台。规则全在 core/duel.gd；这里只负责摆牌，再照事件流把结果演出来。
+## 天平对决。规则全在 core/duel.gd；这里只负责摆牌，再照事件流把结果演出来。
+## 左上是自己，右上是敌方，正上方的标尺写着本回合的目标。
+## 传了 lesson 就是序章的教学对决，由 Lesson 一步步带着打。
 
+const Advisor := preload("res://core/advisor.gd")
 const SLOT_POS := [Vector2(794, 742), Vector2(960, 742), Vector2(1126, 742)]
 const PIVOT := Vector2(960, 272)
 const FORM_ART := {0: "hero_calm", 1: "hero_yang", -1: "hero_yin"}
 const FORM_NAME := {1: "走火入魔", -1: "冰心化傀"}
+const FORM_TEXT := {1: "阳牌重量翻倍，阴牌封锁", -1: "敌方停止施压，阴牌重量 +1，阳牌封锁"}
+const IDLE := 20.0                 ## 多久没出牌，“指点”就亮一亮
 
 var run
-var foe_id: String
+var foe_id := ""
+var lesson := {}
+var coach: Lesson
 var d                              ## core/duel.gd
 var cursor := 0
 var busy := true
@@ -17,67 +24,110 @@ var auto: Callable                 ## 自动测试用：替玩家出牌
 var hero: Actor
 var foe: Actor
 var beam: BalanceScale
+var gauge := TiltGauge.new()
+var outcome: RichTextLabel
+var tilt_num: Label
 var hand_box := Control.new()
 var cards: Array = []
 var slot_cards: Array = [null, null, null]
 var slot_pics: Array = []
-var heart_bar: HeartBar
-var tilt_num: Label
-var verdict: Label
-var yang_num: Label
-var yin_num: Label
-var seal_row := Control.new()
-var spirit_row: Label
-var foe_side: Label
+var heart_bar := HeartBar.new()
+var spirit_row: SpiritRow
 var form_note: Label
+var foe_side: Label
+var next_push: Label
+var quirk: RichTextLabel
+var seal_row := Control.new()
+var seal_pics: Array = []
 var settle_btn: TextureButton
-var settle_label: Label
-var tip: Label
+var tools := Control.new()
+var tip_btn: Button
+var advice := Control.new()
+var hint: Array = []               ## “指点”推荐的牌
+var idle := Timer.new()
 var shown_pol := 1
+var shown_seals := 0
+var _mark_tw: Tween
 
 
 func build() -> void:
 	var boss := foe_id == "wuchang"
 	backdrop(load("res://assets/03_Stages_and_Scenes/%s.webp" % ("observatory" if boss else "stage_bridge")), 0.55 if boss else 0.18, true)
 	cursor = run.log.size()
-	d = run.start_duel(foe_id)
+	d = run.start_duel(foe_id) if lesson.is_empty() else run.start_lesson(lesson)
 	shown_pol = d.pol
-
 	var f: Dictionary = d.foe
 	hero = _actor(FORM_ART[0], Vector2(300, 862), 590, 1, 1, 0)
 	foe = _actor(f.art, Vector2(1612, 862), f.height, -1, d.pol, f.lift)
+	_build_table()
+	_build_self()
+	_build_foe(f)
+	_sync_status(d.spirit if d.form == 0 else d.spirit + 1)
+	if not lesson.is_empty():
+		coach = Lesson.new(lesson, self)
+		hush = true
+		tools.visible = false
+		next_push.visible = false
+		for x in [heart_bar, spirit_row]: x.visible = lesson.show.has("heart")
+		gauge.taiji = lesson.show.has("taiji")
+
+	hero.enter()
+	await foe.enter()
+	if coach: await banner(lesson.name, Pal.FROST, 0.5, "序章")
+	await _play()
+
+
+func _actor(art: String, pos: Vector2, h: float, facing: int, pol: int, lift: float) -> Actor:
+	var a: Actor = preload("res://scenes/actor.tscn").instantiate()
+	a.position = pos
+	stage.add_child(a)
+	a.setup(load("res://assets/02_Characters_and_Enemies/%s.webp" % art), h, facing, pol, lift)
+	return a
+
+
+func _build_self() -> void:
+	Pal.rim(Pal.label(stage, "织墨行者", Vector2(52, 28), 34, Pal.DISPLAY))
+	spirit_row = SpiritRow.make(stage, Vector2(52, 78))
+	heart_bar.position = Vector2(44, 148)
+	stage.add_child(heart_bar)
+	heart_bar.show_value(d.heart, false)
+	form_note = Pal.label(stage, "", Vector2(52, 232), 22, Pal.UI, Pal.DIM, 440)
+	Pal.rim(form_note)
+	Term.over(self, Rect2(44, 74, 300, 36), "term_spirit")
+	Term.over(self, Rect2(44, 114, 470, 110), "term_heart")
+
+
+func _build_foe(f: Dictionary) -> void:
+	Pal.rim(Pal.label(stage, f.name, Vector2(1368, 28), 34, Pal.DISPLAY, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT))
+	foe_side = Pal.label(stage, "", Vector2(1368, 78), 25, Pal.BOLD, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
+	var total := int(f.seals)
+	seal_row.position = Vector2(1868 - total * 38, 120)
+	stage.add_child(seal_row)
+	Pal.rim(Pal.label(seal_row, "定印", Vector2(-66, 3), 25, Pal.BOLD))
+	for i in total: seal_pics.append(Pal.pic(seal_row, Pal.tex("seal_red"), Rect2(i * 38, 0, 38, 38)))
+	_seals(d.seals)
+	next_push = Pal.label(stage, "", Vector2(1368, 168), 23, Pal.BOLD, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
+	quirk = Pal.rich(stage, "[right]%s[/right]" % f.text, Vector2(1368, 206), 22, 500)
+	quirk.visible = f.quirk != ""
+	for l in [foe_side, next_push, quirk]: Pal.rim(l)
+	Term.over(self, Rect2(1868 - total * 38 - 70, 116, total * 38 + 70, 44), "term_seals")
+	Term.over(self, Rect2(1630, 164, 240, 34), "term_next")
+
+
+func _build_table() -> void:
 	beam = preload("res://scenes/balance_scale.tscn").instantiate()
 	beam.position = PIVOT
 	beam.scale = Vector2.ONE * 1.12
 	stage.add_child(beam)
-
-	heart_bar = HeartBar.new()
-	heart_bar.position = Vector2(560, 18)
-	stage.add_child(heart_bar)
-	heart_bar.show_value(d.heart, false)
-
-	# 左上：自己
-	Pal.rim(Pal.label(stage, "织墨行者", Vector2(52, 34), 34, Pal.DISPLAY))
-	spirit_row = Pal.label(stage, "", Vector2(52, 82), 26, Pal.BOLD)
-	form_note = Pal.label(stage, "", Vector2(52, 122), 22, Pal.UI, Pal.DIM, 400)
-	# 右上：对手
-	Pal.rim(Pal.label(stage, f.name, Vector2(1368, 34), 34, Pal.DISPLAY, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT))
-	foe_side = Pal.label(stage, "", Vector2(1368, 82), 22, Pal.BOLD, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT)
-	seal_row.position = Vector2(1868, 122)
-	stage.add_child(seal_row)
-	Pal.rim(Pal.label(stage, f.text, Vector2(1368, 172), 22, Pal.UI, Pal.FROST, 500, HORIZONTAL_ALIGNMENT_RIGHT))
-	for l in [spirit_row, form_note, foe_side]: Pal.rim(l)
-	_seals(d.seals)
-
-	tilt_num = Pal.label(stage, "0", Vector2(860, 352), 62, Pal.NUM, Pal.FROST, 200, HORIZONTAL_ALIGNMENT_CENTER)
-	tilt_num.add_theme_color_override("font_outline_color", Pal.INK)
-	tilt_num.add_theme_constant_override("outline_size", 22)
+	gauge.limit = d.limit()
+	gauge.position = Vector2(500, 14)
+	stage.add_child(gauge)
+	Term.over(self, Rect2(500, 14, TiltGauge.W, TiltGauge.H), "term_gauge")
+	outcome = Pal.rich(stage, "", Vector2(500, 122), 27, TiltGauge.W)
+	tilt_num = Pal.label(stage, "0", Vector2(860, 358), 50, Pal.NUM, Pal.FROST, 200, HORIZONTAL_ALIGNMENT_CENTER)
 	tilt_num.z_index = 5
-	yang_num = _pan_label(Vector2(470, 218), 1)
-	yin_num = _pan_label(Vector2(1250, 218), -1)
-	verdict = Pal.label(stage, "", Vector2(510, 124), 26, Pal.BOLD, Pal.FROST, 900, HORIZONTAL_ALIGNMENT_CENTER)
-	verdict.add_theme_color_override("font_outline_color", Pal.INK)
-	verdict.add_theme_constant_override("outline_size", 14)
+	for p in [1, -1]: Pal.rim(Pal.label(stage, Pal.side_name(p), Vector2(960 - p * 372 - 50, 224), 42, Pal.DISPLAY, Pal.side(p), 100, HORIZONTAL_ALIGNMENT_CENTER), 14)
+	for l in [outcome, tilt_num]: Pal.rim(l, 16)
 
 	for i in 3:
 		var s := Pal.pic(stage, Pal.tex("slot"), Rect2(SLOT_POS[i] - Vector2(70, 70), Vector2(140, 140)))
@@ -98,31 +148,16 @@ func build() -> void:
 	settle_btn.mouse_entered.connect(func(): if not busy: create_tween().tween_property(settle_btn, "scale", Vector2.ONE * 1.08, 0.12))
 	settle_btn.mouse_exited.connect(func(): create_tween().tween_property(settle_btn, "scale", Vector2.ONE, 0.12))
 	stage.add_child(settle_btn)
-	settle_label = Pal.label(settle_btn, "落定", Vector2(0, 55), 46, Pal.DISPLAY, Pal.FROST, 172, HORIZONTAL_ALIGNMENT_CENTER)
-	settle_label.add_theme_color_override("font_outline_color", Pal.INK)
-	settle_label.add_theme_constant_override("outline_size", 16)
-	tip = Pal.label(stage, "", Vector2(52, 900), 24, Pal.UI, Pal.FROST, 380)
-	Pal.rim(tip)
-	_sync_status(d.spirit if d.form == 0 else d.spirit + 1)
+	Term.tie(self, settle_btn, "term_settle")
+	Pal.rim(Pal.label(settle_btn, "落定", Vector2(0, 55), 46, Pal.DISPLAY, Pal.FROST, 172, HORIZONTAL_ALIGNMENT_CENTER), 16)
 
-	hero.enter()
-	await foe.enter()
-	await _play()
-
-
-func _actor(art: String, pos: Vector2, h: float, facing: int, pol: int, lift: float) -> Actor:
-	var a: Actor = preload("res://scenes/actor.tscn").instantiate()
-	a.position = pos
-	stage.add_child(a)
-	a.setup(load("res://assets/02_Characters_and_Enemies/%s.webp" % art), h, facing, pol, lift)
-	return a
-
-
-func _pan_label(pos: Vector2, p: int) -> Label:
-	var l := Pal.label(stage, "", pos, 40, Pal.NUM, Pal.side(p), 200, HORIZONTAL_ALIGNMENT_CENTER)
-	l.add_theme_color_override("font_outline_color", Pal.INK)
-	l.add_theme_constant_override("outline_size", 14)
-	return l
+	stage.add_child(tools)
+	Pal.button(tools, "规则", Rect2(48, 988, 160, 60), _open_rules)
+	tip_btn = Pal.button(tools, "指点", Rect2(222, 988, 160, 60), advise)
+	stage.add_child(advice)
+	idle.one_shot = true
+	idle.timeout.connect(_remind)
+	add_child(idle)
 
 
 # ---------- 手牌与卦槽 ----------
@@ -154,8 +189,8 @@ func _fan() -> void:
 	var gap := minf(196.0, 980.0 / maxi(n, 1))
 	for i in n:
 		var x := i - (n - 1) / 2.0
-		cards[i].rest_scale = 0.76
-		cards[i].place_at(Vector2(960 + x * gap - 135, 786 + absf(x) * absf(x) * 5), x * 0.025)
+		cards[i].rest_scale = 0.7
+		cards[i].place_at(Vector2(960 + x * gap - 135, 762 + absf(x) * absf(x) * 5), x * 0.025)
 		cards[i].lock(not d.can_place(cards[i].id))
 		hand_box.move_child(cards[i], i)
 
@@ -181,6 +216,7 @@ func _place(v: CardView, slot: int) -> bool:
 		return false
 	cards.erase(v)
 	slot_cards[slot] = v
+	v.glow(false)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.rest_scale = 0.3
 	v.z_index = 2
@@ -192,7 +228,7 @@ func _place(v: CardView, slot: int) -> bool:
 	return true
 
 
-## 点槽里的筹：面具先翻面，再点收回；别的直接收回。
+## 点槽里的牌：面具先翻面，再点收回；别的直接收回。
 func _slot_click(i: int) -> void:
 	if busy or slot_cards[i] == null: return
 	if not d.slots[i].flip and d.flip(i):
@@ -214,69 +250,152 @@ func _slot_click(i: int) -> void:
 	_update()
 
 
-## 天平、读数、预告全都照 preview() 摆：看到的就是落定的结果。
+## 天平照 preview() 摆，标尺、心劫和定印照 forecast() 预告：看到的就是落定的结果。
 func _update() -> void:
 	var v: Dictionary = d.preview()
+	var f: Dictionary = d.forecast()
 	var chips: Array = []
-	if v.push != 0: chips.append({"p": signi(v.push), "w": absi(v.push), "foe": true})
+	if d.carry != 0: chips.append({"p": signi(d.carry), "w": absi(d.carry), "tag": "余势"})
+	if v.push != 0: chips.append({"p": signi(v.push), "w": absi(v.push), "tag": "敌"})
 	for c in v.chips:
-		if c != null: chips.append({"p": c.p, "w": c.w, "foe": false})
+		if c != null and c.p != 0: chips.append({"p": c.p, "w": c.w, "tag": ""})
 	beam.fill(chips)
 	beam.lean_to(v.tilt / float(d.limit()))
-	_numbers(v.tilt)
-	var sum := {1: 0, -1: 0}
-	for c in chips:
-		if c.p != 0: sum[c.p] += c.w
-	yang_num.text = "阳 %d" % sum[1]
-	yin_num.text = "阴 %d" % sum[-1]
-	for i in 3:
-		slot_pics[i].modulate = Color(0.35, 0.35, 0.4) if i == d.jammed else Color.WHITE
-	var need := "　余势 %s" % _signed(d.carry) if d.carry != 0 else ""
-	match v.result:
-		"overturn": _verdict("落定即倾覆", Pal.side(signi(v.tilt)))
-		"taiji": _verdict("落定即太极反噬", Pal.FROST)
-		"struck": _verdict("当心：会被它压翻", Pal.YANG_TEXT)
-		_:
-			if d.form != 0: _verdict("往哪边压到 %d 都算倾覆%s" % [d.limit(), need], Pal.side(d.form))
-			else: _verdict("压到%s %d 倾覆它；阴阳都出且归零，太极反噬%s" % [Pal.side_name(-d.pol), d.limit(), need], Pal.FROST)
+	tilt_num.text = TiltGauge.amount(v.tilt)
+	tilt_num.add_theme_color_override("font_color", Pal.side(signi(v.tilt)))
+	for i in 3: slot_pics[i].modulate = Color(0.35, 0.35, 0.4) if i == d.jammed else Color.WHITE
+	gauge.pol = d.pol
+	gauge.form = d.form
+	gauge.show_tilt(d.carry + d.push, v.tilt, v.result)
+	heart_bar.show_next(f.heart)
+	_mark(f.broken)
+	next_push.text = "" if f.over != "" else "下回合施压　%s" % TiltGauge.amount(f.push)
+	next_push.add_theme_color_override("font_color", Pal.side(signi(f.push)))
+	outcome.text = Words.fill("[center]%s[/center]" % _outcome(f))
+	glow(hint)
+	idle.start(IDLE)
+	if coach: coach.refresh()
 
 
-func _verdict(text: String, color: Color) -> void:
-	verdict.text = text
-	verdict.add_theme_color_override("font_color", color)
+## 标尺下面那行字：照现在的布局落定，会怎样。
+func _outcome(f: Dictionary) -> String:
+	if f.over == "lose": return "[y]神识已尽，此时落定即告落败[/y]"
+	var heart := ""
+	if f.form != 0 and d.form == 0: heart = "　触发" + Words.tone(f.form, FORM_NAME[f.form])
+	elif d.form != 0 and f.form == 0: heart = "　失控解除"
+	elif f.heart != d.heart and heart_bar.visible: heart = "　心劫至 " + Words.amount(f.heart)
+	match f.result:
+		"overturn": return Words.tone(signi(f.tilt), "[k]倾覆[/k]") + ("　破尽定印，获胜" if f.over == "win" else "　破 %d 印%s" % [f.broken, heart])
+		"taiji": return "[k]太极[/k]" + ("　破尽定印，获胜" if f.over == "win" else "　破 %d 印%s" % [f.broken, heart])
+		"struck": return Words.tone(signi(f.tilt), "[k]失衡[/k]") + heart
+	if f.tilt == 0 and gauge.taiji and d.slots.any(func(x): return x != null): return "天平归零，须阴牌与阳牌齐出，方成太极" + heart
+	return "距倾覆尚差 [k]%d[/k]%s" % [d.limit() - absi(f.tilt) if d.form != 0 else d.limit() + d.pol * f.tilt, heart]
 
 
-func _signed(n: int) -> String:
-	return "0" if n == 0 else "%s %d" % [Pal.side_name(signi(n)), absi(n)]
-
-
-func _numbers(tilt: int) -> void:
-	tilt_num.text = str(absi(tilt))
-	tilt_num.add_theme_color_override("font_color", Pal.side(signi(tilt)))
-
+# ---------- 左右两边的状态 ----------
 
 func _seals(n: int) -> void:
-	for c in seal_row.get_children(): c.queue_free()
-	for i in n:
-		Pal.pic(seal_row, Pal.tex("seal_red"), Rect2(-(i + 1) * 40, 0, 38, 38))
+	shown_seals = n
+	_mark(0)
+
+
+## 照现在落定会破掉的定印，提前闪给玩家看。
+func _mark(k: int) -> void:
+	if _mark_tw: _mark_tw.kill()
+	for i in seal_pics.size(): seal_pics[i].modulate = Color.WHITE if i < shown_seals else Color(0.4, 0.4, 0.48, 0.7)
+	if k <= 0: return
+	_mark_tw = create_tween().set_loops()
+	for c in [Color(2.2, 1.7, 1.5), Color(0.5, 0.36, 0.38)]:
+		_mark_tw.tween_interval(0.01)
+		for i in range(maxi(0, shown_seals - k), shown_seals): _mark_tw.parallel().tween_property(seal_pics[i], "modulate", c, 0.38)
 
 
 func _sync_status(spirit: int) -> void:
-	spirit_row.text = "神识 " + "◆".repeat(spirit) + "◇".repeat(maxi(0, int(run.t.spirit) - spirit))
-	foe_side.text = "站%s　承重 %d" % [Pal.side_name(shown_pol), d.limit()]
+	spirit_row.show_left(spirit, int(run.t.spirit))
+	foe_side.text = "向%s侧施压" % Pal.side_name(shown_pol)
 	foe_side.add_theme_color_override("font_color", Pal.side(shown_pol))
-	match d.form:
-		1: form_note.text = "走火入魔：阳筹翻倍，出不了阴筹。还剩 %d 回合" % d.form_left
-		-1: form_note.text = "冰心化傀：阴筹加 1，敌方被冻住，出不了阳筹。还剩 %d 回合" % d.form_left
-		_: form_note.text = ""
+	form_note.text = "" if d.form == 0 else "%s · 剩余 %d 回合\n%s" % [FORM_NAME[d.form], d.form_left, FORM_TEXT[d.form]]
 	form_note.add_theme_color_override("font_color", Pal.side(d.form))
+
+
+# ---------- 规则、指点、引导 ----------
+
+func _open_rules() -> void:
+	var p := RulesPanel.new()
+	p.main = main
+	add_child(p)
+	await p.done
+	p.queue_free()
+
+
+## 推演所有摆法，给出最稳妥的一手，并亮出对应的牌。
+func advise() -> void:
+	if busy: return
+	var b: Dictionary = Advisor.best(d)
+	_clear_advice()
+	hint = b.plan.map(func(x): return x[0])
+	glow(hint)
+	var text := Advice.text(d, b)
+	var y := 890.0 - Words.rows(text, 22, 364) * 36.0
+	Pal.panel(advice, "panel_dialog", Rect2(40, y, 420, 976 - y), 56, 0.56)
+	Pal.label(advice, "指点", Vector2(70, y + 18), 28, Pal.DISPLAY)
+	Pal.rich(advice, text, Vector2(70, y + 62), 22, 364)
+
+
+func _clear_advice() -> void:
+	hint = []
+	for c in advice.get_children(): c.queue_free()
+	glow([])
+
+
+## 亮出手里的这几张。已经置入卦槽的不再亮。
+func glow(ids: Array) -> void:
+	var left := ids.duplicate()
+	for x in d.slots:
+		if x != null: left.erase(x.id)
+	for c in cards:
+		c.glow(left.has(c.id))
+		left.erase(c.id)
+
+
+func _remind() -> void:
+	if busy or coach: return
+	var tw := create_tween().set_loops(3)
+	tw.tween_property(tip_btn, "modulate", Color(1.9, 1.9, 1.9), 0.4)
+	tw.tween_property(tip_btn, "modulate", Color.WHITE, 0.4)
+
+
+func _spots() -> Dictionary:
+	var left := 960.0
+	for c in cards: left = minf(left, c.home.x)
+	return {
+		"foe": Rect2(foe.home.x - foe.tall * 0.36, 850 - foe.tall - foe.lift, foe.tall * 0.72, foe.tall + foe.lift + 30),
+		"push": beam.pan_rect(shown_pol, d.preview().tilt / float(d.limit())),
+		"goal": gauge.zone(-d.pol), "gauge": Rect2(500, 14, TiltGauge.W, 152),
+		"seals": Rect2(seal_row.position + Vector2(-78, -8), Vector2(1868 - seal_row.position.x + 90, 54)),
+		"hand": Rect2(left - 6, 662, (960 - left) * 2 + 12, 440), "slots": Rect2(708, 662, 504, 160),
+		"heart": Rect2(36, 106, 486, 124), "spirit": Rect2(36, 70, 330, 44), "form": Rect2(36, 224, 470, 76),
+		"settle": Rect2(1576, 880, 196, 196), "next": Rect2(1620, 160, 258, 44),
+		"quirk": Rect2(1360, 198, 520, 74), "tools": Rect2(38, 976, 356, 84)}
+
+
+## 正式一局里第一次遇到的东西，各讲一次。
+func _first_sights() -> void:
+	await teach("tip_tools")
+	if d.foe.quirk == "swap": await teach("tip_boss")
+	elif d.foe.quirk != "": await teach("tip_quirk")
+	if d.form != 0: await teach("tip_form")
+	elif absi(d.heart) >= 4: await teach("tip_heart")
 
 
 # ---------- 照事件流演 ----------
 
 func settle() -> void:
 	if busy: return
+	if coach and not coach.ready: return coach.nudge()
 	busy = true
+	_clear_advice()
+	if coach: coach.settled()
 	settle_btn.scale = Vector2.ONE * 1.3
 	create_tween().tween_property(settle_btn, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	d.settle()
@@ -315,7 +434,7 @@ func _play() -> void:
 			"form":
 				main.set_heart(p.form * 6)
 				heart_bar.show_value(p.form * 6)
-				banner(FORM_NAME[p.form], Pal.side(p.form), 0.7)
+				banner(FORM_NAME[p.form], Pal.side(p.form), 1.0, FORM_TEXT[p.form])
 				vfx("burst", hero.position + Vector2(0, -300), 760, 0.0, Pal.side(p.form) * 1.5, 0.6)
 				_sync_status(d.spirit)
 				await hero.transform_to(load("res://assets/02_Characters_and_Enemies/%s.webp" % FORM_ART[p.form]), p.form)
@@ -330,11 +449,14 @@ func _play() -> void:
 					foe.press()
 					beam.drop(signi(p.push))
 				_deal()
-				_tips(p.turn)
 				await wait(0.3)
 			"duel_end": await _finish(p.win)
-	busy = d.over != ""
-	if not busy and auto.is_valid(): auto.call_deferred(self)
+	if d.over != "": return
+	if coach: await coach.begin(d.turn)
+	else: await _first_sights()
+	busy = false
+	_update()
+	if auto.is_valid(): auto.call_deferred(self)
 
 
 func _show_break(p: Dictionary, side: int) -> void:
@@ -345,14 +467,14 @@ func _show_break(p: Dictionary, side: int) -> void:
 		await hero.struck
 		vfx("slash" if side > 0 else "crescent", at + Vector2(-30, 0), 760, 0.1 if side > 0 else -0.25)
 		vfx("burst", at, 560, 0.4, Pal.side(side) * 1.4, 0.5)
-		banner("倾覆", Pal.side(side), 0.45)
+		banner("倾覆", Pal.side(side), 0.5, "击破 %d 枚定印" % p.count)
 		foe.hit(1.2)
 		shake(20)
 	else:
 		hero.cast()
 		await hero.struck
 		vfx("array", PIVOT + Vector2(0, 170), 900, 0.0, Color(1.4, 1.4, 1.4), 0.8)
-		banner("太极", Pal.FROST, 0.4)
+		banner("太极", Pal.FROST, 0.5, "击破 %d 枚定印" % p.count)
 		await wait(0.18)
 		vfx("crescent", at, 560, -0.2)
 		vfx("slash", at, 560, 0.2)
@@ -368,7 +490,7 @@ func _show_struck(pol: int) -> void:
 	vfx("slash" if pol > 0 else "crescent", at, 700, PI)
 	hero.hit(1.2)
 	shake(20)
-	banner("压翻", Pal.side(pol), 0.35)
+	banner("失衡", Pal.side(pol), 0.45, "心劫向%s偏移 %d" % [Pal.side_name(pol), int(run.t.struck_heart)])
 	await wait(0.7)
 
 
@@ -384,13 +506,3 @@ func _finish(win: bool) -> void:
 	await wait(0.5)
 	run.end_duel()
 	done.emit(win)
-
-
-## 第一场教三句话，之后不再出现。
-func _tips(turn: int) -> void:
-	tip.text = ""
-	if run.path.size() > 1 or foe_id == "wuchang": return
-	match turn:
-		1: tip.text = "敌方先往一边压。把牌拖进卦槽，或点一下，天平会马上动给你看。"
-		2: tip.text = "两条路：往反方向一口气压翻它；或者阴阳都出，让天平正好归零。"
-		3: tip.text = "倾覆破印多，但心劫会往那边偏；太极破印少，能把心劫拉回来。"

@@ -1,15 +1,15 @@
 {"values": [
-{"id":"hand_size","name":"手牌上限","value":5},
-{"id":"slot_count","name":"八卦槽数量","value":3},
-{"id":"heart_max","name":"心劫到多少会入魔或化傀","value":6},
-{"id":"spirit","name":"神识（失手几次算输）","value":3},
-{"id":"form_turns","name":"入魔或化傀撑几回合","value":2},
-{"id":"overturn_seals","name":"倾覆破几印","value":3},
-{"id":"overturn_extra","name":"压过头多少再多破 1 印","value":3},
-{"id":"overturn_heart","name":"倾覆后心劫偏多少","value":2},
-{"id":"taiji_seals","name":"太极反噬破几印","value":1},
-{"id":"taiji_calm","name":"太极反噬让心劫回多少","value":1},
-{"id":"struck_heart","name":"被压翻时心劫偏多少","value":3},
-{"id":"door_heart","name":"过一道门心劫偏多少","value":1},
-{"id":"wrong_heart","name":"连错一条线心劫偏多少","value":2}
+{"id":"hand_size","name":"每回合手牌数","value":5},
+{"id":"slot_count","name":"卦槽数量","value":3},
+{"id":"heart_max","name":"心劫到几进入失控","value":6},
+{"id":"spirit","name":"神识（可承受的失控次数）","value":3},
+{"id":"form_turns","name":"失控持续几回合","value":2},
+{"id":"overturn_seals","name":"倾覆击破几枚定印","value":3},
+{"id":"overturn_extra","name":"超出倾覆线几点，额外击破 1 枚","value":3},
+{"id":"overturn_heart","name":"倾覆后心劫偏移几格","value":2},
+{"id":"taiji_seals","name":"太极击破几枚定印","value":1},
+{"id":"taiji_calm","name":"太极后心劫回落几格","value":1},
+{"id":"struck_heart","name":"失衡后心劫偏移几格","value":3},
+{"id":"door_heart","name":"过一道门心劫偏移几格","value":1},
+{"id":"wrong_heart","name":"指认错误一次心劫偏移几格","value":2}
 ]}

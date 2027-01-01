@@ -1,0 +1,69 @@
+class_name RulesPanel
+extends Screen
+## 规则与要诀。对决中随时能盖在上面翻看；序章打完时单独成一页，先看要诀。
+
+var page := "rules"
+var close_word := "返回对决"
+var alone := false                  ## 单独成页时铺自己的背景
+var body := Control.new()
+var tabs := {}
+
+
+func build() -> void:
+	z_index = 80
+	if alone: backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.72)
+	else: Pal.dark(plate, 0.88)
+	Pal.panel(stage, "panel_dialog", Rect2(90, 120, 1740, 830), 70, 1.0)
+	stage.add_child(body)
+	tabs["rules"] = Pal.button(stage, "规则", Rect2(690, 36, 260, 62), open.bind("rules"))
+	tabs["maxims"] = Pal.button(stage, "要诀", Rect2(970, 36, 260, 62), open.bind("maxims"))
+	Pal.button(stage, close_word, Rect2(790, 976, 340, 64), func(): done.emit(null))
+	open(page)
+
+
+func open(p: String) -> void:
+	page = p
+	for k in tabs: tabs[k].modulate = Color.WHITE if k == p else Color(0.55, 0.55, 0.6)
+	for c in body.get_children(): c.queue_free()
+	if p == "rules": _rules()
+	else: _maxims()
+
+
+func _rules() -> void:
+	var y := 160.0
+	for id in ["term_goal", "term_turn"]:
+		_entry(id, Vector2(160, y), 130, 1400)
+		y += 44.0
+	Pal.label(body, "落定时的四种结果", Vector2(160, 276), 34, Pal.DISPLAY)
+	Pal.label(body, "心劫与失控", Vector2(1046, 276), 34, Pal.DISPLAY)
+	y = 346.0
+	for x in [["term_overturn", -6], ["term_taiji", 0], ["term_carry", -3], ["term_struck", 6]]:
+		var g := TiltGauge.new()
+		g.bare = true
+		g.start = 2
+		g.tilt = x[1]
+		g.position = Vector2(140, y - 22)
+		g.size = Vector2(276, 80)
+		body.add_child(g)
+		_entry(x[0], Vector2(438, y), 76, 484)
+		y += 142.0
+	y = 346.0
+	for id in ["term_heart", "term_form", "term_yang", "term_yin", "term_spirit"]:
+		_entry(id, Vector2(1046, y), 130, 590)
+		y += 114.0
+
+
+func _entry(id: String, at: Vector2, gap: float, width: float) -> void:
+	var t := Words.find("terms", id)
+	Pal.label(body, t.name, at + Vector2(0, -3), 26, Pal.DISPLAY, {"term_yang": Pal.YANG_TEXT, "term_yin": Pal.YIN}.get(id, Pal.FROST))
+	Pal.rich(body, t.text, at + Vector2(gap, 0), 23, width)
+
+
+func _maxims() -> void:
+	Pal.label(body, "对决要诀", Vector2(160, 176), 40, Pal.DISPLAY)
+	var i := 0
+	for m in Words.list("maxims"):
+		var at := Vector2(160 + (i % 2) * 830, 274 + (i / 2) * 212)
+		Pal.label(body, m.name, at, 34, Pal.DISPLAY)
+		Pal.rich(body, m.text, at + Vector2(0, 58), 26, 740)
+		i += 1

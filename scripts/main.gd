@@ -1,5 +1,5 @@
 extends Control
-## 流程：封面 → 案发 → 五道双扉 → 无常 → 定案 → 结局。页面只管画，规则只在 core/。
+## 流程：封面 → 序章（头一次）→ 案发 → 五道双扉 → 无常 → 定案 → 结局。页面只管画，规则只在 core/。
 
 const Tables := preload("res://scripts/tables.gd")
 const SAVE := "user://case.json"
@@ -7,24 +7,28 @@ const SAVE := "user://case.json"
 var run
 var screen: Screen
 var known: Array = []
+var taught := false                 ## 序章打过或跳过了
+var seen: Array = []                ## 讲过的首次提示
 var auto: Callable                  ## 自动测试：每换一页叫一次
 var fixed_seed := 0
 
 @onready var holder: Control = $Holder
-@onready var edge: ColorRect = $Front/Edge
+@onready var edge := Pal.shader("res://shaders/heart_edge.gdshader", {"noise": Pal.NOISE, "lean": 0.0})
 @onready var veil: ColorRect = $Front/Veil
 
 
 func _ready() -> void:
-	edge.material = Pal.shader("res://shaders/heart_edge.gdshader", {"noise": Pal.NOISE, "lean": 0.0})
 	if FileAccess.file_exists(SAVE):
 		var doc = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if doc is Dictionary: known = doc.get("known", [])
+		if doc is Dictionary:
+			known = doc.get("known", [])
+			taught = doc.get("taught", false)
+			seen = doc.get("seen", [])
 	_flow.call_deferred()
 
 
 func set_heart(v: int) -> void:
-	create_tween().tween_method(Pal.uniform.bind(edge.material, "lean"), edge.material.get_shader_parameter("lean"), clampf(v / 6.0, -1.0, 1.0), 0.4)
+	create_tween().tween_method(Pal.uniform.bind(edge, "lean"), edge.get_shader_parameter("lean"), clampf(v / 6.0, -1.0, 1.0), 0.4)
 
 
 func show_screen(s: Screen, props := {}):
@@ -46,13 +50,30 @@ func show_screen(s: Screen, props := {}):
 func _flow() -> void:
 	while true:
 		set_heart(0)
-		match await show_screen(TitleScreen.new(), {"known": known}):
+		match await show_screen(TitleScreen.new(), {"known": known, "taught": taught}):
 			"start":
+				if not taught: await prologue("接下此案")
 				while await play_run() == "again": pass
+			"prologue": await prologue("返回封面")
 			"lab": await show_screen(LabScreen.new())
 			"quit":
 				get_tree().quit()
 				return
+
+
+## 序章：几场教学对决，最后翻一页要诀。输了重打这一场，随时可以跳过。
+func prologue(next: String) -> void:
+	var lessons := Words.list("prologue")
+	var i := 0
+	while i < lessons.size():
+		set_heart(int(lessons[i].heart))
+		var end = await show_screen(DuelScreen.new(), {"run": Tables.new_run(7), "lesson": lessons[i]})
+		if end is String: break
+		i += int(end)
+	set_heart(0)
+	if i == lessons.size(): await show_screen(RulesPanel.new(), {"page": "maxims", "close_word": next, "alone": true})
+	taught = true
+	_save()
 
 
 func play_run() -> String:
@@ -71,13 +92,18 @@ func play_run() -> String:
 			_: await show_screen(PickScreen.new(), {"run": run, "kind": to.kind, "side": side})
 	if run.over == "" and await show_screen(DuelScreen.new(), {"run": run, "foe_id": "wuchang"}):
 		await show_screen(VerdictScreen.new(), {"run": run})
-	_remember()
+	for id in run.truths:
+		if not known.has(id): known.append(id)
+	_save()
 	set_heart(0)
 	return await show_screen(EndingScreen.new(), {"run": run})
 
 
-func _remember() -> void:
-	for id in run.truths:
-		if not known.has(id): known.append(id)
+func learn(tip: String) -> void:
+	seen.append(tip)
+	_save()
+
+
+func _save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"known": known}))
+	if f: f.store_string(JSON.stringify({"known": known, "taught": taught, "seen": seen}))

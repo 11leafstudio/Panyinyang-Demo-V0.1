@@ -14,7 +14,7 @@ var busy := false
 func build() -> void:
 	backdrop(load("res://assets/03_Stages_and_Scenes/stage_bridge.webp"), 0.15, true)
 	label_name = Pal.label(stage, "", Vector2(0, 30), 56, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
-	var acts := {"入场": "enter", "出招": "attack", "运功": "cast", "受击": "hit", "落筹": "press", "退场": "die", "入魔": "yang", "化傀": "yin"}
+	var acts := {"入场": "enter", "出招": "attack", "运功": "cast", "受击": "hit", "施压": "press", "退场": "die", "入魔": "yang", "化傀": "yin"}
 	var i := 0
 	for a in acts:
 		Pal.button(stage, a, Rect2(160 + (i % 4) * 300, 920 + (i / 4) * 74, 280, 62), play.bind(acts[a]))

@@ -1,0 +1,50 @@
+class_name Words
+extends RefCounted
+## 规则文字的唯一出处：词条、提示、要诀、序章都在 data/guide/，里面的数字从调参表里取。
+
+const Tables := preload("res://scripts/tables.gd")
+const MARKS := {"[y]": "[color=#ff3b47]", "[/y]": "[/color]", "[n]": "[color=#8ecae6]", "[/n]": "[/color]", "[k]": "[b]", "[/k]": "[/b]"}
+
+static var _cache := {}
+
+
+static func list(file: String) -> Array:
+	if not _cache.has(file): _cache[file] = Tables.doc("res://data/guide/%s.json" % file).values()[0]
+	return _cache[file]
+
+
+static func find(file: String, id: String) -> Dictionary:
+	for r in list(file):
+		if r.id == id: return r
+	return {}
+
+
+## {hand_size} 换成调参表里的数；[y] 阳、[n] 阴、[k] 关键词换成颜色和粗体。
+static func fill(text: String) -> String:
+	if not _cache.has("tuning"): _cache["tuning"] = Tables.tuning()
+	var out := text.format(_cache.tuning)
+	for m in MARKS: out = out.replace(m, MARKS[m])
+	return out
+
+
+## 给一小段字染上阴阳的颜色
+static func tone(p: int, text: String) -> String:
+	return text if p == 0 else ("[y]%s[/y]" if p > 0 else "[n]%s[/n]") % text
+
+
+## 带阴阳颜色的数：阳 2、阴 3、0
+static func amount(v: int) -> String:
+	return tone(signi(v), TiltGauge.amount(v))
+
+
+## 这段字在给定字号和宽度里占几行，说明框按它定高。
+static func rows(text: String, px: int, width: float) -> int:
+	var n := 0
+	for l in plain(text).split("\n"): n += maxi(1, ceili(Pal.BOLD.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / (width - px * 0.7)))
+	return n
+
+
+static func plain(text: String) -> String:
+	var out := text.format(Tables.tuning())
+	for m in MARKS: out = out.replace(m, "")
+	return out

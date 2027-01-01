@@ -1,19 +1,22 @@
 extends RefCounted
-## 天平博弈的全部规则。不碰画面，只往事件流里记发生了什么。
+## 天平对决的全部规则。不碰画面，只往事件流里记发生了什么。
 ##
 ## 一根横梁说清所有数值：正数偏阳（左盘沉），负数偏阴（右盘沉）。
-## 每回合敌方先压一手，玩家把手牌放进八卦槽，落定时看天平停在哪：
-##   倾覆　压过敌方对面的极限 → 破印，但自己心劫也往那边偏
-##   太极　恰好归零，且阴阳两种筹都出过 → 破 1 印，心劫往中间回
-##   被压翻　压到敌方那边的极限 → 心劫大偏
-##   余势　都不是 → 倾斜留到下回合
-## 心劫顶到头就失控，丢 1 神识，入魔（极阳）或化傀（极阴）：两回合里往哪边压翻都算数，
-## 而且破得更多。神识已经空了还失控，或者最后一次失控没能压翻，就输。
+## 每回合敌方先施压，玩家把手牌置入卦槽，落定时看天平停在哪：
+##   倾覆 overturn　越过敌方对侧的倾覆线 → 破印，心劫也往那侧偏
+##   太极 taiji　恰好归零，且阴牌阳牌都出过 → 破 1 印，心劫回落
+##   失衡 struck　越过敌方一侧的倾覆线 → 心劫大偏
+##   余势 carry　都不是 → 倾斜留到下回合
+## 心劫抵达一端就失控，丢 1 神识，入魔（极阳）或化傀（极阴）：两回合里倒向哪侧都算倾覆，
+## 而且破得更多。神识已经空了还失控，或者最后一次失控没能倾覆，就输。
 
 const EventLog := preload("res://core/event_log.gd")
 
 const YANG := 1
 const YIN := -1
+## 一场对决里会变的东西。推演（forecast）靠它存档、退回。
+const STATE := ["seals", "pol", "carry", "push", "heart", "spirit", "form", "form_left", "turn", "draw_pile", "hand",
+	"discard", "slots", "jammed", "over", "_bonus_draw", "_overturned", "_fury"]
 
 var log: EventLog
 var rng
@@ -40,9 +43,10 @@ var over := ""               ## "" / "win" / "lose"
 var _bonus_draw := 0
 var _overturned := 0
 var _fury := false
+var _hands: Array = []       ## 教学对决排定的手牌，第几回合拿第几手；用完照常抽牌
 
 
-func _init(p_log: EventLog, p_rng, tuning: Dictionary, card_table: Dictionary, p_foe: Dictionary, deck: Array, p_heart: int, p_spirit: int, broken := 0) -> void:
+func _init(p_log: EventLog, p_rng, tuning: Dictionary, card_table: Dictionary, p_foe: Dictionary, deck: Array, p_heart: int, p_spirit: int, broken := 0, hands := []) -> void:
 	log = p_log
 	rng = p_rng
 	t = tuning
@@ -54,6 +58,7 @@ func _init(p_log: EventLog, p_rng, tuning: Dictionary, card_table: Dictionary, p
 	spirit = p_spirit
 	draw_pile = rng.shuffled(deck)
 	slots.resize(int(t.slot_count))
+	_hands = hands
 	log.push("duel_start", {"foe": foe.id, "seals": seals, "broken": broken, "heart": heart})
 	_check_form()
 	_begin_turn()
@@ -130,6 +135,33 @@ func _judge(tilt: int, both: bool) -> String:
 	return "carry"
 
 
+## 现在落定，这一回合会收在哪里：破几印、心劫到哪、失不失控、敌方下回合压多少。
+## 做法是真的落定一次再退回来，所以和实际结果不会有出入。
+func forecast() -> Dictionary:
+	var v := preview()
+	var keep := pack()
+	var real := log
+	var dice: int = rng.get_state()
+	log = EventLog.new()
+	settle()
+	var out := {"result": v.result, "tilt": v.tilt, "broken": int(keep.seals) - seals, "seals": seals, "heart": heart,
+		"form": form, "spirit": spirit, "carry": carry, "push": push, "over": over}
+	log = real
+	rng.set_state(dice)
+	unpack(keep)
+	return out
+
+
+func pack() -> Dictionary:
+	var keep := {}
+	for k in STATE: keep[k] = get(k).duplicate(true) if get(k) is Array else get(k)
+	return keep
+
+
+func unpack(keep: Dictionary) -> void:
+	for k in STATE: set(k, keep[k])
+
+
 func settle() -> void:
 	if over != "": return
 	var v := preview()
@@ -170,12 +202,13 @@ func _overturn(tilt: int, used: Array) -> void:
 	_fury = true
 	carry = 0
 	var was := form
-	if form != 0:                # 绝境翻盘：心劫归零
+	if was != 0:                 # 绝境翻盘：心劫归零
 		form = 0
 		heart = 0
-		log.push("form_end", {"form": was, "saved": true})
 	_break(n, "overturn")
-	if over == "" and was == 0: _move_heart(signi(tilt) * int(t.overturn_heart))
+	if over != "": return
+	if was != 0: log.push("form_end", {"form": was, "saved": true})
+	else: _move_heart(signi(tilt) * int(t.overturn_heart))
 
 
 func _break(n: int, by: String) -> void:
@@ -234,6 +267,7 @@ func _begin_turn() -> void:
 	turn += 1
 	var want := int(t.hand_size) + _bonus_draw
 	_bonus_draw = 0
+	if turn <= _hands.size(): hand = _hands[turn - 1].duplicate()
 	while hand.size() < want:
 		if draw_pile.is_empty():
 			if discard.is_empty(): break

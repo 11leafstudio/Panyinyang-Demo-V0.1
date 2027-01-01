@@ -32,6 +32,10 @@ texture={
 "mipmaps/generate": false
 }
 
+[internationalization]
+
+locale/include_text_server_data=true
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

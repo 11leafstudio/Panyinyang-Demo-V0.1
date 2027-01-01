@@ -16,7 +16,7 @@
 ## 架构
 
 - `core/` 是规则：只继承 RefCounted，不碰画面、声音、时间。发生了什么，按顺序写进事件流（`core/event_log.gd`）。
-- `scripts/view/` 是画面：读事件流来演，不改规则。天平上看到的全部来自 `duel.preview()`，所见就是落定的结果。
+- `scripts/view/` 是画面：读事件流来演，不改规则。天平照 `duel.preview()` 摆，标尺、心劫、定印的预告照 `duel.forecast()` 写，所见就是落定的结果。
 - 随机只走 `core/seeded_rng.gd`。同种子加同操作，整局事件流必须逐条一致。
 - 数值在 `data/`，不写死在代码里。
 
@@ -28,6 +28,13 @@
 - 贴图不开 mipmap；水墨噪声要能重复平铺。立绘不画逐帧，动作全靠补间和着色器。
 - 泛光只给关键反馈：普通文字亮度不超过 1.0，大字、刀光、印章推到 1.3 以上。
 
+## 文案
+
+- 游戏里的规则文字用书面语：动词起句，一句一事，数字用阿拉伯数字。不用口语（“压翻”“想走随时走”），也不用生僻的文言。故事文字（案情、口供、结局）另有语气，不受此限。
+- 一个概念只用一个词，以 `data/guide/terms.json` 的词条为准。不许出现的写法列在 `data/rules/glossary.json`，闸二会拦。
+- 说明里的数字写成 `{hand_size}` 这样的占位，自动取调参表的值；颜色和粗体用 `[y]`阳、`[n]`阴、`[k]`关键词。
+- 新机制先让玩家动手，再解释；一次只讲一件事。改了规则，序章和词条要一起改，`tests/unit/test_guide.gd` 会照着序章打一遍，核对说的是不是真的。
+
 ## 和《禁武城》仓库不同的地方
 
 - 切好的美术和裁过的字体**进仓库**，这样克隆下来就能跑。体积闸照旧拦，例外登记在 `tools/size_allowlist.txt`。24 张原始图版不进仓库。
@@ -38,7 +45,7 @@
 ```bash
 python3 tools/check_sizes.py && python3 tools/check_data.py && python3 tools/check_core_purity.py
 GODOT=godot bash tools/run_godot_tests.sh
-godot --headless --path . -s tests/play/play.gd -- yang     # 从封面自动玩到结局
+godot --headless --path . -s tests/play/play.gd -- yang     # 先打序章，再从封面自动玩到结局；加 skip 跳过序章
 godot --headless --path . -s tests/sim/runs.gd -- 20        # 整局胜率
 godot --headless --path . -s tests/sim/balance.gd -- 30     # 每种敌人的难度
 ```

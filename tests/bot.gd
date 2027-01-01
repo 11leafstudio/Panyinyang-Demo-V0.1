@@ -1,5 +1,7 @@
 extends RefCounted
-## 会打牌的机器人：把每种摆法都试一遍，挑眼前最划算的。level 0 乱打，1 只看这一步，2 也想着下一步。
+## 会打牌的机器人：把每种摆法都试一遍，挑眼前最划算的。
+## level 0 乱打，1 只看这一步，2 也想着下一步，3 完全照着游戏里的“指点”打。
+const Advisor := preload("res://core/advisor.gd")
 
 static func play(d, level: int, r) -> void:
 	while d.over == "" and d.turn < 60:
@@ -7,6 +9,10 @@ static func play(d, level: int, r) -> void:
 
 
 static func turn(d, level: int, r) -> void:
+	if level == 3:
+		apply(d, Advisor.best(d).plan)
+		d.settle()
+		return
 	var best: Array = []
 	var top := -INF
 	for plan in plans(d):
@@ -20,34 +26,9 @@ static func turn(d, level: int, r) -> void:
 	d.settle()
 
 
-static func plans(d) -> Array:          ## 一种摆法 = [[牌, 槽, 翻不翻], …]
-	var out: Array = [[]]
-	for s in d.slots.size():
-		if s == d.jammed: continue
-		var more: Array = []
-		var seen := {}
-		for p in out:
-			for id in d.hand:
-				if p.reduce(func(n, x): return n + int(x[0] == id), 0) >= d.hand.count(id): continue
-				for turned in ([false, true] if d.cards[id].effect == "flip" else [false]):
-					var q: Array = p + [[id, s, turned]]
-					if seen.has(str(q)): continue
-					seen[str(q)] = true
-					more.append(q)
-		out += more
-	return out
-
-
-static func apply(d, plan: Array) -> bool:
-	var ok := true
-	for x in plan:
-		ok = d.place(d.hand.find(x[0]), x[1]) and ok
-		if x[2]: ok = d.flip(x[1]) and ok
-	return ok
-
-
-static func undo(d) -> void:
-	for s in d.slots.size(): d.take_back(s)
+static func plans(d) -> Array: return Advisor.plans(d)
+static func apply(d, plan: Array) -> bool: return Advisor.apply(d, plan)
+static func undo(d) -> void: Advisor.undo(d)
 
 
 static func score(d, level: int) -> float:

@@ -3,11 +3,11 @@ extends Screen
 ## 阴阳双扉：每一步只做一次二选一。
 
 const WHAT := {
-	"duel": ["天平博弈", "赢了三选一，拿一张新牌。"],
-	"desk": ["勘案桌", "连对的证物会变成手牌，还能削弱首领。"],
-	"vault": ["经脉秘库", "不用动手，直接挑一件证物。"],
-	"pawnshop": ["当铺", "拿心劫换牌，也能当掉一张。"],
-	"pavilion": ["香炉亭", "歇一口气：压下心劫，或补神识。"]}
+	"duel": ["对决", "胜出后，三选一获得新牌"],
+	"desk": ["勘案", "指认正确的证物收入牌组，并削弱首领"],
+	"vault": ["经脉秘库", "无需交手，直接获得一件证物"],
+	"pawnshop": ["当铺", "以心劫换取新牌，或舍弃一张旧牌"],
+	"pavilion": ["香炉亭", "平复心劫，或恢复 1 点神识"]}
 const SPOT := {1: Rect2(392, 528, 252, 392), -1: Rect2(1296, 542, 268, 376)}
 
 var run
@@ -19,13 +19,11 @@ func build() -> void:
 	for side in SPOT: _door(side, doors[side])
 	# 心劫徽记
 	var v: int = run.heart
-	var state := "心劫居中" if v == 0 else "心劫偏%s %d" % [Pal.side_name(signi(v)), absi(v)]
+	var state := "心劫　" + _heart(v)
 	var l := Pal.label(plate, state, Vector2(660, 420), 30, Pal.BOLD, Pal.side(signi(v)), 600, HORIZONTAL_ALIGNMENT_CENTER)
 	l.add_theme_color_override("font_outline_color", Pal.INK)
 	l.add_theme_constant_override("outline_size", 14)
-	var s := Pal.label(plate, "神识 " + "◆".repeat(run.spirit) + "◇".repeat(int(run.t.spirit) - run.spirit), Vector2(660, 462), 24, Pal.BOLD, Pal.FROST, 600, HORIZONTAL_ALIGNMENT_CENTER)
-	s.add_theme_color_override("font_outline_color", Pal.INK)
-	s.add_theme_constant_override("outline_size", 12)
+	SpiritRow.make(plate, Vector2(872, 462)).show_left(run.spirit, int(run.t.spirit))
 	# 行程：五道门，再加首领
 	var n: int = run.doc.steps.size()
 	for i in n + 1:
@@ -36,6 +34,15 @@ func build() -> void:
 		var t := Pal.label(stage, name, Vector2(520 + i * 150, 1012), 30 if i == run.step else 24, Pal.DISPLAY, c, 130, HORIZONTAL_ALIGNMENT_CENTER)
 		t.add_theme_color_override("font_outline_color", Pal.INK)
 		t.add_theme_constant_override("outline_size", 14)
+	await teach("tip_doors")
+
+
+func _spots() -> Dictionary:
+	return {"left": on_plate(Rect2(232, 516, 536, 492)), "right": on_plate(Rect2(1152, 516, 536, 492)), "heart": on_plate(Rect2(800, 408, 320, 92))}
+
+
+func _heart(v: int) -> String:
+	return "居中" if v == 0 else TiltGauge.amount(v)
 
 
 func _door(side: int, to: Dictionary) -> void:
@@ -55,13 +62,15 @@ func _door(side: int, to: Dictionary) -> void:
 	var title: String = w[0]
 	if to.kind == "duel":
 		var names: Array = to.pool_ids.map(func(id): return run.foes[id].name)
-		title = "博弈·" + " 或 ".join(names)
+		title = "对决·" + " 或 ".join(names)
 	elif to.kind == "desk": title = "勘案·" + run.puzzle(to.puzzle_id).name
 	var x := 250.0 if side > 0 else 1170.0
 	Pal.panel(plate, "panel_dialog", Rect2(x, 868, 500, 128), 50, 0.6)
 	Pal.label(plate, title, Vector2(x + 30, 884), 28, Pal.BOLD, Pal.side(side), 440)
 	Pal.label(plate, w[1], Vector2(x + 30, 920), 22, Pal.UI, Pal.FROST, 440)
-	Pal.label(plate, "心劫向%s偏 1" % Pal.side_name(side), Vector2(x + 30, 952), 20, Pal.UI, Pal.DIM, 440)
+	var top: int = int(run.t.heart_max) - 1
+	var next := clampi(run.heart + side * int(run.t.door_heart), -top, top)
+	Pal.label(plate, "入门后，心劫由%s变为%s" % [_heart(run.heart), _heart(next)] if next != run.heart else "心劫不再偏移", Vector2(x + 30, 954), 20, Pal.UI, Pal.DIM, 440)
 	var m: ShaderMaterial = swirl.material
 	swirl.mouse_entered.connect(func(): create_tween().tween_method(Pal.uniform.bind(m, "gain"), m.get_shader_parameter("gain"), 1.7, 0.2))
 	swirl.mouse_exited.connect(func(): create_tween().tween_method(Pal.uniform.bind(m, "gain"), m.get_shader_parameter("gain"), 0.7, 0.3))

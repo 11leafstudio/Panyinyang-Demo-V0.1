@@ -18,4 +18,4 @@ func test_other_seed_differs() -> void:
 func test_random_play_loses_most_runs() -> void:
 	var lost := 0
 	for s in 8: lost += int(RunBot.play(s, 0).over == "end_lost")
-	expect_true(lost >= 6, "乱打 8 局只输了 %d 局，博弈没有门槛" % lost)
+	expect_true(lost >= 6, "乱打 8 局只输了 %d 局，对决没有门槛" % lost)
