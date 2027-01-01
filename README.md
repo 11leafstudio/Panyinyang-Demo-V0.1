@@ -4,6 +4,7 @@
 
 ## 怎么玩
 
+- **网页直接玩**：https://11leafstudio.github.io/Panyinyang-Demo-V0.1/ 。用电脑浏览器，第一次打开要下载约 35 MB。
 - **用源码**：装 [Godot 4.8 标准版](https://godotengine.org/download)，导入本文件夹的 `project.godot`，按 F5。
 - **用试玩包**：Windows 双击 `Panyinyang.exe`；Mac 解压后右键点应用，选“打开”。
 
@@ -30,6 +31,10 @@
 | 规则本身 | `core/duel.gd`（博弈）、`core/case_run.gd`（一局的流程） |
 
 设计说明和待拍板的事在 [docs/玩法核心与机制建议.md](docs/玩法核心与机制建议.md)。代理开工前先读 [AGENTS.md](AGENTS.md)。
+
+## 更新网页版
+
+网页版的成品放在仓库的 `gh-pages` 分支，不在源码分支里。Godot 里点“项目 → 导出”，选“网页版”，存到 `build/web/index.html`，再把那个分支的内容换成 `build/web/` 里的文件，过一两分钟链接就会更新。
 
 ## 美术怎么来的
 
