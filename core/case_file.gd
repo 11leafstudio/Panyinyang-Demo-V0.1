@@ -21,7 +21,7 @@ var been: Array = []                ## 去过的现场
 var hours := {}                     ## 听雨亭案：每处现场是哪一刻去的。1 子时之前，只查得到红线；-1 子时之后，只查得到银线
 var due: Array = []                 ## 当期：每过一道门，依次被人赎走的证物
 var gone: Array = []                ## 已经赎走的
-var picks: Array = ["", ""]         ## 定案写下的名字：[阳凶, 阴凶]，空着就是没写
+var picks: Array = [[], []]         ## 定案写下的名字：[阳凶, 阴凶]，空着就是没写。长桥案的阳凶可以写几个
 var over := ""                      ## 这桩案子的结局
 var later: Array = []               ## 前案漏掉、到后案才判中的人
 var _desks := {}                    ## 每处现场。证物的次序每局重排
@@ -143,7 +143,7 @@ func say(who: String) -> String:
 
 
 func lies(who: String) -> bool:
-	return who in [truth.yang_id, truth.yin_id]
+	return who in culprits(1) + culprits(-1)
 
 
 func part(who: String) -> Dictionary:
@@ -165,50 +165,75 @@ func backed(pol: int, who: String) -> bool:
 	return not caught.has(who) and truth_list(true).any(func(a): return a.pol == pol and a.to_ids.has(who))
 
 
-## 写下两个名字，盖印。空着的一栏传空字符串。两栏都空是悬案，不算结案。
-func accuse(yang: String, yin: String) -> String:
-	picks = [yang, yin]
-	over = "end_open" if yang + yin == "" else ["end_wrong", "end_one", "end_alone" if yang == yin else "end_both"][int(named(1)) + int(named(-1))]
+## 写下名字，盖印。每一栏传一列名字；只有一个的也可以直接传那个名字，空字符串就是空着。两栏都空是悬案，不算结案。
+func accuse(yang, yin) -> String:
+	picks = [_names(yang), _names(yin)]
+	if picks == [[], []]: over = "end_open"
+	elif named(1) and named(-1): over = "end_crowd" if crowd() else ("end_alone" if culprits(1) == culprits(-1) else "end_both")
+	else: over = "end_one" if hit(1) or hit(-1) else "end_wrong"
 	return over
 
 
-## 这一栏写对了没有
+static func _names(x) -> Array:
+	return x if x is Array else ([] if x == "" else [x])
+
+
+func written(pol: int) -> Array:
+	return picks[0 if pol > 0 else 1]
+
+
+## 这一栏真正的名字。四人同谋的案子，阳凶有四个
+func culprits(pol: int) -> Array:
+	return [truth.yin_id] if pol < 0 else truth.get("crowd_ids", [truth.yang_id])
+
+
+func crowd() -> bool:
+	return truth.has("crowd_ids")
+
+
+## 这一栏写下的全是真凶。写进一个无辜的人，整栏作废；没有真证撑着，蒙对了也不算
+func hit(pol: int) -> bool:
+	return not written(pol).is_empty() and written(pol).all(func(who): return culprits(pol).has(who) and backed(pol, who))
+
+
+## 这一栏写对了，而且写全了
 func named(pol: int) -> bool:
-	var who: String = picks[0 if pol > 0 else 1]
-	return who != "" and who == culprit(pol) and backed(pol, who)
+	return hit(pol) and written(pol).size() == culprits(pol).size()
 
 
-func culprit(pol: int) -> String:
-	return truth.yang_id if pol > 0 else truth.yin_id
-
-
-## 这一名是不是已经归案：当时就写对了，或者到后案才判中
+## 这一栏是不是已经归案：当时就写全了，或者到后案才判中。四个人里落网一个，就供出了其余的人
 func solved(pol: int) -> bool:
-	return named(pol) or later.has(culprit(pol))
+	return named(pol) or culprits(pol).any(func(who): return later.has(who))
 
 
-## 判中的人，已经带走
+## 判中的人，已经带走。法不责众：四人同谋，动手的不收监
 func jailed() -> Array:
-	return _each(func(pol): return named(pol))
+	return _each(func(pol, _who): return named(pol) and not (pol > 0 and crowd()))
 
 
-## 漏掉的真凶
+## 四人同谋里写中了名字的，具结放还
+func pardoned() -> Array:
+	return written(1).filter(func(who): return not jailed().has(who)) if crowd() and hit(1) else []
+
+
+## 漏掉的真凶：不在狱中，当时也没有写中他
 func escaped() -> Array:
-	return _each(func(pol): return not jailed().has(culprit(pol)))
+	return _each(func(pol, who): return not jailed().has(who) and not (hit(pol) and written(pol).has(who)))
 
 
 func _each(ok: Callable) -> Array:
 	var out: Array = []
-	for pol in [1, -1]: if ok.call(pol) and not out.has(culprit(pol)): out.append(culprit(pol))
+	for pol in [1, -1]:
+		for who in culprits(pol): if ok.call(pol, who) and not out.has(who): out.append(who)
 	return out
 
 
 ## 结了案，下一桩才换真凶。倒在半路和悬案都不算。
 func closed() -> bool:
-	return over in ["end_both", "end_alone", "end_one", "end_wrong"]
+	return over in ["end_both", "end_alone", "end_crowd", "end_one", "end_wrong"]
 
 
 func ending() -> Dictionary:
 	var e: Dictionary = endings[over].duplicate()
-	e.text = doc.get("ends", {}).get(over, e.text)
+	e.text = doc.get("ends", {}).get("end_part" if hit(1) and not named(1) else over, e.text)      # 四个人只写出几个，另有说法
 	return e
