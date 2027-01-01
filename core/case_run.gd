@@ -1,89 +1,95 @@
 extends RefCounted
-## 一局一案：双扉选路、勘案连线、奖励、定案。不碰画面。
+## 一局：一卷两案。先破一桩旧案，再办判官失魂案。双扉选路、勘案、奖励，以及两案之间怎么接，都在这里。
+## 案子自己的事（真相、口供、定案）在 case_file.gd。不碰画面。
 
 const EventLog := preload("res://core/event_log.gd")
 const SeededRng := preload("res://core/seeded_rng.gd")
 const Duel := preload("res://core/duel.gd")
-const Truth := preload("res://core/truth.gd")
-const BOSS := "wuchang"
+const CaseFile := preload("res://core/case_file.gd")
+const THEN := 500009                ## 后案的种子比前案多这么多。两案的真凶各抽各的
 
 var log := EventLog.new()
 var rng: SeededRng
 var t: Dictionary
+var tables: Dictionary
 var cards: Dictionary
 var trigrams: Dictionary            ## 八卦表
 var foes: Dictionary
-var doc: Dictionary                 ## 案件表
-var people: Dictionary              ## 人物表
-var marks: Dictionary               ## 痕迹表
-var truth: Dictionary               ## 这桩案子的真相，见 core/truth.gd
+var people: Dictionary
+var marks: Dictionary
 
+var file: CaseFile                  ## 正在办的案子
+var past: CaseFile                  ## 前案的卷宗。还在办前案，就是空的
+var steps: Array = []               ## 这桩案子要过的门
 var step := 0
+var path: Array = []                ## 走过的门：1 阳，-1 阴
+var met: Array = []                 ## 这一局交过手的敌人
 var heart := 0
 var spirit: int
 var deck: Array = []
 var signs: Array = []               ## 得到的卦签，记的是卦的 id
-var truths: Array = []              ## 本局连对的线，也就是真证
-var known: Array = []               ## 这桩案子以前几局得到的真证
-var tries := {}                     ## 每处现场盖过几次印
-var been: Array = []                ## 去过的现场
-var picks: Array = ["", ""]         ## 定案写下的名字：[阳凶, 阴凶]，空着就是没写
-var path: Array = []                ## 走过的门：1 阳，-1 阴
+var grown := {}                     ## 越打越重的牌，各长了多少
+var spoils: Array = []              ## 前案判决之后进了牌组的牌
 var duel: Duel
-var over := ""
-var _desks := {}                    ## 每处现场。证物的次序每局重排
+var over := ""                      ## 这一局的结局：倒下了，或者后案已经定案
 
 
-func _init(seed_value: int, case_seed: int, tuning: Dictionary, tables: Dictionary, case_doc: Dictionary, start_deck: Array, p_known: Array = []) -> void:
+## book 是前案的结果（见 book()）：前案已经判过，这一局直接从后案开始
+func _init(seed_value: int, tuning: Dictionary, p_tables: Dictionary, start_deck: Array, doc: Dictionary, case_seed: int, known: Array = [], book := {}) -> void:
 	rng = SeededRng.new(seed_value)
 	t = tuning
+	tables = p_tables
 	cards = tables.cards
 	trigrams = tables.trigrams
 	foes = tables.foes
 	people = tables.people
 	marks = tables.marks
-	doc = case_doc
 	deck = start_deck.duplicate()
-	known = p_known.duplicate()
 	spirit = int(t.spirit)
-	truth = Truth.draw(case_seed, doc, marks)
-	# 证物的次序若是固定的，答案总在同一行。另起一串随机数来排，不搅动别处
-	var q := SeededRng.new(seed_value * 31 + 7)
-	for s in doc.scenes: _desks[s.id] = _desk(s, q.shuffled(s.items))
-	log.push("run_start", {"seed": seed_value, "case": case_seed, "deck": deck, "known": known})
+	if not book.is_empty():
+		past = CaseFile.new(tables, tables.cases[book.case], int(book.seed), seed_value, book.known)
+		past.accuse(book.picks[0], book.picks[1])
+		spoils = book.cards.duplicate()
+		deck.append_array(spoils)
+	log.push("run_start", {"seed": seed_value, "deck": deck})
+	_open(doc, case_seed, known, 0)
 
 
-## 一处现场：真凶在哪件证物上留了痕，这道痕迹左右各是谁留得下
-func _desk(s: Dictionary, items: Array) -> Dictionary:
-	var desk := {"id": s.id, "name": s.name, "evidence": [], "answers": []}
-	for e in items:
-		var out: Dictionary = e.duplicate()
-		out.trace = ""
-		if int(e.pol) != 0:
-			var m: Dictionary = marks[truth.marks[s.id][0 if int(e.pol) > 0 else 1]]
-			out.trace = "%s%s。" % [e.spot, m.trace]
-			desk.answers.append({"id": "%s_%s" % [s.id, "yang" if int(e.pol) > 0 else "yin"], "pol": int(e.pol), "from_id": e.id, "card_id": e.card_id, "mark_id": m.id, "to_ids": [m.left_id, m.right_id]})
-		desk.evidence.append(out)
-	desk.answers.sort_custom(func(a, b): return a.pol > b.pol)
-	return desk
+## 翻开一桩案子。入局那道门一局只过一次，后案从第二道开始
+func _open(doc: Dictionary, case_seed: int, known: Array, from: int) -> void:
+	file = CaseFile.new(tables, doc, case_seed, rng.seed_value, known, past)
+	steps = doc.get("route_ids", []).map(func(id): return tables.route[id]).slice(from)
+	step = 0
+	path = []
+	log.push("case", {"case": doc.case.id, "seed": case_seed, "known": known})
 
 
 # ---------- 双扉 ----------
 
 ## 两扇门后各是什么。最后一步没有门，直接是首领。
 func doors() -> Dictionary:
-	if step >= doc.steps.size(): return {}
-	return {1: _door(doc.steps[step].yang), -1: _door(doc.steps[step].yin)}
+	if step >= steps.size(): return {}
+	return {1: _door(steps[step].yang), -1: _door(steps[step].yin)}
 
 
-## 去过的现场不再开第二次，换成门后备着的另一处
+## 现场照案件表的次序：阳门通第一处，阴门通第二处。去过的不开第二次，换成门后备着的另一处
 func _door(d: Dictionary) -> Dictionary:
-	return {"kind": d.instead} if d.has("instead") and been.has(d.scene_id) else d
+	if d.kind == "duel": return {"kind": "duel", "pool_ids": _pool(d.pool_ids)}
+	if d.kind != "desk": return d
+	var id: String = file.doc.scenes[int(d.scene)].id
+	return {"kind": d.instead} if file.been.has(id) else {"kind": "desk", "scene_id": id}
+
+
+## 这一局交过手的不再来，除非没有别人了
+func _pool(ids: Array) -> Array:
+	var fresh := ids.filter(func(id): return not met.has(id))
+	return ids if fresh.is_empty() else fresh
 
 
 ## 过门。返回 {"kind", "foe" / "scene"}。
 func enter(side: int) -> Dictionary:
 	var d: Dictionary = doors()[side]
+	file.redeem(step)
 	path.append(side)
 	step += 1
 	_heart(side * int(t.door_heart))
@@ -91,7 +97,7 @@ func enter(side: int) -> Dictionary:
 	if d.kind == "duel": out["foe"] = d.pool_ids[rng.next_int(0, d.pool_ids.size() - 1)]
 	if d.kind == "desk":
 		out["scene"] = d.scene_id
-		been.append(d.scene_id)
+		file.been.append(d.scene_id)
 	log.push("door", out)
 	return out
 
@@ -106,24 +112,35 @@ func _heart(d: int) -> void:
 
 # ---------- 天平对决 ----------
 
+func boss() -> String:
+	return file.doc.boss.foe_id
+
+
+## 首领战：定印照案件表的写，这桩案子的真证先破掉几枚
 func start_duel(foe_id: String) -> Duel:
-	var broken := int(t.truth_seals) * truths.size() if foe_id == BOSS else 0
-	duel = Duel.new(log, rng, t, cards, foes[foe_id], deck, heart, spirit, broken, [], trigrams, signs)
+	var foe: Dictionary = foes[foe_id]
+	var broken := 0
+	if foe_id == boss():
+		foe = foe.merged({"seals": file.doc.boss.get("seals", foe.seals)}, true)
+		broken = int(t.truth_seals) * file.truths.size()
+	met.append(foe_id)
+	duel = Duel.new(log, rng, t, cards, foe, deck, heart, spirit, broken, [], trigrams, signs, grown)
 	return duel
 
 
 ## 序章的教学对决：敌方、心劫和手牌都是排定的。敌方照搬 foes 表里的一个，再改几项。讲到成卦才把八卦表给它。
 func start_lesson(l: Dictionary) -> Duel:
-	var foe: Dictionary = foes[l.foe_id].duplicate()
-	foe.merge(l.foe, true)
-	duel = Duel.new(log, rng, t, cards, foe, deck, int(l.heart), spirit, 0, l.hand_ids, trigrams if l.show.has("gua") else {})
+	duel = Duel.new(log, rng, t, cards, foes[l.foe_id].merged(l.foe, true), deck, int(l.heart), spirit, 0, l.hand_ids, trigrams if l.show.has("gua") else {})
 	return duel
 
 
 func end_duel() -> bool:
 	heart = duel.heart
 	spirit = duel.spirit
-	if duel.over == "lose": over = "end_lost"
+	grown = duel.grown
+	if duel.over == "lose":
+		file.over = "end_lost"
+		over = "end_lost"
 	return duel.over == "win"
 
 
@@ -135,7 +152,7 @@ func offers(side: int, place := "reward") -> Array:
 	var far: Array = []
 	for id in cards:
 		var c: Dictionary = cards[id]
-		if int(c.start) > 0 or (place == "vault" and c.kind != "evidence"): continue
+		if int(c.start) > 0 or c.kind not in (["evidence"] if place == "vault" else ["move", "evidence"]): continue
 		if deck.has(id): continue
 		(near if int(c.pol) in [side, 0] else far).append(id)
 	near = rng.shuffled(near)
@@ -185,102 +202,76 @@ func pawn(id: String) -> void:
 	take(id)
 
 
-# ---------- 勘案桌 ----------
-
-func desk(id: String) -> Dictionary:
-	return _desks.get(id, {})
-
-
-## 还没得出真证的那几问，返回线的颜色
-func unsolved(scene: String) -> Array:
-	return desk(scene).answers.filter(func(a): return not truths.has(a.id)).map(func(a): return a.pol)
-
+# ---------- 勘案与定案 ----------
 
 func can_retry(scene: String) -> bool:
-	return tries.get(scene, 0) < int(t.desk_tries) and not unsolved(scene).is_empty()
+	return file.can_retry(scene, int(t.desk_tries))
 
 
-## 盖印。links = [{"pol", "from": 证物, "to": [左列的人, 右列的人]}]，返回每条线的结果：
-## {"ok", "answer", "item" 证物对不对, "who" 对了几个人, "took" 收入牌组的证物, "move" 心劫动了几格}。
-## 连对的成为真证；连错的让心劫朝已经偏向的一侧加剧，居中时看线的颜色。两条错线不会互相抵消。
+## 盖印。连对的成为真证，证物收入牌组；连错的让心劫朝已经偏向的一侧加剧，居中时看线的颜色。
+## 两条错线不会互相抵消。结果照 file.check() 的写，另加 "took" 收入牌组的证物、"move" 心劫动了几格。
 func submit(scene: String, links: Array) -> Array:
-	var out: Array = []
-	tries[scene] = tries.get(scene, 0) + 1
-	for l in links:
-		var a: Dictionary = desk(scene).answers.filter(func(x): return x.pol == int(l.pol))[0]
-		var who: int = l.to.filter(func(x): return a.to_ids.has(x)).size()
-		var ok: bool = a.from_id == l.from and who == 2
+	var out := file.check(scene, links)
+	for o in out:
 		var was := heart
-		var took := ""
-		if not ok: _heart((signi(heart) if heart != 0 else a.pol) * int(t.wrong_heart))
-		elif not truths.has(a.id):
-			truths.append(a.id)
-			if not deck.has(a.card_id):
-				took = a.card_id
-				take(took)
-		out.append({"ok": ok, "answer": a, "item": a.from_id == l.from, "who": who, "took": took, "move": heart - was})
-	log.push("desk", {"scene": scene, "right": truths.duplicate()})
+		o.took = ""
+		if not o.ok: _heart((signi(heart) if heart != 0 else o.answer.pol) * int(t.wrong_heart))
+		elif o.fresh and not deck.has(o.answer.card_id):
+			o.took = o.answer.card_id
+			take(o.took)
+		o.move = heart - was
+	log.push("desk", {"scene": scene, "right": file.truths.duplicate()})
 	return out
 
 
-## 真凶必说谎，旁人说的都是实话
-func say(who: String) -> String:
-	return part(who)["lie" if lies(who) else "truth"]
-
-
-func lies(who: String) -> bool:
-	return who in [truth.yang_id, truth.yin_id]
-
-
-func part(who: String) -> Dictionary:
-	return doc.parts.filter(func(x): return x.who_id == who)[0]
-
-
-# ---------- 定案 ----------
-
-func has_truth(id: String) -> bool:
-	return truths.has(id) or known.has(id)
-
-
-## 整桩案子的真证，照案卷的次序排；got 只要已经到手的
-func truth_list(got: bool) -> Array:
-	var out: Array = []
-	for s in doc.scenes: out.append_array(desk(s.id).answers.filter(func(a): return not got or has_truth(a.id)))
-	return out
-
-
-## 真证牵出来的人，都已经录过口供
-func heard() -> Array:
-	var out: Array = []
-	for a in truth_list(true):
-		for who in a.to_ids: if not out.has(who): out.append(who)
-	return out
-
-
-## 同色的真证里有没有这个人。没有，名字就写不上去
-func backed(pol: int, who: String) -> bool:
-	return truth_list(true).any(func(a): return a.pol == pol and a.to_ids.has(who))
-
-
-## 写下两个名字，盖印。空着的一栏传空字符串。两栏都空是悬案，不算结案。
+## 定案。前案判过，这一局接着办后案；后案判过，这一局就完了。前案漏掉的人在后案落网，前案随之补全
 func accuse(yang: String, yin: String) -> String:
-	picks = [yang, yin]
-	var n := int(named(1)) + int(named(-1))
-	over = "end_open" if yang + yin == "" else ["end_wrong", "end_one", "end_alone" if yang == yin else "end_both"][n]
-	log.push("verdict", {"yang": yang, "yin": yin, "ending": over})
-	return over
+	file.accuse(yang, yin)
+	log.push("verdict", {"yang": yang, "yin": yin, "ending": file.over})
+	if past: past.later = past.escaped().filter(func(who): return file.jailed().has(who))
+	if not has_next(): over = file.over
+	return file.over
 
 
-## 这一栏写对了没有
-func named(pol: int) -> bool:
-	var who: String = picks[0 if pol > 0 else 1]
-	return who != "" and who == culprit(pol) and backed(pol, who)
+# ---------- 一卷两案 ----------
+
+func has_next() -> bool:
+	return file.doc.has("then_id")
 
 
-func culprit(pol: int) -> String:
-	return truth.yang_id if pol > 0 else truth.yin_id
+## 前案的判决进牌组：判中的人，罪证各化作一张牌；写了名字却一个也没判中，添一张冤案
+func sentence() -> Array:
+	var out: Array = file.jailed().map(func(who): return people[who].card_id)
+	if file.over == "end_wrong": out.append("wronged")
+	for id in out: _keep(id)
+	return out
 
 
-## 结了案，下一桩才换真凶。倒在半路和悬案都不算。
-func closed() -> bool:
-	return over in ["end_both", "end_alone", "end_one", "end_wrong"]
+## 牵涉前案、又没被写下名字的人，各有一份人情，择一收下。漏掉的真凶也在其中，不会因此露出来
+func favors() -> Array:
+	var from: Array = file.heard().filter(func(who): return not file.picks.has(who))
+	var out: Array = rng.shuffled(from).slice(0, 3).map(func(who): return people[who].card_id)
+	log.push("offers", {"cards": out})
+	return out
+
+
+func accept(id: String) -> void:
+	_keep(id)
+
+
+func _keep(id: String) -> void:
+	spoils.append(id)
+	take(id)
+
+
+## 收起前案，翻开后案。结案后神识恢复一些，心劫和牌组都带过去
+func next() -> void:
+	past = file
+	spirit = mini(spirit + int(t.case_mend), int(t.spirit))
+	_open(tables.cases[past.doc.then_id], past.case_seed + THEN, [], 1)
+
+
+## 前案的结果，写进存档。后案倒下了再来，凭它就能接上
+func book() -> Dictionary:
+	var f := past if past else file
+	return {"case": f.doc.case.id, "seed": f.case_seed, "known": f.truth_list(true).map(func(a): return a.id), "picks": f.picks, "cards": spoils}

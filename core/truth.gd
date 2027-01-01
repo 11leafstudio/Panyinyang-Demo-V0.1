@@ -10,16 +10,25 @@ const SeededRng := preload("res://core/seeded_rng.gd")
 
 
 ## 返回 {"yang_id", "yin_id", "marks": {现场: [红痕, 银痕]}}。教学的旧卷把真相写死在案件表里。
-static func draw(case_seed: int, doc: Dictionary, marks: Dictionary) -> Dictionary:
+## 后案要看前案怎么判的：caught 是已经入狱的人，一定不是他；loose 是漏掉的人，两个名字里一定有他。
+static func draw(case_seed: int, doc: Dictionary, marks: Dictionary, caught: Array = [], loose: Array = []) -> Dictionary:
 	if doc.has("truth"): return doc.truth
 	var q := SeededRng.new(case_seed * 131 + 17)
-	var yang: String = doc.cast_ids[q.next_int(0, doc.cast_ids.size() - 1)]
-	var yin: String = doc.cast_ids[q.next_int(0, doc.cast_ids.size() - 1)]
+	var yang := ""
+	var yin := ""
+	while yang == "" or not fits(yang, yin, caught, loose):
+		yang = doc.cast_ids[q.next_int(0, doc.cast_ids.size() - 1)]
+		yin = doc.cast_ids[q.next_int(0, doc.cast_ids.size() - 1)]
 	var all := deals(yang, yin, doc.scenes.size(), marks)
 	var pick: Array = all[q.next_int(0, all.size() - 1)]
 	var out := {"yang_id": yang, "yin_id": yin, "marks": {}}
 	for i in doc.scenes.size(): out.marks[doc.scenes[i].id] = [pick[0][i], pick[1][i]]
 	return out
+
+
+## 前案这样判过之后，后案还说得通的一对真凶
+static func fits(yang: String, yin: String, caught: Array, loose: Array) -> bool:
+	return not caught.has(yang) and not caught.has(yin) and loose.all(func(x): return x in [yang, yin])
 
 
 ## 两名真凶在 n 处现场留痕的全部摆法，每种是 [各处的红痕, 各处的银痕]

@@ -10,7 +10,7 @@ const SLOPE := 6.0
 const DRAWS := [0.0, 6.0, 12.0, 13.0, 14.0]
 
 
-## 所有摆法。一种摆法 = [[牌, 槽, 翻不翻], …]
+## 所有摆法。一种摆法 = [[牌, 槽, 点几下], …]。点了会变的只试面具，铜钱卦总是挑下一回合
 static func plans(d) -> Array:
 	var out: Array = [[]]
 	for s in d.slots.size():
@@ -20,7 +20,7 @@ static func plans(d) -> Array:
 		for p in out:
 			for id in d.hand:
 				if p.reduce(func(n, x): return n + int(x[0] == id), 0) >= d.hand.count(id): continue
-				for turned in ([false, true] if d.cards[id].effect == "flip" else [false]):
+				for turned in ([0, 1] if d.cards[id].effect == "flip" else [0]):
 					var q: Array = p + [[id, s, turned]]
 					if seen.has(str(q)): continue
 					seen[str(q)] = true
@@ -33,7 +33,7 @@ static func apply(d, plan: Array) -> bool:
 	var ok := true
 	for x in plan:
 		ok = d.place(d.hand.find(x[0]), x[1]) and ok
-		if x[2]: ok = d.flip(x[1]) and ok
+		for i in x[2]: ok = d.flip(x[1]) and ok
 	return ok
 
 
@@ -74,6 +74,7 @@ static func score(d, f: Dictionary) -> float:
 	## 这一手给下回合留下什么：开场时天平偏向哪边，手里多出几张牌
 	s -= SLOPE * f.start if f.form == 0 else -2.0 * absi(f.carry)
 	s += DRAWS[mini(f.draw, 4)]
+	s -= (12.0 if f.spirit > 0 else 40.0) * (f.pledged - d.pledged)      # 押出去的神识，赢了才回得来
 	if f.form != 0 and d.form == 0: s -= 45.0 if f.spirit > 0 else 300.0
 	elif f.form == 0: s -= DREAD[absi(f.heart)]
 	return s
