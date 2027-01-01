@@ -372,7 +372,7 @@ func _update() -> void:
 func _weigh() -> void:
 	for c in cards + slot_cards:
 		if c == null or d.cards[c.id].effect == "echo": continue
-		c.num.text = str(absi(d.push) if d.cards[c.id].effect == "mirror" else d.weight(c.id))
+		c.num.text = str(d.weight(c.id))
 
 
 ## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少；石敢当：照现在落定，留不留得住

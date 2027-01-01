@@ -89,7 +89,11 @@ func quirk() -> String:
 	return "" if _plain else foe.quirk
 
 
+## 一张牌眼下有多重。半截香跟着心劫走，缺页账本跟着敌方的施压走
 func weight(id: String) -> int:
+	match cards[id].effect:
+		"fever": return absi(heart)
+		"mirror": return absi(push)
 	return int(cards[id].weight) + int(grown.get(id, 0))
 
 
@@ -157,7 +161,6 @@ func preview() -> Dictionary:
 		var left = list[i - 1] if i > 0 else null
 		var w := weight(slots[i].id)
 		if c.effect == "echo" and left != null: w = left.w
-		if c.effect == "mirror": w = absi(push)
 		if p == form and form != 0: w = w * 2 if form == YANG else w + 1
 		list[i] = {"p": p, "w": w}
 		match c.effect:

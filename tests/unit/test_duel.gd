@@ -382,6 +382,20 @@ func test_rope_trades_the_whole_heart() -> void:
 	expect_eq([d.forecast().heart, d.forecast().broken], [4, 0], "惊堂木压着，心劫不动，也就没得换")
 
 
+## 半截香：重量等于心劫的格数，阴阳两边都算
+func test_incense_weighs_the_heart() -> void:
+	for h in [0, 2, -5]:
+		var d = _duel(["ev_incense"], {"push": [0], "pol": -1, "limit": 9}, h)
+		_put(d, ["ev_incense"])
+		expect_eq([d.weight("ev_incense"), d.preview().tilt], [absi(h), absi(h)], "心劫 %d" % h)
+	var d = _duel(["ev_incense", "ev_chip"], {"push": [0], "limit": 9}, 4)
+	_put(d, ["ev_incense", "ev_chip"])
+	expect_eq(d.preview().chips.map(func(x): return 0 if x == null else x.w), [4, 4, 0], "芯片照抄它的重量")
+	d = _duel(["ev_incense"], {"limit": 20}, 6)
+	_put(d, ["ev_incense"])
+	expect_eq(d.preview().chips[0].w, 12, "入魔时心劫满格，再翻倍")
+
+
 ## 给建议时不去动留在槽里的牌；乱码也只封空着的槽
 func test_kept_cards_hold_their_slot() -> void:
 	for s in range(1, 13):
