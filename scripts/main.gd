@@ -128,13 +128,29 @@ func old_case() -> bool:
 	return true
 
 
-## 动作台：看动作，或者挑一张牌单独试手感，试完一张换下一张
+## 动作台：看动作；挑一张牌单独试手感，试完一张换下一张；或者挑一段演出单独放映
 func _lab() -> void:
-	while await show_screen(LabScreen.new()) == "cards":
-		while true:
-			var id: String = await show_screen(TrialScreen.new())
-			if id == "": break
-			await show_screen(DuelScreen.new(), {"run": Tables.new_run(randi() % 1000000 + 1), "trial": id})
+	while true:
+		match await show_screen(LabScreen.new()):
+			"cards":
+				while true:
+					var id: String = await show_screen(TrialScreen.new())
+					if id == "": break
+					await show_screen(DuelScreen.new(), {"run": Tables.new_run(randi() % 1000000 + 1), "trial": id})
+			"reel":
+				while true:
+					var pick: String = await show_screen(ReelScreen.new())
+					if pick == "": break
+					await _reel(pick.get_slice(":", 0), pick.get_slice(":", 1))
+			_: return
+
+
+func _reel(kind: String, of: String) -> void:
+	if kind == "place":
+		await show_screen(ReelScreen.new(), {"place": of})
+		return
+	var r = Tables.new_run(1, [], CASE % of)
+	await show_screen(DuelScreen.new(), {"run": r, "foe_id": r.boss(), "reel": kind})
 
 
 func play_run() -> String:

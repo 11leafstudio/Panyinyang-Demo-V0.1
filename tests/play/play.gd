@@ -4,7 +4,8 @@ extends SceneTree
 ##   godot --path . -s tests/play/play.gd -- yin shots=/tmp/shots   顺便截图（要有画面）
 ## 参数：yang / yin / mix / both（两处现场都查，旁的门走阳门），seed=数字，step=从第几道门开始，dumb（乱打），shots=目录，
 ##       skip（序章开头就跳过），prologue（只打序章），miss（前案故意漏掉一名），wrong（前案写错名字），
-##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩），watch=5（挑第几更），last（四桩案子都破了，直接翻开终卷）
+##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩），watch=5（挑第几更），last（四桩案子都破了，直接翻开终卷），
+##       reel（不打牌，去动作台把每一段演出放一遍，一段放完，一段开场就跳过）
 const Bot := preload("res://tests/bot.gd")
 const Rng := preload("res://core/seeded_rng.gd")
 const RunBot := preload("res://tests/runbot.gd")
@@ -34,6 +35,8 @@ var tips := 0
 var visits := 0                      # 夜访过几次
 var last := false                    # 玩的是终卷
 var filed := false                   # 翻过案卷
+var reel := false
+var reels := 0                       # 放过几段演出
 var drawing := 0                     # 有几张截图正等着画面
 
 
@@ -49,6 +52,7 @@ func _initialize() -> void:
 			"skip": skip = true
 			"prologue": only_prologue = true
 			"miss", "wrong": front = a
+			"reel": reel = true
 			"last":
 				last = true
 				chosen = Tables.LAST
@@ -76,10 +80,15 @@ func _initialize() -> void:
 			main.falls = [{"case": "changsheng", "foe": "cauldron", "turn": 6.0, "pol": 1.0}])
 	root.add_child(main)
 	_tap_guides()
+	if skip: _cut()
 	create_timer(900.0 if shots == "" else 500.0).timeout.connect(func(): _end("超时，停在 " + str(seen)))
 
 
 func _end(why := "") -> void:
+	if reel:
+		print("YY_PLAY_RESULT reel=%d %s" % [reels, "ok" if why == "" else "FAIL " + why])
+		quit(0 if why == "" else 1)
+		return
 	if why == "" and not skip and lessons != 4: why = "序章只打完 %d 场" % lessons
 	if why == "" and ended != "end_lost" and cases != int(not skip) + (1 if last else 2) * int(not only_prologue): why = "定案只做了 %d 次" % cases
 	if why == "" and cases > 2 and pasts == 0: why = "办后案时没有翻过前卷"
@@ -119,18 +128,56 @@ func _untaught() -> void:
 	while get_nodes_in_group("guide").any(func(g): return not g.acting): await create_timer(0.3).timeout
 
 
-## 有一段演出正在放，就等它放完。带 skip 的那几局，当场点掉
+## 有一段演出正在放，就等它放完
 func _played() -> void:
+	while not get_nodes_in_group("cutscene").is_empty(): await create_timer(0.1).timeout
+
+
+## 带 skip 的那几局，演出一开场就点掉
+func _cut() -> void:
 	while true:
-		var on := get_nodes_in_group("cutscene")
-		if on.is_empty(): return
-		if skip: for c in on: c.skip()
+		for c in get_nodes_in_group("cutscene"): c.skip()
 		await create_timer(0.1).timeout
+
+
+## 演出台上的一段：逢双开场就跳过，逢单看完；两种走法，收场都要停在该停的样子
+func _watch(s: Screen) -> void:
+	var mine := func() -> Array: return get_nodes_in_group("cutscene").filter(func(c): return s.is_ancestor_of(c))
+	while mine.call().is_empty(): await process_frame
+	var c: Cutscene = mine.call()[0]
+	var end := {}
+	c.tree_exiting.connect(func():
+		end.table = s.stage.modulate.a
+		end.pol = s.hero.pol if s is DuelScreen else 0)
+	var kind: String = s.reel if s is DuelScreen else "place"
+	if reels % 2 == 0:
+		await create_timer(0.3).timeout
+		c.skip()
+		await create_timer(0.1).timeout
+		if end.is_empty(): return _end("第 %d 段跳不过去" % reels)
+	while end.is_empty(): await process_frame
+	if absf(end.table - (0.0 if kind == "fall" else 1.0)) > 0.02: _end("%s 收场时，桌面的样子不对" % kind)      # 首领倒下以后，桌上的东西不再回来
+	if kind in ["yang", "yin"] and end.pol != (1 if kind == "yang" else -1): _end("化形以后，台上还是原来那个人")
 
 
 func _on_screen(s) -> void:
 	var tag: String = s.get_script().get_global_name()
 	seen.append(tag)
+	if reel:
+		if s is TitleScreen:
+			if reels == 0: s.done.emit("lab")
+			else: _end()
+		elif s is LabScreen: s.done.emit("reel" if reels == 0 else "title")
+		elif s is ReelScreen and s.place == "":
+			var all: Array = []
+			for row in ReelScreen.list(): all.append_array(row[1].map(func(x): return x[0]))
+			reels += 1
+			if reels > all.size():
+				reels -= 1
+				s.done.emit("")
+			else: s.done.emit(all[reels - 1])
+		else: await _watch(s)
+		return
 	if s is DuelScreen:
 		s.auto = _lesson if not s.lesson.is_empty() else _duel
 		if skip and not s.lesson.is_empty():

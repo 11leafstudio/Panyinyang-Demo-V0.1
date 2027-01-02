@@ -9,10 +9,12 @@ var now := 0.0
 var plate := Control.new()
 var stage := Control.new()
 var _tw: Tween
+var _tip: Label
 
 
 func _init() -> void:
 	add_to_group("cutscene")
+	z_index = 80                   # 盖过页面上抬高了的字
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	for c in [plate, stage]:
 		c.size = Vector2(1920, 1080)
@@ -34,6 +36,7 @@ func _fit() -> void:
 
 ## 从头放到尾，放完把自己收走
 func play() -> void:
+	if long > 2.0: _tip = Pal.label(stage, "点击跳过", Vector2(1640, 1024), 24, Pal.UI, Pal.DIM, 240, HORIZONTAL_ALIGNMENT_RIGHT)
 	_go(0.0)
 	_tw = create_tween()
 	_tw.tween_method(_go, 0.0, long, long)
@@ -44,6 +47,7 @@ func play() -> void:
 func _go(t: float) -> void:
 	now = t
 	pose(t)
+	if _tip: _tip.modulate.a = window(t, 0.3, long - 0.4)
 
 
 func pose(_t: float) -> void:
@@ -61,6 +65,14 @@ func _input(e: InputEvent) -> void:
 	if (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) or e.is_action("ui_accept") or e.is_action("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		skip()
+
+
+## 照时间取值。keys 写着第几秒是多少：[[秒, 值], …]，两点之间放缓过渡；值可以是数，也可以是位置
+static func key(t: float, keys: Array) -> Variant:
+	if t <= keys[0][0]: return keys[0][1]
+	for i in range(1, keys.size()):
+		if t < keys[i][0]: return lerp(keys[i - 1][1], keys[i][1], smoothstep(keys[i - 1][0], keys[i][0], t))
+	return keys[-1][1]
 
 
 ## 第 a 秒到第 b 秒之间，由 0 升到 1，两头放缓

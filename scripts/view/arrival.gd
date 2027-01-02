@@ -11,12 +11,13 @@ var word := Control.new()
 var swash: TextureRect
 
 
-static func of(p_page: Screen, place: String, name_text: String, sub := "") -> Arrival:
+## whole：不管看没看过，都从头放完整的一段，也不记成看过
+static func of(p_page: Screen, place: String, name_text: String, sub := "", whole := false) -> Arrival:
 	var a := Arrival.new()
 	a.page = p_page
 	var key := "at_" + place
-	a.long = AGAIN if p_page.main.seen.has(key) else FIRST
-	if a.long == FIRST: p_page.main.learn(key)
+	a.long = AGAIN if p_page.main.seen.has(key) and not whole else FIRST
+	if a.long == FIRST and not whole: p_page.main.learn(key)
 	a.word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	a.stage.add_child(a.word)
 	var wide := 150.0 * name_text.length()
