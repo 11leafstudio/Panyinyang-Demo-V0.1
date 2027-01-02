@@ -21,7 +21,9 @@ var shown := false                 ## 结果已经摆出来了
 
 
 func build() -> void:
-	table("勘案")
+	if file == null: file = run.file
+	var at: String = file.doc.scenes.filter(func(s): return s.id == scene_id)[0].place_id
+	table("勘案", Place.art(at), Place.of(at).desk, Place.of(at).rain)
 	p = file.desk(scene_id)
 	var hour: int = file.hours.get(scene_id, 0)
 	head = p.name + ("·" + HOUR[hour] if hour != 0 else "")
@@ -50,12 +52,30 @@ func build() -> void:
 	_brush(p.answers[0].pol)
 	speak()
 	tally()
+	if steps.is_empty(): _ready_made()
+	await _arrive(at, hour)
 	if not steps.is_empty():
 		coach = CaseLesson.new(steps, self)
 		await banner("其四·勘案", Pal.FROST, 0.5, "序章")
 		await coach.run()
 		done.emit(null)
 		return
+	await teach("tip_trace")
+	await teach("tip_scene")
+	if p.evidence.any(func(e): return e.id == file.planted): await teach("tip_plant")
+	if file.mute != "": await teach("tip_mute")
+	if run.past: await teach("tip_past")
+	if file.truth_list(true).any(func(a): return not p.answers.has(a)): await teach("tip_crowd" if file.doc.get("crowd", false) else "tip_cross")
+
+
+## 先看一眼现场，再摆开桌子
+func _arrive(at: String, hour: int) -> void:
+	var a := Arrival.of(self, at, p.name if steps.is_empty() else Place.of(at).name, HOUR.get(hour, ""))
+	add_child(a)
+	await a.play()
+
+
+func _ready_made() -> void:
 	# 这桩案子以前几局查实的线，替玩家先连好，盖印即可
 	for a in p.answers:
 		if file.known.has(a.id):
@@ -65,12 +85,6 @@ func build() -> void:
 	Pal.button(stage, "规则", Rect2(1556, 24, 130, 56), open_rules)
 	Pal.button(stage, "指点", Rect2(1718, 24, 130, 56), advise)
 	Pal.button(tools, "离开", Rect2(1260, 938, 130, 58), func(): done.emit(null))
-	await teach("tip_trace")
-	await teach("tip_scene")
-	if p.evidence.any(func(e): return e.id == file.planted): await teach("tip_plant")
-	if file.mute != "": await teach("tip_mute")
-	if run.past: await teach("tip_past")
-	if file.truth_list(true).any(func(a): return not p.answers.has(a)): await teach("tip_crowd" if file.doc.get("crowd", false) else "tip_cross")
 
 
 func _seal_button() -> void:

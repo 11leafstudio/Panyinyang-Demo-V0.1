@@ -7,12 +7,12 @@
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "facts": ["剑下没有血","祠门从里面闩着","雨自子时下到天亮","人死在亥时"],
 "scenes": [
- {"id":"alley","name":"雨巷现场",
+ {"id":"alley","name":"雨巷现场", "place_id": "stage_alley",
   "items":[
    {"id":"p_poison","name":"朱砂毒瓶","card_id":"ev_poison","pol":1,"note":"瓶中余毒，正是死因。","spot":"瓶塞上"},
    {"id":"p_mask","name":"裂纹瓷面具","card_id":"ev_mask","pol":-1,"note":"子时，有人戴着它扮作判官，走过巷口。","spot":"系带上"},
    {"id":"p_wire","name":"断弦","card_id":"ev_wire","pol":0,"note":"断口生满铁锈，早在落雨之前便已断了。","spot":"弦轴上"}]},
- {"id":"shrine","name":"祠中尸身",
+ {"id":"shrine","name":"祠中尸身", "place_id": "observatory",
   "items":[
    {"id":"p_chip","name":"经脉芯片","card_id":"ev_chip","pol":1,"note":"死者的经脉图。毒走心脉，亥时停住。","spot":"边角"},
    {"id":"p_scroll","name":"残卷","card_id":"ev_scroll","pol":-1,"note":"一纸判词。死者写着谢无咎，落款却是明日。","spot":"卷边"},
@@ -84,6 +84,8 @@
 },
 "stage_id": "observatory",
 "field_id": "stage_vault",
+"plot_place_id": "stage_alley",
+"hand_place_id": "observatory",
 "boss": {"foe_id":"wuchang","word":"无常"},
 "route_ids": ["leg_enter","leg_first","leg_night","leg_again","leg_gate"]
 }

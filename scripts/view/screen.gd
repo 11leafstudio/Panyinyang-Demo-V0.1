@@ -8,6 +8,8 @@ signal done(result)
 var plate := Control.new()
 var stage := Control.new()
 var main
+var art: TextureRect               ## 铺满整页的那张画
+var murk: ColorRect                ## 压在画上的暗
 var hush := false                  ## 有人正在讲解：悬停词条先不出来
 
 
@@ -42,21 +44,20 @@ func _fit() -> void:
 	stage.position = ((size - stage.size) / 2).floor()
 
 
-func backdrop(texture: Texture2D, shade := 0.0, rain := false) -> TextureRect:
-	var t := Pal.pic(plate, texture, Rect2(0, 0, 1920, 1080), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
-	if shade > 0.0: Pal.dark(plate, shade)
+func backdrop(texture: Texture2D, shade := 0.0, rain := false) -> void:
+	art = Pal.pic(plate, texture, Rect2(0, 0, 1920, 1080), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	if shade > 0.0: murk = Pal.dark(plate, shade)
 	if rain:
 		var r := ColorRect.new()
 		r.size = plate.size
 		r.material = Pal.shader("res://shaders/rain.gdshader")
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		plate.add_child(r)
-	return t
 
 
 ## 把一处地方铺成背景。下不下雨跟着地方走
-func at_place(id: String, shade := 0.0) -> TextureRect:
-	return backdrop(Place.art(id), shade, Place.of(id).rain)
+func at_place(id: String, shade := 0.0) -> void:
+	backdrop(Place.art(id), shade, Place.of(id).rain)
 
 
 ## 上下两片墨，给压在场景上的字垫底。窗口比 16:9 高时，外侧一并涂满。

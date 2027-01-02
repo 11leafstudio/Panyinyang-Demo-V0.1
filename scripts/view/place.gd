@@ -1,6 +1,7 @@
 class_name Place
 extends RefCounted
-## 一处地方：叫什么，用哪张画，下不下雨，对决时压多暗。都写在 data/case/places.json，id 就是画的文件名。
+## 一处地方：叫什么，用哪张画，下不下雨。都写在 data/case/places.json，id 就是画的文件名。
+## dim 是对决时压多暗，desk 是勘案时压多暗，focus 是从门里望进去时，取画上从左数几分之几的那一段。
 
 const Tables := preload("res://scripts/tables.gd")
 const BRIDGE := "stage_bridge"      ## 序章、试牌和动作台都在长桥上

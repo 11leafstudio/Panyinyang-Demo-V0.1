@@ -94,7 +94,7 @@
 | 敌人 | `data/foes/foes.json` |
 | 案情、口供、判录 | `data/case/changsheng.json`（当铺案）、`data/case/tingyu.json`（听雨亭案）、`data/case/changqiao.json`（长桥案）、`data/case/yuansheng.json`（后案）、`data/case/zishen.json`（终卷） |
 | 人物和痕迹（各案共用） | `data/case/people.json` |
-| 各处地方：用哪张画，下不下雨，对决时压多暗 | `data/case/places.json`（id 就是画的文件名；每桩案子在自己的表里写 `stage_id` 首领在哪里、`field_id` 普通对决在哪里） |
+| 各处地方：用哪张画，下不下雨，对决和勘案时各压多暗 | `data/case/places.json`（id 就是画的文件名；每桩案子在自己的表里写 `stage_id` 首领在哪里、`field_id` 普通对决在哪里，每处现场写 `place_id`；案卷里「缘起」「始末」两段配哪幅画，写 `plot_place_id` 和 `hand_place_id`） |
 | 序章、旧卷、首次提示、词条、要诀 | `data/guide/`（数字会自动从上面那张数值表里取） |
 | 颜色和字体 | `scripts/view/pal.gd` |
 | 动作 | `scripts/view/actor.gd` |
@@ -108,7 +108,7 @@
 
 ## 美术怎么来的
 
-`assets/` 由 24 张原创设定图版切出，脚本在 `tools/art/`。图版里没有的（三桩旧案的十件证物、六张判决牌、墨蛉群、无面戏傀、当铺内景、听雨亭、桥头戏台、雨巷、竹桥、卷库、终卷的镜中长街、各人的半身像）由 `tools/art/props/` 里的脚本建模、上墨、压纹，照图版的笔触和配色做出来。`assets/atlas/` 里每个小件是一个 AtlasTexture，可以直接拖进场景。主标题字形由 `tools/art/logo.py` 生成。界面用的笔触、圆圈、方印和宣纸在 `assets/07_Ink_Kit/`，由 `tools/art/ink.py` 一笔笔画出来，不取自任何图片。
+`assets/` 由 24 张原创设定图版切出，脚本在 `tools/art/`。图版里没有的（三桩旧案的十件证物、六张判决牌、墨蛉群、无面戏傀、当铺内景、听雨亭、桥头戏台、雨巷、竹桥、卷库、六处现场和教学旧卷的渡口、终卷的镜中长街、各人的半身像）由 `tools/art/props/` 里的脚本建模、上墨、压纹，照图版的笔触和配色做出来。`assets/atlas/` 里每个小件是一个 AtlasTexture，可以直接拖进场景。主标题字形由 `tools/art/logo.py` 生成。界面用的笔触、圆圈、方印和宣纸在 `assets/07_Ink_Kit/`，由 `tools/art/ink.py` 一笔笔画出来，不取自任何图片。
 
 ## 字体授权
 

@@ -38,7 +38,7 @@
 "cast_ids": ["self_shop","self_kiosk","self_bridge","self_shrine","self_writer","self_reader"],
 "facts": ["信物都是托人送的","送到时没有署名","落款都是明日","有几个回合你不记得"],
 "scenes": [
- {"id":"mirror","name":"镜前","items":[
+ {"id":"mirror","name":"镜前", "place_id": "stage_mirror","items":[
   {"id":"z_walk","name":"空白的一页","art":"self_yang","pol":1,"spot":"页角","note":"判录里没有一处写着你走火入魔。判录是你自己写的。","fall":"{case}，对{foe}。走火入魔，去向没有记下。"},
   {"id":"z_write","name":"另一张空白","art":"self_yin","pol":-1,"spot":"页角","note":"判录里没有一处写着你冰心化傀。判录是你自己写的。","fall":"{case}，对{foe}。冰心化傀，所为没有记下。"},
   {"id":"z_mask","name":"面具","art":"ev_mask","pol":0,"spot":"","note":"一直戴在你脸上，许久没有摘下来过。"}]}

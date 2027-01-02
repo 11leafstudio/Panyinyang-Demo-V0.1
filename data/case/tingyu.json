@@ -11,12 +11,12 @@
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "facts": ["更钟敲了十三下","香只烧了一半","上亭子只有一座桥","雨下了一整夜"],
 "scenes": [
- {"id":"bridge","name":"桥头",
+ {"id":"bridge","name":"桥头", "place_id": "spot_bridge",
   "items":[
    {"id":"t_stone","name":"石敢当","card_id":"ev_stone","pol":1,"note":"镇桥的石碑。动手的人站在碑后，等过敲钟人。","other":"雨水冲了一整夜，碑上什么也没有留下。","spot":"红布上"},
    {"id":"t_rope","name":"钟绳","card_id":"ev_rope","pol":-1,"note":"绳上多出一个结，一共十三个，是有人刚系上去的。","other":"绳上打着结，敲一下，数一个。此刻还没有人动过。","spot":"绳头上"},
    {"id":"t_mirror","name":"八卦镜","art":"relic_bagua","pol":0,"note":"挂在桥头镇邪用的，镜面积着旧年的灰。","spot":"木框上"}]},
- {"id":"kiosk","name":"亭中",
+ {"id":"kiosk","name":"亭中", "place_id": "spot_kiosk",
   "items":[
    {"id":"t_incense","name":"半截香","card_id":"ev_incense","pol":1,"note":"香还燃着，正烧到一半。动手的人碰过这只香座。","other":"香还剩着半截。香灰被风吹散了，看不出什么。","spot":"香座上"},
    {"id":"t_clock","name":"漏壶","card_id":"ev_clock","pol":-1,"note":"有人添过水，亭里的子时，比别处迟了一刻。","other":"水位分毫不差，此刻还没有人动过。","spot":"木盖上"},
@@ -81,6 +81,8 @@
 },
 "stage_id": "stage_pavilion",
 "field_id": "stage_bamboo",
+"plot_place_id": "spot_bridge",
+"hand_place_id": "spot_kiosk",
 "boss": {"foe_id":"censer","word":"机灯","seals":14,"limit":6,"push":[2,2,3]},
 "route_ids": ["leg_enter","leg_bridge","leg_night","leg_kiosk"]
 }

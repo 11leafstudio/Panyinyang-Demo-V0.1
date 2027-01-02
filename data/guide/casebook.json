@@ -1,6 +1,6 @@
 {
 "scenes": [
- {"id":"ferry","name":"旧卷·渡口血扇",
+ {"id":"ferry","name":"旧卷·渡口血扇", "place_id": "spot_ferry",
   "items":[
    {"id":"o_fan","name":"染血折扇","card_id":"ev_fan","pol":1,"note":"扇骨浸血，正是凶器。","spot":"扇坠上"},
    {"id":"o_seal","name":"太极印","card_id":"ev_seal","pol":-1,"note":"有人冒称山门来客，凭这方假印叫开了门。","spot":"印钮上"}]}

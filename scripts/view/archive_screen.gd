@@ -5,6 +5,8 @@ extends Screen
 const Tables := preload("res://scripts/tables.gd")
 const Record := preload("res://scripts/record.gd")
 const SHEET := Rect2(1010, 150, 820, 760)
+const VIEW := Vector2(772, 262)     ## 段落上头那幅画多大
+const WHERE := {"缘起": "plot_place_id", "始末": "hand_place_id"}      ## 哪一段发生在哪里，写在案件表里；特别真相用首领守着的那一处
 
 var at := ""                       ## 翻到哪一桩
 var cell := ""                     ## 翻开的那一段
@@ -74,13 +76,15 @@ func show_page(id: String) -> void:
 		return
 	var p: Dictionary = Record.page(docs[at], id)
 	Pal.paper(sheet, SHEET, 12.0)
-	var o := SHEET.position + Vector2(64, 40)
-	Pal.label(sheet, p.head, o, 72, Pal.DISPLAY, Pal.PAPER_INK)
-	Pal.label(sheet, _who(p), o + Vector2(0, 104), 28, Pal.HEAD, Color(Pal.PAPER_INK, 0.72), SHEET.size.x - 128)
-	Hairline.rule(sheet, o + Vector2(0, 164), SHEET.size.x - 128, Color(Pal.PAPER_INK, 0.45))
-	var l := Pal.label(sheet, p.text, o + Vector2(0, 196), 29, Pal.SERIF, Pal.PAPER_INK, SHEET.size.x - 128)
+	# 上半截是那处地方的画，题头压在画上；正文写在底下的纸上
+	var view := Pal.pic(sheet, Place.art(docs[at][WHERE.get(p.head, "stage_id")]), Rect2(SHEET.position + Vector2(24, 24), VIEW), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	view.material = Pal.shader("res://shaders/card.gdshader", {"noise": Pal.NOISE, "size": VIEW, "ink_from": 0.52, "seed": fposmod(id.hash() * 0.013, 1.0)})
+	var o := SHEET.position + Vector2(64, 168)
+	Pal.rim(Pal.label(sheet, p.head, o, 84, Pal.DISPLAY), 16)
+	Pal.rim(Pal.label(sheet, _who(p), o + Vector2(Pal.DISPLAY.get_string_size(p.head, HORIZONTAL_ALIGNMENT_LEFT, -1, 84).x + 26, 50), 27, Pal.HEAD, Pal.FROST, 480), 12)
+	var l := Pal.label(sheet, p.text, SHEET.position + Vector2(64, 316), 29, Pal.SERIF, Pal.PAPER_INK, SHEET.size.x - 128)
 	l.add_theme_constant_override("line_spacing", 12)
-	Pal.ink(sheet, "seal_case", Rect2(SHEET.end - Vector2(196, 196), Vector2(140, 140)), Color(Pal.SEAL, 0.9))
+	Pal.ink(sheet, "seal_case", Rect2(SHEET.position + Vector2(SHEET.size.x - 168, 190), Vector2(116, 116)), Pal.SEAL)
 
 
 func _who(p: Dictionary) -> String:
