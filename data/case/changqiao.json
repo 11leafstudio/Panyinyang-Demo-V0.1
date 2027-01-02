@@ -13,12 +13,12 @@
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "facts": ["灯只灭了三息","说出的脸没有两张相同","戏单只剩半张","末折满座，无人离席"],
 "scenes": [
- {"id":"boards","name":"台上",
+ {"id":"boards","name":"台上", "place_id": "spot_boards",
   "items":[
    {"id":"q_fan","name":"染血折扇","card_id":"ev_fan","pol":1,"note":"戏里的一刀用的是它。扇骨里藏着真刃，已经见了血。","spot":"扇坠上"},
    {"id":"q_bill","name":"半张戏单","card_id":"ev_bill","pol":-1,"note":"班主攥在手里的半张。另外半张，在布局的人那里。","spot":"纸角上"},
    {"id":"q_brush","name":"勾脸笔","art":"relic_brush","pol":0,"note":"后台勾脸的笔。油彩早就干了，今晚没有人用过。","spot":"笔杆上"}]},
- {"id":"seats","name":"台下",
+ {"id":"seats","name":"台下", "place_id": "spot_seats",
   "items":[
    {"id":"q_wire","name":"断弦","card_id":"ev_wire","pol":1,"note":"吊着灯的那根弦，断口是新的。灯就灭在它断的时候。","spot":"弦轴上"},
    {"id":"q_faces","name":"一叠画像","card_id":"ev_faces","pol":-1,"note":"照口述画下的凶手，张张不同。有人要的就是这个。","spot":"封皮上"},
@@ -90,6 +90,8 @@
 },
 "stage_id": "stage_opera",
 "field_id": "stage_bridge",
+"plot_place_id": "spot_seats",
+"hand_place_id": "spot_boards",
 "boss": {"foe_id":"froststring","word":"霜弦","seals":16,"limit":6,"push":[2,1,2]},
 "route_ids": ["leg_enter","leg_first","leg_night","leg_again"]
 }

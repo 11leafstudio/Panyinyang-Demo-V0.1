@@ -119,6 +119,15 @@ func _untaught() -> void:
 	while get_nodes_in_group("guide").any(func(g): return not g.acting): await create_timer(0.3).timeout
 
 
+## 有一段演出正在放，就等它放完。带 skip 的那几局，当场点掉
+func _played() -> void:
+	while true:
+		var on := get_nodes_in_group("cutscene")
+		if on.is_empty(): return
+		if skip: for c in on: c.skip()
+		await create_timer(0.1).timeout
+
+
 func _on_screen(s) -> void:
 	var tag: String = s.get_script().get_global_name()
 	seen.append(tag)
@@ -129,6 +138,7 @@ func _on_screen(s) -> void:
 			s.done.emit("skip")
 		return
 	await _shot(tag, 1.6)
+	await _played()
 	await _untaught()
 	if s is TitleScreen:
 		if not main.read.is_empty() and not filed: s.done.emit("archive")

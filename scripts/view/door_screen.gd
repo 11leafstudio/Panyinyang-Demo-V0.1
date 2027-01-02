@@ -12,7 +12,10 @@ const WHAT := {
 const HOURLY := {1: "只查得到红线：谁动的手", -1: "只查得到银线：谁布的局"}      ## 听雨亭案
 const SPOT := {1: Rect2(392, 528, 252, 392), -1: Rect2(1296, 542, 268, 376)}
 
+const LOC := {"vault": "loc_vault", "pawnshop": "loc_pawnshop", "pavilion": "loc_pavilion", "visit": "loc_alley"}
+
 var run
+var swirls := {}                    ## 哪一侧 -> 门里那层漩涡
 
 
 func build() -> void:
@@ -78,7 +81,8 @@ func _door(side: int, to: Dictionary) -> void:
 	var swirl := ColorRect.new()
 	swirl.position = r.position
 	swirl.size = r.size
-	swirl.material = Pal.shader("res://shaders/vortex.gdshader", {"noise": Pal.NOISE, "tint": col, "gain": 0.7, "spin": 0.22 * side})
+	swirl.material = Pal.shader("res://shaders/vortex.gdshader", {"noise": Pal.NOISE, "tint": col, "gain": 0.7, "look": 0.0, "spin": 0.22 * side}.merged(_beyond(to, r.size)))
+	swirls[side] = swirl.material
 	swirl.mouse_filter = Control.MOUSE_FILTER_STOP
 	swirl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	plate.add_child(swirl)
@@ -102,11 +106,36 @@ func _door(side: int, to: Dictionary) -> void:
 	var top: int = int(run.t.heart_max) - 1
 	var next := clampi(run.heart + side * int(run.t.door_heart), -top, top)
 	Pal.label(plate, "入门后，心劫由%s变为%s" % [_heart(run.heart) + (" " if run.heart != 0 else ""), _heart(next)] if next != run.heart else "心劫不再偏移", Vector2(x + 30, 954), 20, Pal.UI, Pal.DIM, 440)
-	var m: ShaderMaterial = swirl.material
-	swirl.mouse_entered.connect(func(): create_tween().tween_method(Pal.uniform.bind(m, "gain"), m.get_shader_parameter("gain"), 1.7, 0.2))
-	swirl.mouse_exited.connect(func(): create_tween().tween_method(Pal.uniform.bind(m, "gain"), m.get_shader_parameter("gain"), 0.7, 0.3))
+	swirl.mouse_entered.connect(_peer.bind(side, 1.0, 0.25))
+	swirl.mouse_exited.connect(_peer.bind(side, 0.0, 0.3))
 	swirl.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed: choose(side))
+
+
+## 门后是哪里：现场、对决的场景，或者秘库、当铺这些去处。门框窄，只取画里最要紧的那一条
+func _beyond(to: Dictionary, door: Vector2) -> Dictionary:
+	var t: Texture2D
+	var focus := 0.5
+	if LOC.has(to.kind): t = Pal.tex(LOC[to.kind])
+	else:
+		var id: String = run.file.doc.field_id if to.kind == "duel" else run.file.doc.scenes.filter(func(s): return s.id == to.scene_id)[0].place_id
+		t = Place.art(id)
+		focus = Place.of(id).get("focus", 0.5)
+	var r := Rect2(Vector2.ZERO, t.get_size())
+	if t is AtlasTexture:
+		r = t.region
+		t = t.atlas
+	var wide := r.size.y * door.x / door.y
+	r = Rect2(r.position.x + clampf(r.size.x * focus - wide / 2, 0.0, r.size.x - wide), r.position.y, wide, r.size.y)
+	return {"view": t, "area": Vector4(r.position.x / t.get_width(), r.position.y / t.get_height(), r.size.x / t.get_width(), r.size.y / t.get_height())}
+
+
+## 停在门前，漩涡退开，看得更清楚
+func _peer(side: int, to: float, time: float) -> void:
+	var m: ShaderMaterial = swirls[side]
+	var tw := create_tween().set_parallel()
+	tw.tween_method(Pal.uniform.bind(m, "look"), m.get_shader_parameter("look"), to, time)
+	tw.tween_method(Pal.uniform.bind(m, "gain"), m.get_shader_parameter("gain"), 0.7 + to * 0.7, time)
 
 
 var _gone := false
@@ -116,6 +145,7 @@ func choose(side: int) -> void:
 	_gone = true
 	var c := SPOT[side].get_center() as Vector2
 	plate.pivot_offset = c
+	_peer(side, 1.0, 0.2)
 	vfx("burst", c, 700, 0.0, Pal.side(side) * 1.4, 0.6, plate)
 	var tw := create_tween().set_parallel()
 	tw.tween_property(plate, "scale", plate.scale * 3.2, 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)

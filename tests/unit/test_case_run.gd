@@ -824,10 +824,20 @@ func test_the_last_duel_can_be_won() -> void:
 func test_places() -> void:
 	var places := Tables.table("res://data/case/places.json")
 	var fields := {}
+	var spots := {}
 	for path in Tables.CASES + [Tables.LAST_CASE]:
 		var d := Tables.doc(path)
-		for k in ["stage_id", "field_id"]: if d.has(k): expect_true(places.has(d[k]), "%s 写了一处没有登记的地方 %s" % [d.case.name, d[k]])
+		for k in ["stage_id", "field_id", "plot_place_id", "hand_place_id"]: if d.has(k): expect_true(places.has(d[k]), "%s 写了一处没有登记的地方 %s" % [d.case.name, d[k]])
 		if d.has("field_id"): fields[d.field_id] = true
+		for s in d.scenes: spots[d.case.id + s.id] = s.place_id
 	expect_eq(fields.size(), Tables.CASES.size(), "有两桩案子的普通对决在同一处")
+	# 九处现场各有各的画，勘案时压多暗都写明了；教学旧卷的渡口也算一处
+	expect_eq(spots.size(), 9)
+	for s in Tables.doc("res://data/guide/casebook.json").scenes: spots[s.id] = s.place_id
+	var seen := {}
+	for s in spots:
+		expect_true(places.has(spots[s]) and places[spots[s]].get("desk", 0.0) >= 0.85, s + " 的现场没有画，或者没有压暗")
+		seen[spots[s]] = true
+	expect_eq(seen.size(), spots.size(), "有两处现场用了同一张画")
 	for id in places: expect_true(ResourceLoader.exists("res://assets/03_Stages_and_Scenes/%s.webp" % id), id + " 没有画")
 	for id in ["shop", "stage_vault"]: expect_true(not places[id].rain, id + " 在室内，不该下雨")

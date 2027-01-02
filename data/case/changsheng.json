@@ -11,12 +11,12 @@
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "facts": ["库房里没有灯","三把钥匙都挂在墙上","账本少了一页","当天只收过一口木箱"],
 "scenes": [
- {"id":"storeroom","name":"库房",
+ {"id":"storeroom","name":"库房", "place_id": "spot_storeroom",
   "items":[
    {"id":"c_chest","name":"木箱","card_id":"ev_chest","pol":1,"note":"当天唯一收下的当品。账房死前，最后碰的就是它。","spot":"箱口"},
    {"id":"c_keys","name":"三把钥匙","card_id":"ev_keys","pol":-1,"note":"三把都在原处，像是没有人动过。有人要你这么想。","spot":"木牌上"},
    {"id":"c_gourd","name":"封口酒葫芦","art":"relic_gourd","pol":0,"note":"封口的符纸还是旧年贴的，许久没有人动过。","spot":"符纸上"}]},
- {"id":"counter","name":"柜台",
+ {"id":"counter","name":"柜台", "place_id": "spot_counter",
   "items":[
    {"id":"c_ticket","name":"当票","card_id":"ev_ticket","pol":1,"note":"木箱凭它进的库房。写着「活当一件」，没有署名。","spot":"票角"},
    {"id":"c_ledger","name":"缺页账本","card_id":"ev_ledger","pol":-1,"note":"当天那一页被人撕走了。有人不想让你看见。","spot":"书脊上"},
@@ -81,6 +81,8 @@
 },
 "stage_id": "shop",
 "field_id": "stage_alley",
+"plot_place_id": "spot_counter",
+"hand_place_id": "spot_storeroom",
 "boss": {"foe_id":"cauldron","word":"赤鼎","seals":14},
 "route_ids": ["leg_enter","leg_first","leg_night","leg_again"]
 }

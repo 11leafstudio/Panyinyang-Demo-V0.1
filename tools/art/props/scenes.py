@@ -154,7 +154,132 @@ def bamboo():
     save("stage_bamboo", out)
 
 
-JOBS = {"alley": lambda: plain("stage_alley", (27, 388, 660, 731)), "vault": lambda: plain("stage_vault", (684, 388, 1317, 731)), "bamboo": bamboo}
+# ---------- 现场的空镜 ----------
+
+SPOT = (1280, 720)
+
+
+def prop(name, size, tone=1.0, warm=.35, flip=False):
+    """证物图版里的一件，褪去大半颜色，压进景里"""
+    im = Image.open(ART / "06_Godot_VFX_and_Slicing/props_evidence_2.webp").convert("RGBA")
+    x, y, w, h = map(int, (ART / f"atlas/ev_{name}.tres").read_text().split("Rect2(")[1].split(")")[0].split(","))
+    im = im.crop((x, y, x + w, y + h)).resize((size, round(size * h / w)), Image.LANCZOS)
+    if flip: im = ImageOps.mirror(im)
+    a = arr(im)
+    a[..., :3] = mix(lum(a[..., :3]) * np.array([.90, 1.0, 1.06]), a[..., :3], warm) * tone
+    return a
+
+
+def put(out, a, at):
+    """贴一件东西，at 是它的左上角"""
+    x, y = at
+    h, w = a.shape[:2]
+    out[y:y + h, x:x + w] = mix(out[y:y + h, x:x + w], a[..., :3], a[..., 3:] / 255)
+    return out
+
+
+def shade(out, at, size, much=.75):
+    """东西脚下的一片暗影"""
+    x, y = np.meshgrid(np.arange(out.shape[1]), np.arange(out.shape[0]))
+    return out * (1 - much * np.exp(-((x - at[0]) / size[0]) ** 2 - ((y - at[1]) / size[1]) ** 2))[..., None]
+
+
+def crop(name, box):
+    im = load(name)
+    im.tag = name
+    return arr(sharp(im, box, SPOT))
+
+
+def storeroom():
+    """库房：没有灯，只有窗格里漏进来的月光，照着一口木箱"""
+    a = crop("shop", (800, 410, 1600, 860))
+    g = lum(a)
+    hot = np.clip((a[..., 0] - a[..., 2] - 30) / 60, 0, 1)[..., None]                # 灯笼和符纸的红一律熄掉
+    a = mix(a, g * .5, hot)
+    ice = np.clip((np.minimum(a[..., 1], a[..., 2]) - a[..., 0] - 26) / 50, 0, 1)[..., None]
+    a = mix(a, lum(a) * .55, ice)
+    w, h = SPOT
+    x, y = grid(w, h)
+    out = (lum(a) / 255) ** 1.16 * 255 * np.array([.60, .74, .90]) * .62
+    beam = np.exp(-(((x - .24) - (y - .10) * .22) / .12) ** 2) * step(.02, .22, y) * (1 - step(.86, 1.02, y) * .6)
+    beam = (beam * (.72 + .5 * wisp(w, h, 17, 160)[..., 0]))[..., None]                # 一道斜进来的月光，里头浮着灰
+    out = out * (1 + 1.25 * beam) + np.array([92, 118, 140.]) * beam * .34
+    out = shade(out, (486, 668), (190, 24), .8)
+    c = prop("chest", 276, .82, .42)
+    c[..., :3] *= np.linspace(1.12, .62, c.shape[1])[None, :, None] * np.array([.86, .95, 1.06])
+    out = put(out, c, (348, 426))
+    save("spot_storeroom", vignette(out, .6, (.40, .52)))
+
+
+def counter():
+    """柜台：打烊以后，木栅里还亮着算盘"""
+    save("spot_counter", vignette(crop("shop", (190, 92, 1154, 634)) * .94, .5))
+
+
+def bridge():
+    """桥头：上亭子只有这一座桥，石敢当立在边上"""
+    im = load("stage_bamboo")
+    im.tag = "bamboo"
+    out = arr(ImageOps.fit(im.crop((130, 60, 1470, 814)), SPOT, Image.LANCZOS))
+    out = shade(out, (300, 650), (150, 22), .75)
+    out = put(out, prop("stone", 232, .74, .55), (188, 316))
+    gx, gy = grid(*SPOT)
+    fog = (np.exp(-((gy - .93) / .07) ** 2) * .34)[..., None] * wisp(*SPOT, 23, 180)
+    save("spot_bridge", vignette(rain(mix(out, MIST, fog), 120, 12), .5))
+
+
+def kiosk():
+    """亭中：香只烧了一半"""
+    a = dry(crop("stage_pavilion", (872, 330, 1472, 668)), 7)
+    save("spot_kiosk", vignette(rain(bloom(a, .5), 90, 15, .8), .46))
+
+
+def boards():
+    """台上：灯重新亮起以后，只剩一张没有五官的脸"""
+    save("spot_boards", vignette(crop("stage_opera", (620, 262, 1330, 661)), .5))
+
+
+def seats():
+    """台下：几条空凳，三根银线从地上走过"""
+    save("spot_seats", vignette(crop("stage_opera", (0, 426, 842, 900)) * 1.06, .5))
+
+
+def ferry():
+    """渡口：没有人的乌篷船，半开着的门，水面平得像镜子"""
+    w, h = SPOT
+    raw = TMP / "ferry.png"
+    if not raw.exists(): subprocess.run([BPY, HERE / "ferry.py", raw, TMP, ZM, "24", "1280"], check=True, stdout=subprocess.DEVNULL)
+    f, far = arr(Image.open(raw).convert("RGBA")), arr(Image.open(TMP / "ferry_far.png").convert("L"))[..., None] / 255
+    hills = grove()
+    sky = arr(ImageOps.fit(pic(hills[:575, 330:1352]), SPOT, Image.LANCZOS)) * .86
+    line = 262                                                          # 水天相接的地方
+    back = np.zeros((h, w, 3))
+    back[:line + 40] = sky[h - line - 40 - 150:h - 150]
+    y = np.linspace(0, 1, h)[:, None, None]
+    back = mix(back, np.repeat(np.repeat(MIST[None, None] * .92, h, 0), w, 1), step((line - 120) / h, (line - 12) / h, y))      # 山脚没进雾里
+    rgb, a = f[..., :3], f[..., 3:] / 255
+    r, g, b = rgb[..., :1], rgb[..., 1:2], rgb[..., 2:]
+    keep = np.clip((r - np.maximum(g, b) * 1.35 - 6) / 50, 0, 1)
+    t = np.clip(lum(rgb) / 255 * 1.30 - .05, 0, 1)
+    grey = t * t * (3 - 2 * t) * 255 * np.array([.90, 1.0, 1.06])
+    rgb = (.18 * rgb + .82 * grey) * (1 - keep) + rgb * keep
+    x, y = grid(w, h)
+    water = (y > line / h)[..., None]
+    mirror = back[::-1][h - 2 * line:h - 2 * line + h] if 2 * line >= h else np.concatenate([back[:line][::-1], np.repeat(back[:1], h, 0)], 0)[:h - line]
+    low = np.zeros_like(back)
+    low[line:] = mirror[:h - line]
+    solid = np.clip(1 - far * 1.7, 0, 1)
+    out = mix(back, rgb, a * np.clip(1 - (far - .10) / .55, 0, 1) ** .8)
+    out = np.where(water, out + low * .16 * np.clip(1 - lum(out) / 120, 0, 1), out)
+    fog = (.78 * np.exp(-((y - line / h) / .050) ** 2))[..., None] * np.clip((wisp(w, h, 41, 220) - .18) * 1.9, 0, 1) * np.clip((far - .05) * 7, 0, 1)
+    out = mix(out, MIST * 1.05, np.where(a > .02, fog, fog * 1.0))
+    flat = pic(out)
+    out = arr(upscale(flat.resize((960, 540), Image.LANCZOS)).resize(SPOT, Image.LANCZOS))
+    save("spot_ferry", vignette(bloom(out, .9), .5))
+
+
+JOBS = {"alley": lambda: plain("stage_alley", (27, 388, 660, 731)), "vault": lambda: plain("stage_vault", (684, 388, 1317, 731)), "bamboo": bamboo,
+        "storeroom": storeroom, "counter": counter, "bridge": bridge, "kiosk": kiosk, "boards": boards, "seats": seats, "ferry": ferry}
 
 if __name__ == "__main__":
     TMP.mkdir(parents=True, exist_ok=True)

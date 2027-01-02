@@ -1,13 +1,20 @@
 {
 "places": [
-{"id": "stage_bridge", "name": "长桥", "rain": true, "dim": 0.18},
-{"id": "stage_alley", "name": "雨巷", "rain": true, "dim": 0.24},
-{"id": "stage_bamboo", "name": "竹桥", "rain": true, "dim": 0.30},
-{"id": "stage_vault", "name": "卷库", "rain": false, "dim": 0.42},
+{"id": "stage_bridge", "name": "长桥", "rain": true, "dim": 0.18, "focus": 0.30},
+{"id": "stage_alley", "name": "雨巷", "rain": true, "dim": 0.24, "desk": 0.92, "focus": 0.42},
+{"id": "stage_bamboo", "name": "竹桥", "rain": true, "dim": 0.30, "focus": 0.22},
+{"id": "stage_vault", "name": "卷库", "rain": false, "dim": 0.42, "focus": 0.50},
 {"id": "shop", "name": "长生当铺", "rain": false, "dim": 0.55},
 {"id": "stage_pavilion", "name": "听雨亭", "rain": true, "dim": 0.55},
 {"id": "stage_opera", "name": "桥头戏台", "rain": true, "dim": 0.55},
-{"id": "observatory", "name": "观星祠", "rain": true, "dim": 0.55},
-{"id": "stage_mirror", "name": "镜中长街", "rain": true, "dim": 0.55}
+{"id": "observatory", "name": "观星祠", "rain": true, "dim": 0.55, "desk": 0.92},
+{"id": "stage_mirror", "name": "镜中长街", "rain": true, "dim": 0.55, "desk": 0.93},
+{"id": "spot_storeroom", "name": "库房", "rain": false, "focus": 0.36, "desk": 0.88},
+{"id": "spot_counter", "name": "柜台", "rain": false, "focus": 0.60, "desk": 0.92},
+{"id": "spot_bridge", "name": "桥头", "rain": true, "focus": 0.24, "desk": 0.94},
+{"id": "spot_kiosk", "name": "亭中", "rain": true, "focus": 0.25, "desk": 0.96},
+{"id": "spot_boards", "name": "台上", "rain": true, "focus": 0.50, "desk": 0.88},
+{"id": "spot_seats", "name": "台下", "rain": true, "focus": 0.66, "desk": 0.90},
+{"id": "spot_ferry", "name": "渡口", "rain": false, "focus": 0.58, "desk": 0.90}
 ]
 }
