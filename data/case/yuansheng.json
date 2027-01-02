@@ -4,6 +4,7 @@
  "premise":"子时落雨，观星祠。判官谢无咎死在星盘正中，胸口插着一把剑，剑下没有血。魂核不见了，祠门从里面闩着。",
  "alone":"那纸判词转了一圈，又回到写它的人手里。",
  "echo":"判词上的笔迹，你在自己的判录里见过。"},
+"dead_id": "judge",
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "facts": ["剑下没有血","祠门从里面闩着","雨自子时下到天亮","人死在亥时"],
 "scenes": [

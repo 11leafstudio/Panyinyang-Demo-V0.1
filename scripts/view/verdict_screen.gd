@@ -19,7 +19,7 @@ var _gone := false
 func build() -> void:
 	table("定案")
 	var shut: bool = file == run.past
-	Pal.label(stage, file.doc.case.name if shut else says("write"), Vector2(310, 26), 38, Pal.HEAD)
+	heading(file.doc.case.name if shut else says("write"))
 	facts()
 	history(Vector2(960, 40), 1394)
 	persons()
@@ -64,7 +64,7 @@ func _missing(a: Dictionary) -> String:
 
 func _spots() -> Dictionary:
 	return {"evidence": Rect2(684, TOP - 10, 552, 752), "left": Rect2(38, TOP - 10, 456, 744), "right": Rect2(1426, TOP - 10, 458, 744),
-		"facts": Rect2(300, 76, 1040, 46), "slots": Rect2(66, 938, 1080, 90), "slot_yang": Rect2(66, 938, 460, 90), "slot_yin": Rect2(536, 938, 460, 90),
+		"facts": _known, "slots": Rect2(66, 938, 1080, 90), "slot_yang": Rect2(66, 938, 460, 90), "slot_yin": Rect2(536, 938, 460, 90),
 		"state": Rect2(70, 884, 1320, 50), "stamp": Rect2(1390, 938, 430, 90)}
 
 

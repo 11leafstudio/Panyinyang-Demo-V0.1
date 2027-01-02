@@ -21,6 +21,8 @@ var pins := {}                     ## 人物 -> 端点；证物 -> {"left": 端�
 var boxes := {}                    ## id -> 可点的框，界面坐标
 var nodes := {}                    ## id -> 那一块画面
 var faces := {}                    ## 人物 -> 画像
+var dead := {}                     ## 替谁查的案：画像放在页眉左边。死者本来就坐在桌边的（失魂案的判官），印盖在他的画像上，见 _person
+var _known := Rect2()              ## 「已知」那一行在哪，指点时要圈它
 var _cols := {}                    ## 人物 -> 画像旁边那一栏字
 var _talk: Array = []              ## 已经摆出口供的人
 var _memo: Control                 ## 翻出来的夜访答话
@@ -32,6 +34,18 @@ func table(word: String, place: Texture2D = null, shade := 0.94, rain := false) 
 	backdrop(place if place else load("res://assets/04_Detective_and_Tabletop/desk.webp"), shade, rain)
 	Hairline.corners(stage, Rect2(30, 124, 1860, 752), 40.0)
 	Pal.label(stage, word, Vector2(84, 4), 104, Pal.DISPLAY)
+	dead = Victim.of(file.doc)
+	if file.doc.cast_ids.has(dead.get("id", "")): dead = {}
+	if not dead.is_empty(): Victim.put(stage, dead, Rect2(304, 10, 108, 108))
+
+
+## 页眉：标题一行。左边有死者的画像时，往右让一让
+func heading(text: String) -> void:
+	Pal.label(stage, text, Vector2(_from(), 26), 38, Pal.HEAD)
+
+
+func _from() -> float:
+	return 310.0 if dead.is_empty() else 432.0
 
 
 func says(key: String, pol := 0) -> String:
@@ -41,8 +55,14 @@ func says(key: String, pol := 0) -> String:
 
 ## 这桩案子已经坐实的事。真凶的口供一定和其中一条对不上
 func facts(y := 84.0) -> void:
-	Pal.label(stage, "已知", Vector2(312, y), 24, Pal.UI, Pal.DIM)
-	Pal.label(stage, "　·　".join(file.doc.facts), Vector2(384, y), 24, Pal.BOLD)
+	var x := _from() + 2
+	if not dead.is_empty(): x = _fact("死者", dead.name, x, y) + 40
+	_known = Rect2(x - 12, y - 8, _fact("已知", "　·　".join(file.doc.facts), x, y) - x + 24, 46)
+
+
+func _fact(head: String, text: String, x: float, y: float) -> float:
+	Pal.label(stage, head, Vector2(x, y), 24, Pal.UI, Pal.DIM)
+	return x + 72 + Pal.label(stage, text, Vector2(x + 72, y), 24, Pal.BOLD).get_minimum_size().x
 
 
 ## 后案的桌上，写着前案判得怎样；前案的卷宗也随时能翻
@@ -72,6 +92,7 @@ func _person(s: Dictionary, left: bool, y: float) -> void:
 	faces[s.id].flip_h = file.same() and not left             # 终卷：左右两列照镜子一样对着
 	_zoom(box, faces[s.id], 0.0 if left else 1.0)
 	_pin(s.id, Vector2(486 if left else 1434, y + FACE / 2))
+	if s.id == file.doc.get("dead_id", ""): Victim.mark(faces[s.id], FACE)
 	if file.asked.has(s.id): _visited(s.id)
 	if not file.caught.has(s.id): return
 	# 前案判中的人还在牢里：画像暗下去，盖一方囚印

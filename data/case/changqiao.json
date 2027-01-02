@@ -10,6 +10,7 @@
 "rule_id": "term_crowd",
 "brief": "动手的或是一人，或是四人：\n两条红线并不交汇，便是四人。",
 "crowd": true,
+"dead_id": "headman",
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "facts": ["灯只灭了三息","说出的脸没有两张相同","戏单只剩半张","末折满座，无人离席"],
 "scenes": [

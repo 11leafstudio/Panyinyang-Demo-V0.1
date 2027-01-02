@@ -8,6 +8,7 @@
 "rule_id": "term_due",
 "brief": "证物各有当期。每走完一程，\n便有一件被人赎走。",
 "redeem": true,
+"dead_id": "bookkeeper",
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "guest_id": "scribe",
 "guest_line": "当天进出的六人里，没有盲眼算师，多了一名代笔票师。",

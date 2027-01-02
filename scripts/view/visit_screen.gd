@@ -15,7 +15,7 @@ var words: Array = []              ## 已经问到的答话，[题头, 话]
 
 func build() -> void:
 	table("夜访", Pal.tex("loc_alley"), 0.87, true)
-	Pal.label(stage, "登门问一名嫌疑人，最多两句", Vector2(310, 26), 38, Pal.HEAD)
+	heading("登门问一名嫌疑人，最多两句")
 	facts()
 	history(Vector2(960, 40), 1394)
 	persons()
@@ -35,7 +35,7 @@ func build() -> void:
 
 
 func _spots() -> Dictionary:
-	return {"left": Rect2(38, TOP - 10, 456, 744), "right": Rect2(1426, TOP - 10, 458, 744), "asks": Rect2(66, 884, 960, 140), "facts": Rect2(300, 76, 1040, 46)}
+	return {"left": Rect2(38, TOP - 10, 456, 744), "right": Rect2(1426, TOP - 10, 458, 744), "asks": Rect2(66, 884, 960, 140), "facts": _known}
 
 
 ## 画像旁边不连线，用不着端点

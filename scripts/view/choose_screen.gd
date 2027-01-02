@@ -75,6 +75,8 @@ func _case(doc: Dictionary, boss: String, at: Vector2, first: bool) -> void:
 	var art := Pal.pic(box, Place.art(doc.stage_id), Rect2(Vector2.ZERO, PIC), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	art.material = Pal.shader("res://shaders/card.gdshader", {"noise": Pal.NOISE, "size": PIC, "ink_from": 0.78, "seed": fposmod(doc.case.id.hash() * 0.013, 1.0)})
 	art.modulate = Color(0.82, 0.82, 0.82)
+	var dead := Victim.of(doc)
+	if not dead.is_empty(): Victim.put(box, dead, Rect2(BOX.x - 140, 140, 116, 116))
 	Pal.rim(Pal.label(box, doc.case.name, Vector2(28, 262), 40, Pal.HEAD))
 	Hairline.rule(box, Vector2(28, 322), BOX.x - 56)
 	Pal.label(box, doc.case.intro[1], Vector2(28, 340), 24, Pal.SERIF, Pal.DIM, BOX.x - 56)
