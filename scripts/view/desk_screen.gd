@@ -23,12 +23,13 @@ var shown := false                 ## 结果已经摆出来了
 func build() -> void:
 	if file == null: file = run.file
 	var at: String = file.doc.scenes.filter(func(s): return s.id == scene_id)[0].place_id
+	var hour: int = file.hours.get(scene_id, 0)
+	alive = hour > 0
 	table("勘案", Place.art(at), Place.of(at).desk, Place.of(at).rain)
 	air = Place.of(at).air
 	p = file.desk(scene_id)
-	var hour: int = file.hours.get(scene_id, 0)
 	head = p.name + ("·" + HOUR[hour] if hour != 0 else "")
-	Pal.label(stage, head, Vector2(310, 26), 38, Pal.HEAD)
+	heading(head)
 	facts()
 	history(Vector2(350 + head.length() * 39, 40), 1212)
 	persons()
@@ -107,7 +108,7 @@ func _seal_button() -> void:
 func _spots() -> Dictionary:
 	var h: float = ROW * p.evidence.size() - 24
 	return {"evidence": Rect2(684, TOP - 10, 552, h), "left": Rect2(38, TOP - 10, 456, h), "right": Rect2(1426, TOP - 10, 458, h),
-		"facts": Rect2(300, 76, 1040, 46), "brushes": Rect2(66, 922, 1080, 90), "brush_yang": Rect2(66, 922, 460, 90), "brush_yin": Rect2(536, 922, 460, 90),
+		"facts": _known, "brushes": Rect2(66, 922, 1080, 90), "brush_yang": Rect2(66, 922, 460, 90), "brush_yin": Rect2(536, 922, 460, 90),
 		"stamp": Rect2(1594, 872, 156, 204), "result": Rect2(66, 890, 1440, 180), "help": Rect2(1358, 10, 506, 84), "past": Rect2(330 + head.length() * 39, 10, 1030 - head.length() * 39, 84)}
 
 

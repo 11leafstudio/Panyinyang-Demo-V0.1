@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""后加的美术件：证物、毛笔、判决牌的人物特写、夜访的半身像、专属嫌疑人、主角的半身像、墨蛉群、当铺和听雨亭的背景、桥头戏台、终卷的镜中长街。全部出自原有图版或本目录的底稿，画风才对得上。
+"""后加的美术件：证物、毛笔、判决牌的人物特写、夜访的半身像、专属嫌疑人、死者、主角的半身像、墨蛉群、当铺和听雨亭的背景、桥头戏台、终卷的镜中长街。全部出自原有图版或本目录的底稿，画风才对得上。
 
 用法：make.py <能 import bpy 的 python> <放大模型目录> <行书字体> <思源宋体> <临时目录> [只做这几样…]
 放大模型用 Real-ESRGAN 发布的 realesrgan-x4plus-anime（ncnn 版），不进仓库。
@@ -100,16 +100,21 @@ def visitors():
     sheet.save(ART / name, quality=84, method=6)
 
 
-def guests():
-    """每案的专属嫌疑人：一人一张图版，从左到右是夜访的半身像、判决牌的特写、桌面上带框的小画像。
-    画像存成临时目录里的 guest_<谁>.png，正方形，背景纯灰墨，没有边框；目录里没有的人，这次不做"""
-    at = {"scribe": (.34, .56, .74)}                                   # 特写取在画像的哪里：左、上、右，按整幅的几成算。要紧的东西放在上半截，下半截压着字
+def framed(im):
+    """给方方正正的一幅画像套上原图版的画框"""
     a = np.asarray(Image.open(ART / "02_Characters_and_Enemies/portraits.webp").convert("RGB")).astype(float)
     frame = np.median([a[y:y + 291, x:x + 291] for x in (138, 527, 916) for y in (57, 408)], 0)        # 六幅叠在一起取中数，剩下的就是画框
     frame[145:] = frame[145::-1]                                       # 六个人的衣摆都压在下边框上，下半截照上半截翻过来
     y, x = np.mgrid[0:291, 0:291]
     x, y = np.minimum(x, 290 - x), np.minimum(y, 290 - y)
     edge = np.clip(np.maximum(np.maximum(3.2 - np.minimum(x, y), 13 - x - y), (5.5 - np.minimum(x, y)) * (np.maximum(x, y) < 46)), 0, 1)[..., None]
+    return Image.fromarray((np.asarray(im.resize((291, 291), Image.LANCZOS)) * (1 - edge) + frame * edge).clip(0, 255).astype(np.uint8))
+
+
+def guests():
+    """每案的专属嫌疑人：一人一张图版，从左到右是夜访的半身像、判决牌的特写、桌面上带框的小画像。
+    画像存成临时目录里的 guest_<谁>.png，正方形，背景纯灰墨，没有边框；目录里没有的人，这次不做"""
+    at = {"scribe": (.34, .56, .74)}                                   # 特写取在画像的哪里：左、上、右，按整幅的几成算。要紧的东西放在上半截，下半截压着字
     for who, (left, top, right) in at.items():
         raw, name = TMP / f"guest_{who}.png", f"02_Characters_and_Enemies/guest_{who}.webp"
         if not raw.exists():
@@ -121,10 +126,21 @@ def guests():
         sheet.paste(im.crop((round(n * 12 / 291), round(n * 12 / 291), round(n * 279 / 291), round(n * 279 / 291))).resize((480, 480), Image.LANCZOS), (0, 0))
         tall = Image.fromarray(np.pad(np.asarray(im), ((0, n // 4), (0, 0), (0, 0)), "reflect"))               # 特写越过下沿的那一段在字底下，翻一截过去补上
         sheet.paste(tall.crop((round(n * left), round(n * top), round(n * right), round(n * (top + (right - left) * 458 / 324)))).resize((324, 458), Image.LANCZOS), (480, 0))
-        face = np.asarray(im.resize((291, 291), Image.LANCZOS)) * (1 - edge) + frame * edge
-        sheet.paste(Image.fromarray(face.clip(0, 255).astype(np.uint8)), (804, 0))
+        sheet.paste(framed(im), (804, 0))
         sheet.save(ART / name, quality=88, method=6)
         for part, *box in [("hd", 0, 0, 480, 480), ("pn", 480, 0, 324, 458), ("face", 804, 0, 291, 291)]: atlas(f"{part}_{who}", name, *box)
+
+
+def dead():
+    """三桩旧案的死者：只用小画像，三人拼成一张。画像存成临时目录里的 dead_<谁>.png，要求同上，取头和肩"""
+    name, at = "02_Characters_and_Enemies/dead.webp", {"bookkeeper": (.10, .01, .90), "ringer": (.10, .05, .90), "headman": (.10, .02, .90)}
+    sheet = Image.new("RGB", (291 * 3, 291))
+    for i, (who, (left, top, right)) in enumerate(at.items()):
+        im = Image.open(TMP / f"dead_{who}.png").convert("RGB")
+        n = im.width
+        sheet.paste(framed(im.crop((round(n * left), round(n * top), round(n * right), round(n * (top + right - left))))), (291 * i, 0))
+        atlas(f"face_{who}", name, 291 * i, 0, 291, 291)
+    sheet.save(ART / name, quality=88, method=6)
 
 
 def selves():
@@ -329,5 +345,5 @@ def brush():
 
 if __name__ == "__main__":
     TMP.mkdir(parents=True, exist_ok=True)
-    for job in [props, persons, visitors, guests, selves, mirror, swarm, places, theatre, puppet, brush]:
+    for job in [props, persons, visitors, guests, dead, selves, mirror, swarm, places, theatre, puppet, brush]:
         if len(sys.argv) < 7 or job.__name__ in sys.argv[6:]: job()

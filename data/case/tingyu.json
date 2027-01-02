@@ -8,6 +8,7 @@
 "rule_id": "term_hours",
 "brief": "两处现场各只去得了一次：\n子时之前查红线，子时之后查银线。",
 "split": true,
+"dead_id": "ringer",
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "facts": ["更钟敲了十三下","香只烧了一半","上亭子只有一座桥","雨下了一整夜"],
 "scenes": [

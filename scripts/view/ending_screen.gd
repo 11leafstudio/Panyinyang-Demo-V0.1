@@ -26,6 +26,8 @@ func build() -> void:
 	Pal.label(sheet, "判录", Vector2(60, 22), 64, Pal.DISPLAY, Pal.PAPER_INK)
 	Pal.label(sheet, file.doc.case.name, Vector2(210, 42), 32, Pal.HEAD, Pal.PAPER_INK)
 	Hairline.rule(sheet, Vector2(60, 114), WIDE - 120, Color(Pal.PAPER_INK, 0.45))
+	var dead := Victim.of(file.doc)
+	if not dead.is_empty(): Victim.put(sheet, dead, Rect2(WIDE - 200, -36, 140, 140))      # 像别在案卷上的照片，探出纸边
 	var y := 138.0
 	var n := 0
 	var parts: Array = Record.compose(file)

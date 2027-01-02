@@ -17,6 +17,11 @@
  {"id":"scribe","name":"代笔票师","short":"票师","seat_id":"diviner","wing":"left","face":"face_scribe","card_id":"pn_scribe","look":"长发，袖上有墨，\n掌心一枚圆票印。",
   "visit":{"truth":"这枚圆印跟了我十年，睡觉也攥在手里。","lie":"票印早就交回柜上了，我手里什么也没有。","point":"票根上的名字我记得，是{side}三家里的一个。"}}
 ],
+"dead": [
+ {"id":"bookkeeper","name":"账房先生","face":"face_bookkeeper"},
+ {"id":"ringer","name":"敲钟人","face":"face_ringer"},
+ {"id":"headman","name":"班主","face":"face_headman"}
+],
 "marks": [
  {"id":"mark_tassel","name":"红流苏","left_id":"pawnbroker","right_id":"songstress","trace":"挂着一缕红流苏","hint":"身上垂着红流苏"},
  {"id":"mark_smoke","name":"烟痕","left_id":"pawnbroker","right_id":"monk","trace":"熏着一圈烟痕","hint":"身边总有烟气"},
