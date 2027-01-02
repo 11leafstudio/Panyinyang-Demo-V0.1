@@ -201,7 +201,7 @@ func test_a_guest_takes_over_a_seat() -> void:
 			expect_eq([f.seats, f.guest()], [{g.seat_id: g.id}, g.id])
 			expect_eq(f.doc.cast_ids, doc.cast_ids.map(func(id): return g.id if id == g.seat_id else id), "只换这一席")
 			expect_eq([g.wing, Truth.of(g.id, f.marks)], [f.people[g.seat_id].wing, Truth.of(g.seat_id, base)], "坐谁的席，留谁的痕迹")
-			expect_eq(f.tell("intro")[0], doc.case.intro[0] + doc.guest_line, "开场报明换了谁")
+			expect_eq(f.tell("intro")[0], doc.case.intro[0] + doc.guest_lines[g.id], "开场报明换了谁")
 			for who in f.doc.cast_ids: expect_eq(f.say(who), f.part(who).lie if f.lies(who) else f.part(who).truth, who)
 			if f.crowd(): continue
 			f.known = _all(f)

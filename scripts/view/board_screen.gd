@@ -24,6 +24,7 @@ var faces := {}                    ## 人物 -> 画像
 var dead := {}                     ## 替谁查的案：画像放在页眉左边。死者本来就坐在桌边的（失魂案的判官），印盖在他的画像上，见 _person
 var alive := false                 ## 眼前这一处，他还在世：听雨亭案子时之前的桥头
 var _known := Rect2()              ## 「已知」那一行在哪，指点时要圈它
+var _head := 0.0                   ## 标题写到哪里为止
 var _cols := {}                    ## 人物 -> 画像旁边那一栏字
 var _talk: Array = []              ## 已经摆出口供的人
 var _memo: Control                 ## 翻出来的夜访答话
@@ -42,7 +43,7 @@ func table(word: String, place: Texture2D = null, shade := 0.94, rain := false) 
 
 ## 页眉：标题一行。左边有死者的画像时，往右让一让
 func heading(text: String) -> void:
-	Pal.label(stage, text, Vector2(_from(), 26), 38, Pal.HEAD)
+	_head = _from() + Pal.label(stage, text, Vector2(_from(), 26), 38, Pal.HEAD).get_minimum_size().x
 
 
 func _from() -> float:
@@ -66,10 +67,15 @@ func _fact(head: String, text: String, x: float, y: float) -> float:
 	return x + Pal.label(stage, text, Vector2(x, y), 24, Pal.BOLD).get_minimum_size().x
 
 
-## 后案的桌上，写着前案判得怎样；前案的卷宗也随时能翻
-func history(at: Vector2, button: float) -> void:
+## 后案的桌上，标题后面写着前案判得怎样；前案的卷宗也随时能翻。一行写不到 button 那么远，就在逗号处折一行
+func history(button: float) -> void:
 	if run.past == null or file == run.past: return
-	Pal.label(stage, Words.past(run), at, 24, Pal.UI, Pal.DIM)
+	var l := Pal.label(stage, Words.past(run), Vector2(_head + 44, 40), 24, Pal.UI, Pal.DIM)
+	if l.position.x + l.get_minimum_size().x > button - 16:
+		l.text = l.text.replace("，", "\n")
+		l.position.y = 16
+		l.add_theme_font_size_override("font_size", 22)
+		l.add_theme_constant_override("line_spacing", -3)
 	Pal.button(stage, "前卷", Rect2(button, 24, 130, 56), open_past).cue = "page"
 
 

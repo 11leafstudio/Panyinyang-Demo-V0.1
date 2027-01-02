@@ -295,7 +295,7 @@ func settle() -> void:
 			carry = 0
 			log.push("struck", {"pol": pol})
 			_move_heart(pol * int(t.struck_heart))
-		"carry": carry += signi(carry) * gain.call("hold")
+	carry += signi(carry) * gain.call("hold")
 	_ease = gain.call("ease") - 2 * _count("debt") - v.later
 	_bonus_draw += gain.call("draw")
 	if over == "": _trade(gain.call("trade"))
@@ -337,7 +337,7 @@ func _overturn(tilt: int, used: Array, more: int) -> void:
 	if guarded(): n = 1
 	_overturned += 1
 	_fury = true
-	carry = 0
+	carry = signi(tilt) * (absi(tilt) - limit()) if _count("surplus") > 0 else 0      # 误时：多出来的点数，记到下一回合
 	var was := form
 	if was != 0:                 # 绝境翻盘：心劫归零
 		form = 0

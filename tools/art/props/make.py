@@ -115,7 +115,7 @@ def guests():
     """专属嫌疑人，还有重画过的瓷面歌姬：一人一张图版，从左到右是夜访的半身像、判决牌的特写、桌面上带框的小画像。
     画像存成临时目录里的 guest_<谁>.png，正方形，背景纯灰墨，没有边框；目录里没有的人，这次不做。
     歌姬的三样盖过 persons 和 visitors 从原图版裁的，所以排在它们后面；单独重跑那两样，这一样也要跟着跑"""
-    at = {"scribe": (.34, .56, .74), "songstress": (.24, .14, .74)}    # 特写取在画像的哪里：左、上、右，按整幅的几成算。要紧的东西放在上半截，下半截压着字
+    at = {"scribe": (.34, .56, .74), "timekeeper": (.28, .15, .78), "songstress": (.24, .14, .74)}    # 特写取在画像的哪里：左、上、右，按整幅的几成算。要紧的东西放在上半截，下半截压着字
     for who, (left, top, right) in at.items():
         raw, name = TMP / f"guest_{who}.png", f"02_Characters_and_Enemies/guest_{who}.webp"
         if not raw.exists():
