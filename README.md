@@ -99,7 +99,7 @@
 | 动作 | `scripts/view/actor.gd` |
 | 规则本身 | `core/duel.gd`（对决）、`core/case_run.gd`（一局的流程，两案怎么接）、`core/case_file.gd`（一桩案子的卷宗）、`core/truth.gd`（怎么抽真凶）、`core/advisor.gd`（出牌建议） |
 
-设计说明和拍板的结果在 [docs/玩法核心与机制建议.md](docs/玩法核心与机制建议.md)。下一步的人物、场景与过场动画，见 [扩充方案](docs/扩充方案/判阴阳-扩充方案.md)（建议稿）。代理开工前先读 [AGENTS.md](AGENTS.md)。
+设计说明和拍板的结果在 [docs/玩法核心与机制建议.md](docs/玩法核心与机制建议.md)。下一步的人物、场景与过场动画，见 [扩充方案](docs/扩充方案/判阴阳-扩充方案.md)。代理开工前先读 [AGENTS.md](AGENTS.md)。
 
 ## 更新网页版
 
