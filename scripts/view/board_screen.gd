@@ -49,7 +49,7 @@ func facts(y := 84.0) -> void:
 func history(at: Vector2, button: float) -> void:
 	if run.past == null or file == run.past: return
 	Pal.label(stage, Words.past(run), at, 24, Pal.UI, Pal.DIM)
-	Pal.button(stage, "前卷", Rect2(button, 24, 130, 56), open_past)
+	Pal.button(stage, "前卷", Rect2(button, 24, 130, 56), open_past).cue = "page"
 
 
 func persons() -> void:
@@ -113,6 +113,7 @@ func recall(id: String) -> void:
 	var was := _memo != null and is_instance_valid(_memo)
 	if was: _memo.queue_free()
 	_memo = null
+	Sound.play("lift")
 	if was: return
 	_memo = Control.new()
 	_memo.z_index = 6
@@ -245,6 +246,7 @@ func _white() -> Texture2D:
 
 ## 印旁边的一句提醒，过一会儿自己散掉
 func note(text: String) -> void:
+	Sound.play("tap", 0.7)
 	var l := Pal.label(stage, text, Vector2(880, 888), 24, Pal.UI, Pal.FROST, 700, HORIZONTAL_ALIGNMENT_RIGHT)
 	if _note_tw and _note_tw.is_valid(): _note_tw.custom_step(9.0)
 	_note_tw = create_tween()

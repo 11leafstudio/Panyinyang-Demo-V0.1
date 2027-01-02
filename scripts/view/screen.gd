@@ -11,6 +11,8 @@ var main
 var art: TextureRect               ## 铺满整页的那张画
 var murk: ColorRect                ## 压在画上的暗
 var hush := false                  ## 有人正在讲解：悬停词条先不出来
+var air: Array = []                ## 这一页的环境声，铺背景的时候定下
+var leave := "page"                ## 离开这一页时响的那一声
 
 
 func _init() -> void:
@@ -47,6 +49,7 @@ func _fit() -> void:
 func backdrop(texture: Texture2D, shade := 0.0, rain := false) -> void:
 	art = Pal.pic(plate, texture, Rect2(0, 0, 1920, 1080), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	if shade > 0.0: murk = Pal.dark(plate, shade)
+	air = ["rain"] if rain else ["roof"]
 	if rain:
 		var r := ColorRect.new()
 		r.size = plate.size
@@ -55,9 +58,10 @@ func backdrop(texture: Texture2D, shade := 0.0, rain := false) -> void:
 		plate.add_child(r)
 
 
-## 把一处地方铺成背景。下不下雨跟着地方走
+## 把一处地方铺成背景。下不下雨、听见什么，都跟着地方走
 func at_place(id: String, shade := 0.0) -> void:
 	backdrop(Place.art(id), shade, Place.of(id).rain)
+	air = Place.of(id).air
 
 
 ## 上下两片墨，给压在场景上的字垫底。窗口比 16:9 高时，外侧一并涂满。
@@ -134,6 +138,7 @@ func banner(text: String, color: Color, hold := 0.55, sub := "") -> void:
 	if sub != "": Pal.rim(Pal.label(box, sub, Vector2(-960, 118), 36, Pal.BOLD, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER), 16)
 	word.scale = Vector2.ONE * 1.7
 	box.modulate.a = 0.0
+	Sound.play("word")
 	var tw := create_tween()
 	tw.tween_property(box, "modulate:a", 1.0, 0.08)
 	tw.parallel().tween_method(Pal.uniform.bind(swash.material, "fill"), 0.0, 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

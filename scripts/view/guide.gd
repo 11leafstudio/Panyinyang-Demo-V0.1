@@ -39,7 +39,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 ## 刚换的牌先留四分之一秒，免得连点时一眼没看就翻过去。
 func tap() -> void:
-	if not acting and Time.get_ticks_msec() - _since > 250: tapped.emit()
+	if acting or Time.get_ticks_msec() - _since <= 250: return
+	Sound.play("tap")
+	tapped.emit()
 
 
 func say(title: String, text: String, holes: Array, at: Array, prompt: String, act := false) -> void:
@@ -74,6 +76,7 @@ func _slide(to: Vector2, from: Vector2) -> void:
 
 ## 还不能这么做：说明牌晃一下
 func bump() -> void:
+	Sound.play("tap", 0.7)
 	_slide(box.position, Vector2(-26, 0))
 
 

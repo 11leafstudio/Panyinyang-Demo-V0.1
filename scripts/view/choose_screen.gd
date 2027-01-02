@@ -33,6 +33,8 @@ func build() -> void:
 	for i in all.size() + 1:
 		var b := Pal.button(stage, all[i - 1].name if i > 0 else "入夜", Rect2(230 + i * 142, 956, 126, 52), pick_night.bind(i), 26)
 		b.disabled = i > top
+		b.cue = ""
+		b.pressed.connect(Sound.beat.bind(i))      # 挑第几更，就照那一更打一遍
 		nights.append(b)
 	rule = Pal.rich(stage, "", Vector2(232, 1026), 24, 1220)
 	pick_night(mini(main.night, top))

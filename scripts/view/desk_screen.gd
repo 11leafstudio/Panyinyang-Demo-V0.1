@@ -24,6 +24,7 @@ func build() -> void:
 	if file == null: file = run.file
 	var at: String = file.doc.scenes.filter(func(s): return s.id == scene_id)[0].place_id
 	table("勘案", Place.art(at), Place.of(at).desk, Place.of(at).rain)
+	air = Place.of(at).air
 	p = file.desk(scene_id)
 	var hour: int = file.hours.get(scene_id, 0)
 	head = p.name + ("·" + HOUR[hour] if hour != 0 else "")
@@ -81,8 +82,8 @@ func _ready_made() -> void:
 		if file.known.has(a.id):
 			_brush(a.pol)
 			for who in a.to_ids: link(a.from_id, who)
-	if not file.same(): Pal.button(stage, "痕迹谱", Rect2(1374, 24, 150, 56), open_rules.bind("marks"))      # 终卷的两道痕迹不在谱上
-	Pal.button(stage, "规则", Rect2(1556, 24, 130, 56), open_rules)
+	if not file.same(): Pal.button(stage, "痕迹谱", Rect2(1374, 24, 150, 56), open_rules.bind("marks")).cue = "page"      # 终卷的两道痕迹不在谱上
+	Pal.button(stage, "规则", Rect2(1556, 24, 130, 56), open_rules).cue = "page"
 	Pal.button(stage, "指点", Rect2(1718, 24, 130, 56), advise)
 	Pal.button(tools, "离开", Rect2(1260, 938, 130, 58), func(): done.emit(null))
 
@@ -144,6 +145,7 @@ func _input_on(e: InputEvent, id: String) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		var at := get_global_mouse_position() - stage.global_position
 		if e.pressed:
+			if held == "" or _is_ev(held) == _is_ev(id): Sound.play("lift")
 			if held == "": held = id
 			elif _is_ev(held) != _is_ev(id):
 				link(held, id)
@@ -177,6 +179,7 @@ func link(a: String, b: String) -> void:
 	l.nodes[wing(who)] = wire(brush, from, who)
 	l.nodes[wing(who)].modulate.a = 0.0
 	create_tween().tween_property(l.nodes[wing(who)], "modulate:a", 1.0, 0.15)
+	Sound.play("wire", (1.0 if brush > 0 else 1.5) * (1.335 if full(brush) else 1.0))      # 左右都连上，音往上走一步
 	_clear_hint()
 	# 这一色连齐了，另一色还空着，就替玩家换笔
 	if full(brush) and not links.has(-brush) and brush_btn[-brush].visible and (not coach or (right(brush) and steps.any(func(x): return x.get("goal", "") == "yin"))): _brush(-brush)
@@ -225,6 +228,8 @@ func submit() -> void:
 	var y := 890.0
 	for i in out.size():
 		await wait(0.35)
+		Sound.play("truth" if out[i].ok else "snap")
+		if out[i].move != 0: Sound.heart(run.heart, 0.3)
 		_line(_verdict(out[i]), y)
 		for n in links[pols[i]].nodes.values(): _settle_wire(n, out[i].ok)
 		if out[i].ok and not file.same(): main.learn_mark(out[i].answer.mark_id)
@@ -257,6 +262,7 @@ func _slam() -> void:
 	tw.tween_property(s, "modulate:a", 1.0, 0.14)
 	tw.tween_property(s, "position:y", 300.0, 0.09).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	await tw.finished
+	Sound.play("stamp")
 	shake(16)
 	vfx("burst", Vector2(960, 470), 520, 0.0, Pal.YANG * 1.4, 0.5)
 	mark.modulate.a = 1.0

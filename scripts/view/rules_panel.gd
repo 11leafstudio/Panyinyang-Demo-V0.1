@@ -20,8 +20,10 @@ func build() -> void:
 	var x := 180
 	for t in [["rules", "对决"], ["gua", "八卦"], ["case", "探案"], ["pair", "两案"], ["night", "夜行"], ["marks", "痕迹谱"], ["maxims", "要诀"]]:
 		tabs[t[0]] = Pal.button(stage, t[1], Rect2(x, 36, 200, 62), open.bind(t[0]))
+		tabs[t[0]].cue = "page"
 		x += 226
 	Pal.button(stage, close_word, Rect2(790, 976, 340, 64), func(): done.emit(null))
+	VolumeBar.make(stage, main, Vector2(1572, 986))
 	open(page)
 
 

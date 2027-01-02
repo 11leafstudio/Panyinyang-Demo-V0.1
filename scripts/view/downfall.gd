@@ -21,6 +21,8 @@ static func of(duel: DuelScreen, line: String) -> Downfall:
 	e.id = duel.foe_id
 	e.art = duel.foe_art()
 	e.long = 3.0
+	e.cue = "downfall"
+	e.cues = {"froststring": [[1.0, "snap"]], "wuchang": [[1.53, "press"]]}.get(e.id, [])
 	if line != "": e.words = e.caption("「%s」" % line, Pal.SERIF, 42, Vector2(1080, 950))
 	return e
 

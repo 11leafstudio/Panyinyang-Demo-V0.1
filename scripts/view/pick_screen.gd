@@ -101,6 +101,7 @@ func pick(v: CardView) -> void:
 	if kind == "pawnshop":
 		run.pawn(v.id)
 		main.set_heart(run.heart)
+		Sound.heart(run.heart, 0.3)
 		views.erase(v)
 		note.text = "获得「%s」。当前心劫：%s。" % [run.cards[v.id].name, "居中" if run.heart == 0 else TiltGauge.amount(run.heart)]
 		await _keep(v)
@@ -123,6 +124,8 @@ func _keep(v: CardView) -> void:
 	v.locked = true
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.z_index = 40
+	if v is SignView: Sound.gua(run.trigrams[v.id].lines)
+	else: Sound.play("place")
 	vfx("array", v.position + v.size / 2, 620, 0.0, Color(1.3, 1.3, 1.3), 0.6)
 	var tw := create_tween()
 	tw.tween_property(v, "scale", Vector2.ONE * 1.35, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -136,6 +139,7 @@ func _keep(v: CardView) -> void:
 
 func _burn(v: CardView) -> void:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Sound.play("page", 0.75)
 	vfx("burst", v.position + v.size / 2, 480, 0.0, Pal.YANG * 1.4, 0.5)
 	var tw := create_tween()
 	tw.tween_property(v, "modulate", Color(2.0, 0.5, 0.4, 0.0), 0.45)
@@ -166,6 +170,7 @@ func _leave(act: Callable) -> void:
 	_gone = true
 	act.call()
 	main.set_heart(run.heart)
+	Sound.play("truth", 0.75)
 	vfx("mist", Vector2(960, 560), 1500, 0.0, Color(1.2, 1.2, 1.2), 1.0)
 	await wait(0.8)
 	done.emit(null)

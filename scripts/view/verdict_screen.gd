@@ -39,8 +39,8 @@ func build() -> void:
 		coach = CaseLesson.new(steps, self)
 		await coach.run()
 		return
-	if not file.same(): Pal.button(stage, "痕迹谱", Rect2(1556, 24, 150, 56), open_rules.bind("marks"))
-	Pal.button(stage, "规则", Rect2(1738, 24, 130, 56), open_rules)
+	if not file.same(): Pal.button(stage, "痕迹谱", Rect2(1556, 24, 150, 56), open_rules.bind("marks")).cue = "page"
+	Pal.button(stage, "规则", Rect2(1738, 24, 130, 56), open_rules).cue = "page"
 	await teach("tip_names")
 	if _many(1): await teach("tip_four")
 
@@ -94,6 +94,8 @@ func choose(id: String) -> void:
 	if pick[brush].has(id): pick[brush].erase(id)
 	elif _many(brush): pick[brush].append(id)
 	else: pick[brush] = [id]
+	if pick[brush].has(id): Sound.brush(0.28)
+	else: Sound.play("lift")
 	_circle(brush)
 	if not _many(brush) and not pick[brush].is_empty() and pick[-brush].is_empty() and _any(-brush) and (not coach or met("yang")): brush = -brush
 	_tell()
@@ -205,6 +207,7 @@ func _slam(who: String) -> void:
 	var tw := create_tween()
 	tw.tween_property(s, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(s, "modulate:a", 1.0, 0.12)
+	tw.tween_callback(Sound.play.bind("stamp"))
 	tw.tween_callback(shake.bind(22.0))
 	tw.tween_callback(vfx.bind("burst", at + Vector2(FACE, FACE) / 2, 560.0, 0.0, Pal.YANG * 1.5, 0.6))
 	tw.tween_interval(0.35)

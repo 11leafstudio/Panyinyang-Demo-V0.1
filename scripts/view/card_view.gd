@@ -129,6 +129,7 @@ func glow(on: bool) -> void:
 
 ## 拔不动：左右晃一下
 func nudge() -> void:
+	Sound.play("tap", 0.7)
 	var tw := create_tween()
 	for a in [0.09, -0.09, 0.05, 0.0]: tw.tween_property(self, "rotation", a, 0.05)
 
@@ -150,6 +151,7 @@ func _gui_input(e: InputEvent) -> void:
 		if e.pressed and not locked:
 			_down = true
 			_moved = false
+			Sound.play("lift")
 			_grab = get_global_mouse_position() - global_position
 		elif not e.pressed and _down:
 			_down = false
