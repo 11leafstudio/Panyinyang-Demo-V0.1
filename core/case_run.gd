@@ -152,6 +152,20 @@ func end_duel() -> bool:
 	return duel.over == "win"
 
 
+## 刚打完的这一场里失控过几回：[{"case", "foe", "turn" 第几回合, "pol" 1 走火入魔，-1 冰心化傀}]。终卷拿它们作证物
+func falls() -> Array:
+	var out: Array = []
+	var turn := 1
+	for e in log.events:
+		match e.type:
+			"duel_start":
+				out = []
+				turn = 1
+			"turn": turn = e.payload.turn
+			"form": out.append({"case": file.doc.case.id, "foe": duel.foe.id, "turn": turn, "pol": e.payload.form})
+	return out
+
+
 # ---------- 奖励 ----------
 
 ## 三选一。阳门多给阳牌，阴门多给阴牌；已经有的不再出现。战后的第三样是一支卦签。
@@ -241,7 +255,7 @@ func submit(scene: String, links: Array) -> Array:
 		var was := heart
 		o.took = ""
 		if not o.ok: _heart((signi(heart) if heart != 0 else o.answer.pol) * int(t.wrong_heart))
-		elif o.fresh and not deck.has(o.answer.card_id):
+		elif o.fresh and o.answer.card_id != "" and not deck.has(o.answer.card_id):
 			o.took = o.answer.card_id
 			take(o.took)
 		o.move = heart - was

@@ -131,3 +131,19 @@ func test_the_archive_fills_up() -> void:
 			f.accuse("", "")
 			expect_eq(Record.fresh(Record.compose(f), []), [])
 		expect_eq(got.size(), 15, "%s 有读不到的格子" % path)
+
+
+## 终卷的判录只有一种写法：六段，不盖墨，不进案卷；没有写完，就只有案由和判词
+func test_the_last_page_is_signed() -> void:
+	for falls in [[], [{"case": "changsheng", "foe": "cauldron", "turn": 6, "pol": 1}, {"case": "tingyu", "foe": "censer", "turn": 12, "pol": -1}]]:
+		var f = Tables.new_run(1, [], Tables.LAST_CASE, 0, {}, 0, falls).file
+		f.known = f.truth_list(false).map(func(a): return a.id)
+		f.accuse("self_shop", "self_reader")
+		var parts: Array = Record.compose(f)
+		expect_eq(parts.map(func(p): return p.head), ["案由", "缘起", "始末", "破绽", "判词", "余墨"])
+		expect_true(parts.all(func(p): return p.text.length() > 8 and not p.hidden and not p.late and p.cell == ""))
+		expect_true(parts[3].text.contains("当铺案第六回合，听雨亭案第十二回合" if not falls.is_empty() else "没有一处写着你失控"), parts[3].text)
+		expect_eq([Record.title(f), f.doc.case.sign, Record.fresh(parts, [])], ["今日", "织墨行者", []])
+		f.accuse("self_shop", "")
+		expect_eq(Record.compose(f).map(func(p): return p.head), ["案由", "判词"])
+		expect_eq(Record.title(f), f.endings.end_open.name)

@@ -11,6 +11,7 @@ const CUTS := ["头一刀", "第二刀", "第三刀", "第四刀"]
 static func compose(f) -> Array:
 	var out: Array = [_part("案由", f.tell("premise"))]
 	if not f.closed() and f.later.is_empty(): return out + [_part("判词", f.ending().text)]
+	if f.same(): return out + [_part("缘起", f.doc.case.plot), _part("始末", f.doc.case.hand), _part("破绽", f.doc.case.flaw), _part("判词", f.ending().text), _part("余墨", f.doc.case.echo)]
 	var ok := {1: f.solved(1), -1: f.solved(-1)}
 	var was := {1: f.named(1), -1: f.named(-1)}
 	var some: bool = f.hit(1) and not ok[1]                       # 四个人只写出几个
@@ -92,6 +93,7 @@ static func flaws(f, ok: Dictionary) -> String:
 ## 这桩案子的结局叫什么：两名都归案的特别真相，用它自己的名字；后来才补全的，叫补录
 static func title(f) -> String:
 	if not f.later.is_empty(): return "补录"
+	if f.same() and f.closed(): return f.doc.case.title
 	var x := special(f)
 	return x.name if not x.is_empty() and f.named(1) and f.named(-1) else f.ending().name
 

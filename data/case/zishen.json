@@ -1,0 +1,67 @@
+{
+"people": [
+ {"id":"self_shop","name":"当铺里的你","short":"织墨行者","wing":"left","face":"self_calm","look":"鞋是湿的，\n指上有墨。"},
+ {"id":"self_kiosk","name":"听雨亭里的你","short":"织墨行者","wing":"left","face":"self_guard","look":"鞋是湿的，\n指上有墨。"},
+ {"id":"self_bridge","name":"长桥上的你","short":"织墨行者","wing":"left","face":"self_yang","look":"鞋是湿的，\n指上有墨。"},
+ {"id":"self_shrine","name":"观星祠里的你","short":"织墨行者","wing":"right","face":"self_calm","look":"鞋是湿的，\n指上有墨。"},
+ {"id":"self_writer","name":"写判录的你","short":"织墨行者","wing":"right","face":"self_guard","look":"鞋是湿的，\n指上有墨。"},
+ {"id":"self_reader","name":"读到这里的你","short":"织墨行者","wing":"right","face":"self_yin","look":"鞋是湿的，\n指上有墨。"}
+],
+"marks": [
+ {"id":"mark_wet","name":"湿痕","left_id":"self_shop","right_id":"self_shrine","trace":"洇着一片水","hint":"鞋是湿的"},
+ {"id":"mark_fresh","name":"新墨","left_id":"self_shop","right_id":"self_shrine","trace":"沾着未干的墨","hint":"指上有墨"}
+],
+"case": {
+ "id": "zishen",
+ "name": "终卷·自审",
+ "short": "终卷",
+ "intro": [
+  "四桩旧案，都结了。",
+  "当票、绳头、半张戏单、一纸判词，都是托人送去的，送到时都没有署名。",
+  "没有一桩案子，问过送信的人是谁。"
+ ],
+ "premise": "四桩旧案都结了。当票、绳头、戏单、判词，四件信物都是托人送的，送到时都没有署名。没有一桩案子，问过送信的人是谁。",
+ "plot": "信物交到你手里时，都附着一张署名的字条。冰心化傀的那个你，把字条一张张抽走，判词重抄一遍，又在不起眼的地方添上落款：明日。没有名字，才有案子；有案子，才要人来判。写完，他把笔洗净，放回原处。",
+ "hand": "走火入魔的那个你，替人送信。当铺、钟亭、戏台、观星祠，四处他都去过，都比案发早一步。收信的人只当他是个脚夫，没有抬头看他的脸。天亮以前他走回来，把湿鞋留在门外。第二天，你照常去查案。",
+ "flaw": "判录里有几个回合没有下文：{falls}。那几个回合，你不记得了。门外的鞋是湿的，案上的墨是新磨的，没有人替你作证。",
+ "calm": "判录里没有一处写着你失控。判录是你自己写的。门外的鞋是湿的，案上的墨是新磨的，没有人替你作证。",
+ "echo": "这一页有署名，落款是今日。",
+ "title": "今日",
+ "sign": "织墨行者"
+},
+"words": {
+ "ask": ["红线查行踪：谁送的信", "银线查笔迹：谁改的信"],
+ "off": ["送信", "改信"],
+ "write": "写下名字：谁送的信，谁改的信"
+},
+"self": true,
+"cast_ids": ["self_shop","self_kiosk","self_bridge","self_shrine","self_writer","self_reader"],
+"facts": ["信物都是托人送的","送到时没有署名","落款都是明日","有几个回合你不记得"],
+"scenes": [
+ {"id":"mirror","name":"镜前","items":[
+  {"id":"z_walk","name":"空白的一页","art":"self_yang","pol":1,"spot":"页角","note":"判录里没有一处写着你走火入魔。判录是你自己写的。","fall":"{case}，对{foe}。走火入魔，去向没有记下。"},
+  {"id":"z_write","name":"另一张空白","art":"self_yin","pol":-1,"spot":"页角","note":"判录里没有一处写着你冰心化傀。判录是你自己写的。","fall":"{case}，对{foe}。冰心化傀，所为没有记下。"},
+  {"id":"z_mask","name":"面具","art":"ev_mask","pol":0,"spot":"","note":"一直戴在你脸上，许久没有摘下来过。"}]}
+],
+"truth": {"yang_id":"self_shop","yin_id":"self_shop","same_ids":["self_shop","self_kiosk","self_bridge","self_shrine","self_writer","self_reader"],"marks":{"mirror":["mark_wet","mark_fresh"]}},
+"parts": [
+ {"id":"zs_shop","who_id":"self_shop","truth":"","lie":"那张当票我见过，上面署着名字。"},
+ {"id":"zs_kiosk","who_id":"self_kiosk","truth":"","lie":"绳头是敲钟人自己送去的。"},
+ {"id":"zs_bridge","who_id":"self_bridge","truth":"","lie":"戏单上的日子，就是当晚。"},
+ {"id":"zs_shrine","who_id":"self_shrine","truth":"","lie":"每一个回合，我都记得清楚。"},
+ {"id":"zs_writer","who_id":"self_writer","truth":"","lie":"判录里，没有漏记过一个回合。"},
+ {"id":"zs_reader","who_id":"self_reader","truth":"","lie":"这一页写的，不是我。"}
+],
+"ends": {
+ "end_alone": "送信与改信，俱是一人。两栏同名。",
+ "end_open": "两栏都空着。你知道该写谁，没有写。",
+ "end_lost": "天平最后一次倾过去，你没能拉住它。镜子里的人，替你走了出去。"
+},
+"stage": "stage_mirror",
+"boss": {"foe_id":"self","word":"自己","lines":[
+ {"at":20,"text":"四桩案子你都查过，没有查过自己。"},
+ {"at":11,"text":"信是你送的。"},
+ {"at":5,"text":"名字是你抽走的。"},
+ {"at":0,"text":"该署名了。"}]},
+"route_ids": ["leg_self"]
+}

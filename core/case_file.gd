@@ -59,7 +59,7 @@ func _desk(s: Dictionary, items: Array) -> Dictionary:
 		if int(e.pol) != 0:
 			var m: Dictionary = marks[truth.marks[s.id][0 if int(e.pol) > 0 else 1]]
 			out.trace = "%s%s。" % [e.spot, m.trace]
-			desk.answers.append({"id": "%s_%s" % [s.id, "yang" if int(e.pol) > 0 else "yin"], "pol": int(e.pol), "from_id": e.id, "card_id": e.card_id, "mark_id": m.id, "to_ids": [m.left_id, m.right_id]})
+			desk.answers.append({"id": "%s_%s" % [s.id, "yang" if int(e.pol) > 0 else "yin"], "pol": int(e.pol), "from_id": e.id, "card_id": e.get("card_id", ""), "mark_id": m.id, "to_ids": truth.get("same_ids", [m.left_id, m.right_id])})
 		desk.evidence.append(out)
 	desk.answers.sort_custom(func(a, b): return a.pol > b.pol)
 	return desk
@@ -218,9 +218,10 @@ func backed(pol: int, who: String) -> bool:
 
 
 ## 写下名字，盖印。每一栏传一列名字；只有一个的也可以直接传那个名字，空字符串就是空着。两栏都空是悬案，不算结案。
+## 终卷的两栏写的是同一个人，少了一栏就还没有写完。
 func accuse(yang, yin) -> String:
 	picks = [_names(yang), _names(yin)]
-	if picks == [[], []]: over = "end_open"
+	if picks == [[], []] or (same() and not (hit(1) and hit(-1))): over = "end_open"
 	elif named(1) and named(-1): over = "end_crowd" if crowd() else ("end_alone" if culprits(1) == culprits(-1) else "end_both")
 	else: over = "end_one" if hit(1) or hit(-1) else "end_wrong"
 	return over
@@ -234,9 +235,15 @@ func written(pol: int) -> Array:
 	return picks[0 if pol > 0 else 1]
 
 
-## 这一栏真正的名字。四人同谋的案子，阳凶有四个
+## 这一栏真正的名字。四人同谋的案子，阳凶有四个；终卷的六个位置都是一个人，写哪一个都对
 func culprits(pol: int) -> Array:
+	if same(): return truth.same_ids
 	return [truth.yin_id] if pol < 0 else truth.get("crowd_ids", [truth.yang_id])
+
+
+## 终卷·自审：六个位置上坐着的是同一个人
+func same() -> bool:
+	return truth.has("same_ids")
 
 
 func crowd() -> bool:
@@ -250,7 +257,7 @@ func hit(pol: int) -> bool:
 
 ## 这一栏写对了，而且写全了
 func named(pol: int) -> bool:
-	return hit(pol) and written(pol).size() == culprits(pol).size()
+	return hit(pol) and (same() or written(pol).size() == culprits(pol).size())
 
 
 ## 这一栏是不是已经归案：当时就写全了，或者到后案才判中。四个人里落网一个，就供出了其余的人
