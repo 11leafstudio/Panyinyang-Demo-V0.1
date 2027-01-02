@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --path . -s tests/play/play.gd -- yin shots=/tmp/shots   顺便截图（要有画面）
 ## 参数：yang / yin / mix / both（两处现场都查，旁的门走阳门），seed=数字，step=从第几道门开始，dumb（乱打），shots=目录，
 ##       skip（序章开头就跳过），prologue（只打序章），miss（前案故意漏掉一名），wrong（前案写错名字），
-##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩）
+##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩），watch=5（挑第几更）
 const Bot := preload("res://tests/bot.gd")
 const Rng := preload("res://core/seeded_rng.gd")
 const RunBot := preload("res://tests/runbot.gd")
@@ -22,6 +22,7 @@ var skip := false
 var only_prologue := false
 var front := ""                      # 前案怎么判：空着就是两名都写对
 var chosen: String = Tables.FRONTS[0]
+var watch := 0
 var pasts := 0                       # 翻过几次前卷
 var late := false                    # 见过补全的判录
 var seen: Array = []
@@ -30,6 +31,7 @@ var former := ""                     # 前案怎么结的
 var lessons := 0
 var cases := 0                       # 定过几次案，旧卷也算
 var tips := 0
+var visits := 0                      # 夜访过几次
 var drawing := 0                     # 有几张截图正等着画面
 
 
@@ -48,6 +50,7 @@ func _initialize() -> void:
 		if a.begins_with("seed="): seed_value = int(a.substr(5))
 		if a.begins_with("step="): first = int(a.substr(5))
 		if a.begins_with("case="): chosen = a.substr(5)
+		if a.begins_with("watch="): watch = int(a.substr(6))
 		if a.begins_with("shots="): shots = a.substr(6)
 	if shots != "":
 		DirAccess.make_dir_recursive_absolute(shots)
@@ -61,7 +64,8 @@ func _initialize() -> void:
 	main.auto = _on_screen
 	main.fixed_seed = seed_value
 	main.ready.connect(func():           # 不受本机存档影响
-		for k in main.SAVED: main.set(k, fresh[k]))
+		for k in main.SAVED: main.set(k, fresh[k])
+		main.watch = watch)
 	root.add_child(main)
 	_tap_guides()
 	create_timer(900.0 if shots == "" else 500.0).timeout.connect(func(): _end("超时，停在 " + str(seen)))
@@ -72,7 +76,7 @@ func _end(why := "") -> void:
 	if why == "" and ended != "end_lost" and cases != int(not skip) + 2 * int(not only_prologue): why = "定案只做了 %d 次" % cases
 	if why == "" and cases > 2 and pasts == 0: why = "办后案时没有翻过前卷"
 	if why == "" and front == "miss" and ended in ["end_both", "end_alone"] and not late: why = "漏掉的人在后案归案，前案的判录却没有补全"
-	print("YY_PLAY_RESULT ending=%s front=%s screens=%d lessons=%d cases=%d tips=%d late=%s %s" % [ended, former, seen.size(), lessons, cases, tips, late, "ok" if why == "" else "FAIL " + why])
+	print("YY_PLAY_RESULT ending=%s front=%s screens=%d lessons=%d cases=%d tips=%d visits=%d late=%s %s" % [ended, former, seen.size(), lessons, cases, tips, visits, late, "ok" if why == "" else "FAIL " + why])
 	quit(0 if why == "" else 1)
 
 
@@ -121,9 +125,14 @@ func _on_screen(s) -> void:
 	if s is TitleScreen:
 		if ended != "" or (only_prologue and lessons > 0): _end()
 		else: s.done.emit("prologue" if only_prologue else "start")
-	elif s is ChooseScreen: s.choose(chosen)
+	elif s is ChooseScreen:
+		if watch > 0:
+			s.pick_night(watch + 1)
+			if s.level > watch: return _end("还没开的更也能挑")
+			s.pick_night(watch)
+		s.choose(chosen)
 	elif s is RulesPanel:
-		for p in ["rules", "gua", "case", "pair", "marks"]:
+		for p in ["rules", "gua", "case", "pair", "night", "marks"]:
 			s.open(p)
 			await _shot(p, 0.5)
 		s.done.emit(null)
@@ -134,6 +143,7 @@ func _on_screen(s) -> void:
 		s.done.emit(null)
 	elif s is DoorScreen: s.choose(_way(s.run))
 	elif s is DeskScreen: await _desk(s)
+	elif s is VisitScreen: await _visit(s)
 	elif s is PickScreen:
 		if s.kind == "verdict": await _sentence(s)
 		elif s.views.is_empty(): s.done.emit(null)
@@ -151,6 +161,8 @@ func _on_screen(s) -> void:
 		ended = s.run.over
 		if s.run.past: former = s.run.past.over
 		if s.run.file.closed() != main.open.is_empty(): return _end("结案与否，和存下来的对不上")
+		if s.run.t.watch != watch: return _end("挑的是第 %d 更，打的是第 %d 更" % [watch, s.run.t.watch])
+		if main.watch != mini(5, watch + int(ended in ["end_both", "end_alone"])): return _end("%s 之后，开到了第 %d 更" % [ended, main.watch])
 		s.done.emit("title")
 
 
@@ -174,6 +186,23 @@ func _sentence(s: PickScreen) -> void:
 		await create_timer(0.5).timeout
 
 
+## 夜访：狱中的人敲不开门，开口问过就不能换人，两句问完，心劫加剧两次
+func _visit(s: VisitScreen) -> void:
+	visits += 1
+	s.put("self")
+	for who in s.file.caught: s.knock(who)
+	if s.who != "" or not s.file.asked.is_empty(): return _end("还没敲开谁的门，就问出话来了")
+	var open: Array = s.file.doc.cast_ids.filter(func(x): return not s.file.caught.has(x))
+	for who in [open[1], open[0]]: s.knock(who)
+	var was: int = s.run.heart
+	for what in ["self", "self", "yin"]: s.put(what)
+	s.knock(open[1])
+	await _shot("visited", 0.8)
+	if s.file.asked != {open[0]: ["self", "yin"]}: return _end("夜访记下的不对：" + str(s.file.asked))
+	if s.words.size() != 2 or absi(s.run.heart - was) != mini(2, 5 - absi(was)): return _end("问了两句，心劫从 %d 到 %d" % [was, s.run.heart])
+	s.done.emit(null)
+
+
 ## 先故意连错一个人，再重连。旧卷里连错要被拦下，没连完不许盖印。
 func _desk(s: DeskScreen) -> void:
 	s.submit()
@@ -187,8 +216,13 @@ func _desk(s: DeskScreen) -> void:
 	await _shot("desk_rules", 0.4)
 	for c in s.get_children(): if c is RulesPanel: c.done.emit(null)
 	await _shot("desk_back", 0.3)
-	if s.get_children().any(func(c): return c is RulesPanel): return _end("翻完规则，回不到案卷")
+	if s.get_children().any(func(c): return c is RulesPanel): return _end("翻完规则，回不到此案")
 	if s.run.past and not await _past(s): return
+	for who in s.file.asked:             # 夜访的答话，在往后的桌上还翻得出来
+		s.recall(who)
+		await _shot("memo", 0.4)
+		if s._memo == null: return _end("翻不出夜访的答话")
+		s.recall(who)
 	for e in s.p.evidence: if e.gone and s.boxes.has(e.id): return _end("证物已被赎走，还能拿起来")
 	var a: Array = s.p.answers                  # 有一件被赎走时，只剩一问
 	var x: Dictionary = a[-1]
@@ -217,7 +251,7 @@ func _desk(s: DeskScreen) -> void:
 	await _wait(func(): return s.shown)
 	await _shot("desk_done", 0.5)
 	if file.truths.size() != was + a.size(): return _end("重连没有得出真证")
-	if s._talk.size() != file.heard().size(): return _end("真证牵出的人没有全部开口")
+	if not file.heard().all(func(id): return s._talk.has(id)): return _end("真证牵出的人没有全部开口")
 	for b in a: if not main.marks.has(b.mark_id): return _end("认出的痕迹没有录进痕迹谱")
 	await _untaught()
 	s.done.emit(null)
@@ -233,7 +267,7 @@ func _past(s: BoardScreen) -> bool:
 	if v.pick != was: _end("前卷里的名字还能改")
 	v.done.emit(null)
 	await _shot("past_back", 0.3)
-	if s.get_children().any(func(c): return c is VerdictScreen): _end("翻完前卷，回不到案卷")
+	if s.get_children().any(func(c): return c is VerdictScreen): _end("翻完前卷，回不到此案")
 	pasts += 1
 	return v == null or not is_instance_valid(v)
 

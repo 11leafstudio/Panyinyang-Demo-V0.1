@@ -98,3 +98,36 @@ func test_open_cases_tell_nothing() -> void:
 			var f = Tables.new_run(1, [], path).file
 			f.over = over
 			expect_eq(Record.compose(f).map(func(p): return p.head), ["案由", "判词"], over)
+
+
+## 案卷：每桩 12 格加 3 篇特别真相。每种真相判中之后读到的，正是抽案子时算的那几格，合起来一格不缺
+func test_the_archive_fills_up() -> void:
+	var seen := {}
+	for path in Tables.CASES:
+		var all: Array = Record.shelf(Tables.doc(path))
+		expect_eq(all.size(), 15, path)
+		for c in all:
+			expect_true(not seen.has(c), "两格重了名：" + c)
+			seen[c] = true
+			var p: Dictionary = Record.page(Tables.doc(path), c)
+			expect_true(p.text.length() > 30 and p.head.length() <= 4 and (p.yin_id != "" or not p.yang_ids.is_empty()), c)
+		var got: Array = []
+		for f in _files(path):
+			f.accuse(f.culprits(1), f.culprits(-1))
+			var parts: Array = Record.compose(f)
+			var now: Array = Record.fresh(parts, [])
+			expect_eq(now, Record.cells(f.doc, f.truth), str(f.truth))
+			expect_eq(Record.worth(f.doc, f.truth, []), 3 if not Record.special(f).is_empty() else now.size())
+			expect_eq([Record.worth(f.doc, f.truth, now), Record.fresh(parts, now)], [0, []], "读过的不再算新的")
+			for c in now:
+				var p: Dictionary = Record.page(f.doc, c)
+				var x: Dictionary = parts.filter(func(y): return y.cell == c)[0]
+				expect_eq([x.text, x.head], [p.text, "始末"] if p.head == Record.title(f) else ([p.text, p.head] if f.culprits(1) != f.culprits(-1) or p.head == "缘起" else [f.doc.case.alone + f.part(f.truth.yang_id).hand, p.head]), "重读时文字变了")
+				if not got.has(c): got.append(c)
+			# 漏掉的那一名，盖着墨，不收进案卷；倒在半路的，一段也没有
+			if f.culprits(1) != f.culprits(-1):
+				f.accuse("", f.culprits(-1))
+				expect_eq(Record.fresh(Record.compose(f), []), [f.part(f.truth.yin_id).id + "/plot"])
+			f.accuse("", "")
+			expect_eq(Record.fresh(Record.compose(f), []), [])
+		expect_eq(got.size(), 15, "%s 有读不到的格子" % path)

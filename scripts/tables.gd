@@ -18,11 +18,19 @@ static func rows(list: Array) -> Dictionary:
 	return out
 
 
-static func tuning() -> Dictionary:
-	var out := {}
+## 调参表。watch 是第几更：前面几更改动的数依次叠上去
+static func tuning(watch := 0) -> Dictionary:
+	var out := {"watch": watch}
 	var all := table("res://data/tuning/tuning.json")
 	for id in all: out[id] = int(all[id].value)
+	for w in watches().slice(0, watch):
+		for id in w.set: out[id] = int(w.set[id])
 	return out
+
+
+## 五更：一档比一档难的规则
+static func watches() -> Array:
+	return doc("res://data/tuning/watches.json").watches
 
 
 static func start_deck(cards: Dictionary) -> Array:
@@ -45,9 +53,9 @@ static func cases() -> Dictionary:
 
 
 ## 从 case_path 这桩案子开局。known 是这桩案子以前几局得到的真证；case_seed 定真凶是谁，不写就跟着本局的种子走。
-## book 是前案的结果：前案已经判过，直接从后案接着办
-static func new_run(seed_value: int, known: Array = [], case_path := CASE, case_seed := 0, book := {}):
+## book 是前案的结果：前案已经判过，直接从后案接着办。watch 是第几更，0 是平常的夜里
+static func new_run(seed_value: int, known: Array = [], case_path := CASE, case_seed := 0, book := {}, watch := 0):
 	var who := doc("res://data/case/people.json")
 	var tables := {"cards": table("res://data/cards/cards.json"), "trigrams": table("res://data/cards/trigrams.json"), "foes": table("res://data/foes/foes.json"),
 		"people": rows(who.people), "marks": rows(who.marks), "endings": table("res://data/case/endings.json"), "route": table("res://data/case/route.json"), "cases": cases()}
-	return load("res://core/case_run.gd").new(seed_value, tuning(), tables, start_deck(tables.cards), doc(case_path), case_seed if case_seed != 0 else seed_value, known, book)
+	return load("res://core/case_run.gd").new(seed_value, tuning(watch), tables, start_deck(tables.cards), doc(case_path), case_seed if case_seed != 0 else seed_value, known, book)

@@ -11,12 +11,12 @@
   "items":[
    {"id":"p_poison","name":"朱砂毒瓶","card_id":"ev_poison","pol":1,"note":"瓶中余毒，正是死因。","spot":"瓶塞上"},
    {"id":"p_mask","name":"裂纹瓷面具","card_id":"ev_mask","pol":-1,"note":"子时，有人戴着它扮作判官，走过巷口。","spot":"系带上"},
-   {"id":"p_wire","name":"断弦","card_id":"ev_wire","pol":0,"note":"断口生满铁锈，早在落雨之前便已断了。"}]},
+   {"id":"p_wire","name":"断弦","card_id":"ev_wire","pol":0,"note":"断口生满铁锈，早在落雨之前便已断了。","spot":"弦轴上"}]},
  {"id":"shrine","name":"祠中尸身",
   "items":[
    {"id":"p_chip","name":"经脉芯片","card_id":"ev_chip","pol":1,"note":"死者的经脉图。毒走心脉，亥时停住。","spot":"边角"},
    {"id":"p_scroll","name":"残卷","card_id":"ev_scroll","pol":-1,"note":"一纸判词。死者写着谢无咎，落款却是明日。","spot":"卷边"},
-   {"id":"p_compass","name":"断针罗盘","card_id":"ev_compass","pol":0,"note":"指针停在正北，积着一层灰，许久没有人动过。"}]}
+   {"id":"p_compass","name":"断针罗盘","card_id":"ev_compass","pol":0,"note":"指针停在正北，积着一层灰，许久没有人动过。","spot":"木盘上"}]}
 ],
 "parts": [
  {"id":"ys_pawnbroker","who_id":"pawnbroker",
@@ -75,6 +75,9 @@
   "intro":["子时落雨，观星祠。","昨日你亲手把判官谢无咎送进大牢，今夜他却死在星盘正中。胸口插着一把剑，剑下没有血，祠门从里面闩着。","天亮之前，你得写下两个名字：谁动的手，谁布的局。"],
   "premise":"昨日你亲手把谢无咎送进大牢，今夜他却死在观星祠的星盘正中。胸口插着一把剑，剑下没有血。魂核不见了，祠门从里面闩着。"}
 ],
+"visits": {
+ "judge":{"truth":"（画像不语。）","lie":"本官从不亲自动笔，袖口干净得很。","point":"本官若是还在，先搜{side}三家。"}
+},
 "ends": {
  "end_wrong":"名字写错了，人也已经带走。三天后，观星祠又死了一个。",
  "end_lost":"天平最后一次倾过去，你没能拉住它。更夫路过时，祠里多了一具没有魂核的躯壳。"

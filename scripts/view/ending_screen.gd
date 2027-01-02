@@ -25,18 +25,24 @@ func build() -> void:
 	Hairline.rule(sheet, Vector2(60, 114), WIDE - 120, Color(Pal.PAPER_INK, 0.45))
 	var y := 138.0
 	var n := 0
-	for p in Record.compose(file):
+	var parts: Array = Record.compose(file)
+	var fresh: int = main.file_away(parts)
+	for p in parts:
 		y = _part(p, y, n * 0.28)
 		if p.head == "判词" and file.closed(): y = _names(y - 8.0, n * 0.28)
 		n += 1
 	var tall := maxf(y + 40.0, 420.0)
 	sheet.position = Vector2(LEFT, 486.0 - tall / 2)
 	sheet.move_child(Pal.paper(sheet, Rect2(0, 0, WIDE, tall), 14.0), 0)
-	Pal.label(stage, _trail(), Vector2(LEFT, 936), 22, Pal.UI, Pal.DIM, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
+	if main.opened and file == run.file:
+		var w: Dictionary = Words.Tables.watches()[main.watch - 1]
+		Pal.label(stage, "「%s·%s」已开启：%s开卷时可以选定。" % [w.name, w.word, w.text], Vector2(LEFT, 932), 26, Pal.HEAD, Pal.YANG_TEXT, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
+	else: Pal.label(stage, _trail(), Vector2(LEFT, 936), 22, Pal.UI, Pal.DIM, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
 	var list: Array = [["再开一卷" if file.closed() else "续查此案", "again"], ["回到封面", "title"]]
 	if file == run.past: list = [["再看后案", ""]]
 	elif run.over == "": list = [["续办后案", ""]]       # 前案刚判完，后案接着就来
 	for i in list.size(): Pal.button(stage, list[i][0], Rect2(LEFT + WIDE / 2 + (i - list.size() / 2.0) * 360.0 + 30, 984, 300, 64), func(): done.emit(list[i][1]))
+	if fresh > 0: _show(Pal.label(stage, "新录入案卷 %d 段" % fresh, Vector2(40, 850), 26, Pal.HEAD, Pal.YIN, 350, HORIZONTAL_ALIGNMENT_CENTER), n * 0.28)
 	await wait(n * 0.28 + 0.3)
 	if file.solved(1) or file.solved(-1) or file.hit(1): _seal(both, tall)
 

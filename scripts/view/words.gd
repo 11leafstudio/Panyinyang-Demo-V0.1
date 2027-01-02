@@ -19,10 +19,15 @@ static func find(file: String, id: String) -> Dictionary:
 	return {}
 
 
+## 眼下用的是哪份调参表。入了更的一卷，说明文字里的数跟着改
+static func tune(t := {}) -> Dictionary:
+	if not t.is_empty() or not _cache.has("tuning"): _cache["tuning"] = Tables.tuning() if t.is_empty() else t
+	return _cache.tuning
+
+
 ## {hand_size} 换成调参表里的数；[y] 阳、[n] 阴、[k] 关键词换成颜色和粗体。
 static func fill(text: String) -> String:
-	if not _cache.has("tuning"): _cache["tuning"] = Tables.tuning()
-	var out := text.format(_cache.tuning)
+	var out := text.format(tune())
 	for m in MARKS: out = out.replace(m, MARKS[m])
 	return out
 
@@ -56,6 +61,11 @@ static func past(run) -> String:
 	return "前案：%s入狱，%s" % [jailed, "此案另有其人" if loose == 0 else ("另一人必涉此案" if loose == 1 else "漏网的人必涉此案")]
 
 
+## 这一卷是第几更，接在案子的名字后面。平常的夜里不写
+static func night(run) -> String:
+	return "　" + Tables.watches()[run.t.watch - 1].name if run.t.watch > 0 else ""
+
+
 ## 到手几条真证。听雨亭案一局只查得到其中两条，不写总数，免得以为漏了什么
 static func proofs(file) -> String:
 	var n: int = file.truth_list(true).size()
@@ -70,6 +80,6 @@ static func rows(text: String, px: int, width: float) -> int:
 
 
 static func plain(text: String) -> String:
-	var out := text.format(Tables.tuning())
+	var out := text.format(tune())
 	for m in MARKS: out = out.replace(m, "")
 	return out

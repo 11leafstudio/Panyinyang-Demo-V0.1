@@ -200,6 +200,7 @@ def seals():
     seal("囚", 260, 260, "seal_jailed", 33, 205, relief=True)
     seal("赎", 200, 200, "seal_redeemed", 35, 132)
     seal("荐", 200, 200, "seal_first", 37, 132)
+    seal("访", 84, 84, "seal_visit", 39, 56, False)
 
 
 def paper():

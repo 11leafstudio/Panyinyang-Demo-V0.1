@@ -1,11 +1,17 @@
 {
 "people": [
- {"id":"pawnbroker","name":"当铺掌柜","short":"掌柜","wing":"left","face":"face_pawnbroker","card_id":"pn_pawnbroker","look":"玉牌垂着红流苏，\n指间烟气未散。"},
- {"id":"coroner","name":"铜臂仵作","short":"仵作","wing":"left","face":"face_coroner","card_id":"pn_coroner","look":"公门仵作，铜臂，\n指间拈着长针。"},
- {"id":"diviner","name":"盲眼算师","short":"算师","wing":"left","face":"face_diviner","card_id":"pn_diviner","look":"长发，袖上有墨，\n掌中三枚铜钱。"},
- {"id":"songstress","name":"瓷面歌姬","short":"歌姬","wing":"right","face":"face_songstress","card_id":"pn_songstress","look":"长发，簪尖如针，\n鬓边垂着红流苏。"},
- {"id":"monk","name":"机关苦行僧","short":"苦行僧","wing":"right","face":"face_monk","card_id":"pn_monk","look":"铜臂，手捻圆珠，\n身后烟气不散。"},
- {"id":"judge","name":"墨衣判官","short":"判官","wing":"right","face":"face_judge","card_id":"pn_judge","look":"公门中人，冠嵌玉，\n衣袖常年带墨。"}
+ {"id":"pawnbroker","name":"当铺掌柜","short":"掌柜","wing":"left","face":"face_pawnbroker","card_id":"pn_pawnbroker","look":"玉牌垂着红流苏，\n指间烟气未散。",
+  "visit":{"truth":"这块玉牌是祖上传的，从不离身。","lie":"我从来不戴玉，怕碰坏了。","point":"是{side}三家里的一个。这句话，不收钱。"}},
+ {"id":"coroner","name":"铜臂仵作","short":"仵作","wing":"left","face":"face_coroner","card_id":"pn_coroner","look":"公门仵作，铜臂，\n指间拈着长针。",
+  "visit":{"truth":"一双铜臂，一根长针，吃的是公门饭。","lie":"公门的差事早就辞了，连针也交了回去。","point":"我只认得死人。活人的事，去问{side}三家。"}},
+ {"id":"diviner","name":"盲眼算师","short":"算师","wing":"left","face":"face_diviner","card_id":"pn_diviner","look":"长发，袖上有墨，\n掌中三枚铜钱。",
+  "visit":{"truth":"这三枚铜钱，跟了我三十年。","lie":"我算卦只用竹签，手里从来没有铜钱。","point":"卦象落在{side}三家里。"}},
+ {"id":"songstress","name":"瓷面歌姬","short":"歌姬","wing":"right","face":"face_songstress","card_id":"pn_songstress","look":"长发，簪尖如针，\n鬓边垂着红流苏。",
+  "visit":{"truth":"这支簪子磨得尖，走夜路防身用的。","lie":"我一向素净，头上什么也不戴。","point":"那一晚，{side}三家里，有一盏灯没有熄。"}},
+ {"id":"monk","name":"机关苦行僧","short":"苦行僧","wing":"right","face":"face_monk","card_id":"pn_monk","look":"铜臂，手捻圆珠，\n身后烟气不散。",
+  "visit":{"truth":"念珠一百零八颗，每晚都要数一遍。","lie":"贫僧两手空空，连一串念珠也没有。","point":"贫僧夜里诵经，听见{side}三家有人研墨。"}},
+ {"id":"judge","name":"墨衣判官","short":"判官","wing":"right","face":"face_judge","card_id":"pn_judge","look":"公门中人，冠嵌玉，\n衣袖常年带墨。",
+  "visit":{"truth":"冠上这块玉，本官戴了二十年。","lie":"本官从不亲自动笔，袖口干净得很。","point":"本官若有令牌在手，先搜{side}三家。"}}
 ],
 "marks": [
  {"id":"mark_tassel","name":"红流苏","left_id":"pawnbroker","right_id":"songstress","trace":"挂着一缕红流苏","hint":"身上垂着红流苏"},

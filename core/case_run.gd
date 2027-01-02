@@ -23,6 +23,7 @@ var past: CaseFile                  ## 前案的卷宗。还在办前案，就�
 var steps: Array = []               ## 这桩案子要过的门
 var step := 0
 var path: Array = []                ## 走过的门：1 阳，-1 阴
+var lamp := 1                       ## 这桩案子的夜行，哪一扇门通向夜访
 var met: Array = []                 ## 这一局交过手的敌人
 var heart := 0
 var spirit: int
@@ -47,7 +48,7 @@ func _init(seed_value: int, tuning: Dictionary, p_tables: Dictionary, start_deck
 	deck = start_deck.duplicate()
 	spirit = int(t.spirit)
 	if not book.is_empty():
-		past = CaseFile.new(tables, tables.cases[book.case], int(book.seed), seed_value, book.known)
+		past = CaseFile.new(tables, tables.cases[book.case], int(book.seed), seed_value, book.known, null, t)
 		past.accuse(book.picks[0], book.picks[1])
 		spoils = book.cards.duplicate()
 		deck.append_array(spoils)
@@ -57,19 +58,22 @@ func _init(seed_value: int, tuning: Dictionary, p_tables: Dictionary, start_deck
 
 ## 翻开一桩案子。入局那道门一局只过一次，后案从第二道开始
 func _open(doc: Dictionary, case_seed: int, known: Array, from: int) -> void:
-	file = CaseFile.new(tables, doc, case_seed, rng.seed_value, known, past)
+	file = CaseFile.new(tables, doc, case_seed, rng.seed_value, known, past, t)
 	steps = doc.get("route_ids", []).map(func(id): return tables.route[id]).slice(from)
 	step = 0
 	path = []
+	lamp = SeededRng.new(rng.seed_value * 13 + case_seed).next_int(0, 1) * 2 - 1
 	log.push("case", {"case": doc.case.id, "seed": case_seed, "known": known})
 
 
 # ---------- 双扉 ----------
 
-## 两扇门后各是什么。最后一步没有门，直接是首领。
+## 两扇门后各是什么。最后一步没有门，直接是首领。有的行程另有一个去处，占去其中一扇门
 func doors() -> Dictionary:
 	if step >= steps.size(): return {}
-	return {1: _door(steps[step].yang), -1: _door(steps[step].yin)}
+	var out := {1: _door(steps[step].yang), -1: _door(steps[step].yin)}
+	if steps[step].has("aside"): out[lamp] = {"kind": steps[step].aside}
+	return out
 
 
 ## 现场照案件表的次序：阳门通第一处，阴门通第二处。去过的不开第二次，换成门后备着的另一处
@@ -119,13 +123,14 @@ func boss() -> String:
 	return file.doc.boss.foe_id
 
 
-## 首领战：定印、倾覆线和施压，案件表里写了的照它的；这桩案子的真证先破掉几枚
+## 首领战：定印、倾覆线和施压，案件表里写了的照它的；这桩案子的真证先破掉几枚。入了更，敌方的定印和施压还要再添
 func start_duel(foe_id: String) -> Duel:
 	var foe: Dictionary = foes[foe_id]
 	var broken := 0
 	if foe_id == boss():
 		foe = foe.merged(file.doc.boss, true)
 		broken = int(t.truth_seals) * file.truths.size()
+	foe = foe.merged({"seals": int(foe.seals) + int(t.foe_seals), "push": foe.push.map(func(n): return int(n) + int(t.foe_push))}, true)
 	met.append(foe_id)
 	duel = Duel.new(log, rng, t, cards, foe, deck, heart, spirit, broken, [], trigrams, signs, grown)
 	return duel
@@ -205,6 +210,23 @@ func pawn(id: String) -> void:
 	take(id)
 
 
+# ---------- 夜访 ----------
+
+## 还能问谁：一趟只登一家的门，狱中的人问不到
+func can_visit(who: String) -> bool:
+	return not file.caught.has(who) and (file.asked.is_empty() or file.asked.has(who))
+
+
+## 问一句，心劫朝已经偏向的一侧加剧；居中时，朝来时的那扇门
+func ask(who: String, what: String) -> String:
+	if not can_visit(who) or what in file.asked.get(who, []): return ""
+	_heart((signi(heart) if heart != 0 else path[-1]) * int(t.ask_heart))
+	file.asked[who] = file.asked.get(who, []) + [what]
+	var out := file.reply(who, what)
+	log.push("ask", {"who": who, "what": what, "reply": out})
+	return out
+
+
 # ---------- 勘案与定案 ----------
 
 func can_retry(scene: String) -> bool:
@@ -273,11 +295,11 @@ func _keep(id: String) -> void:
 	take(id)
 
 
-## 收起前案，翻开后案。结案后神识恢复一些，心劫和牌组都带过去
-func next() -> void:
+## 收起前案，翻开后案。结案后神识恢复一些，心劫和牌组都带过去。case_seed 定后案的真凶，不写就从前案的种子推
+func next(case_seed := 0) -> void:
 	past = file
 	spirit = mini(spirit + int(t.case_mend), int(t.spirit))
-	_open(tables.cases[past.doc.then_id], past.case_seed + THEN, [], 1)
+	_open(tables.cases[past.doc.then_id], case_seed if case_seed != 0 else past.case_seed + THEN, [], 1)
 
 
 ## 前案的结果，写进存档。后案倒下了再来，凭它就能接上

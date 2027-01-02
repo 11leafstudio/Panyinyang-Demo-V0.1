@@ -28,8 +28,9 @@ for y in range(0, h, T):
         ex = net.create_extractor()
         ex.input("data", ncnn.Mat(np.ascontiguousarray(src.transpose(2, 0, 1))).clone())
         o = np.array(ex.extract("output")[1], copy=True).transpose(1, 2, 0)
-        off = np.abs(o.clip(0, 1).reshape(th + 2 * P, S, tw + 2 * P, S, 3).mean((1, 3)) - src).mean(-1)
-        if max(off[j:j + 24, i:i + 24].mean() for j in range(0, off.shape[0], 24) for i in range(0, off.shape[1], 24)) > 0.10:
-            sys.exit(3)
+        small = o.clip(0, 1).reshape(th + 2 * P, S, tw + 2 * P, S, 3).mean((1, 3))
+        off = np.abs(small - src).mean(-1)
+        worst = max(off[j:j + 24, i:i + 24].mean() for j in range(0, off.shape[0], 24) for i in range(0, off.shape[1], 24))
+        if not worst <= 0.10: sys.exit(3)          # 反着写：算出来不是数（NaN）的，也在这里拦下
         out[y * S:(y + th) * S, x * S:(x + tw) * S] = o[P * S:(P + th) * S, P * S:(P + tw) * S]
 Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype(np.uint8)).save(DST)

@@ -14,11 +14,12 @@ func build() -> void:
 	tw.chain().tween_callback(shake.bind(6.0))
 	Pal.label(stage, "一卷两案　判中的入狱，漏掉的再犯", Vector2(1290, 582), 28, Pal.HEAD, Pal.FROST, 540, HORIZONTAL_ALIGNMENT_CENTER)
 	Hairline.rule(stage, Vector2(1400, 636), 320)
-	var y := 668
-	for b in [["开卷", "start", true], ["重温序章", "prologue", not main.done.is_empty()], ["动作台", "lab", true], ["离开", "quit", not OS.has_feature("web")]]:
-		if not b[2]: continue
-		Pal.button(stage, b[0], Rect2(1420, y, 280, 60), func(): done.emit(b[1]), 32)
-		y += 76
+	Pal.button(stage, "开卷", Rect2(1420, 668, 280, 64), func(): done.emit("start"), 32)
+	# 其余的排成两列，落单的居中
+	var all: Array = [["案卷", "archive", not main.read.is_empty()], ["重温序章", "prologue", not main.done.is_empty()], ["动作台", "lab", true], ["离开", "quit", not OS.has_feature("web")]].filter(func(b): return b[2])
+	for i in all.size():
+		var x := 1435.0 if i == all.size() - 1 and i % 2 == 0 else 1300.0 + i % 2 * 270
+		Pal.button(stage, all[i][0], Rect2(x, 760 + i / 2 * 78, 250, 58), func(): done.emit(all[i][1]), 28)
 	var state: Array = []
 	if main.closed > 0: state.append("已结 %d 案" % main.closed)
 	if not main.open.is_empty(): state.append(("后案未结" if not main.open.book.is_empty() else "前案未结") + ("，已录真证 %d 条" % main.open.known.size() if not main.open.known.is_empty() else ""))

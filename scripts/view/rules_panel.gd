@@ -1,6 +1,6 @@
 class_name RulesPanel
 extends Screen
-## 规则、八卦、探案、两案、痕迹谱与要诀。对决和勘案中随时能盖在上面翻看；序章打完时单独成一页，先看要诀。
+## 对决、八卦、探案、两案、夜行、痕迹谱与要诀。对决和勘案中随时能盖在上面翻看；序章打完时单独成一页，先看要诀。
 
 const Tables := preload("res://scripts/tables.gd")
 const MAXIM := Vector2i(790, 25)   ## 一条要诀多宽、多大的字。都写在一行之内
@@ -17,10 +17,10 @@ func build() -> void:
 	backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.97)
 	Hairline.corners(stage, Rect2(90, 120, 1740, 830), 40.0)
 	stage.add_child(body)
-	var x := 220
-	for t in [["rules", "对决"], ["gua", "八卦"], ["case", "探案"], ["pair", "两案"], ["marks", "痕迹谱"], ["maxims", "要诀"]]:
-		tabs[t[0]] = Pal.button(stage, t[1], Rect2(x, 36, 230, 62), open.bind(t[0]))
-		x += 250
+	var x := 180
+	for t in [["rules", "对决"], ["gua", "八卦"], ["case", "探案"], ["pair", "两案"], ["night", "夜行"], ["marks", "痕迹谱"], ["maxims", "要诀"]]:
+		tabs[t[0]] = Pal.button(stage, t[1], Rect2(x, 36, 200, 62), open.bind(t[0]))
+		x += 226
 	Pal.button(stage, close_word, Rect2(790, 976, 340, 64), func(): done.emit(null))
 	open(page)
 
@@ -34,6 +34,7 @@ func open(p: String) -> void:
 		"gua": _gua()
 		"case": _case()
 		"pair": _pair()
+		"night": _night()
 		"marks": _marks()
 		"maxims": _maxims()
 
@@ -115,6 +116,29 @@ func _pair() -> void:
 		Pal.label(body, c.name, at + Vector2(144, -6), 30, Pal.HEAD, Pal.side(int(c.pol)))
 		Pal.label(body, "%s　重 %d" % [Pal.side_name(int(c.pol)), int(c.weight)] if int(c.pol) != 0 else "不分阴阳", at + Vector2(258, 2), 22, Pal.UI, Pal.DIM)
 		Pal.rich(body, c.text.replace("\n", ""), at + Vector2(144, 42), 23, 300)
+
+
+## 夜行：左边是夜访，右边是五更。眼下这一卷用着的几更写得亮，没用的写得淡
+func _night() -> void:
+	Pal.label(body, "夜访", Vector2(160, 156), 64, Pal.DISPLAY)
+	Hairline.rule(body, Vector2(310, 202), 480)
+	var y := 268.0
+	for id in ["term_visit", "term_ask"]:
+		var t := Words.find("terms", id)
+		Pal.label(body, t.name, Vector2(162, y), 30, Pal.HEAD)
+		y += 78.0 + Pal.rich(body, t.text, Vector2(162, y + 46), 24, 620).get_content_height()
+	Pal.label(body, "五更", Vector2(900, 156), 64, Pal.DISPLAY)
+	Hairline.rule(body, Vector2(1050, 202), 710)
+	Pal.rich(body, Words.find("terms", "term_watch").text, Vector2(902, 262), 24, 850)
+	var now: int = main.run.t.watch if main.run and not main.open.is_empty() else 0
+	var all := Tables.watches()
+	for i in all.size():
+		var on := i < now
+		var at := Vector2(902, 366 + i * 112)
+		Pal.ink(body, "stroke_s", Rect2(at + Vector2(-16, -8), Vector2(150, 64)), Color(Pal.SEAL, 0.9) if on else Color("272c36"))
+		Pal.label(body, all[i].name, at, 32, Pal.HEAD, Pal.FROST, 110, HORIZONTAL_ALIGNMENT_CENTER)
+		Pal.label(body, all[i].word, at + Vector2(160, -12), 50, Pal.DISPLAY, Pal.FROST if on else Pal.DIM)
+		Pal.label(body, all[i].text, at + Vector2(290, 2), 24, Pal.UI, Pal.FROST if on else Pal.DIM, 610)
 
 
 ## 手上这桩旧案自己的规矩。还没开卷，就讲头一桩的

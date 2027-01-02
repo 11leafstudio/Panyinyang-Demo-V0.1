@@ -17,12 +17,12 @@
   "items":[
    {"id":"q_fan","name":"染血折扇","card_id":"ev_fan","pol":1,"note":"戏里的一刀用的是它。扇骨里藏着真刃，已经见了血。","spot":"扇坠上"},
    {"id":"q_bill","name":"半张戏单","card_id":"ev_bill","pol":-1,"note":"班主攥在手里的半张。另外半张，在布局的人那里。","spot":"纸角上"},
-   {"id":"q_brush","name":"勾脸笔","art":"relic_brush","pol":0,"note":"后台勾脸的笔。油彩早就干了，今晚没有人用过。"}]},
+   {"id":"q_brush","name":"勾脸笔","art":"relic_brush","pol":0,"note":"后台勾脸的笔。油彩早就干了，今晚没有人用过。","spot":"笔杆上"}]},
  {"id":"seats","name":"台下",
   "items":[
    {"id":"q_wire","name":"断弦","card_id":"ev_wire","pol":1,"note":"吊着灯的那根弦，断口是新的。灯就灭在它断的时候。","spot":"弦轴上"},
    {"id":"q_faces","name":"一叠画像","card_id":"ev_faces","pol":-1,"note":"照口述画下的凶手，张张不同。有人要的就是这个。","spot":"封皮上"},
-   {"id":"q_lotus","name":"河灯","art":"relic_lotus","pol":0,"note":"散场之后才放下水的河灯，灯芯还是湿的。"}]}
+   {"id":"q_lotus","name":"河灯","art":"relic_lotus","pol":0,"note":"散场之后才放下水的河灯，灯芯还是湿的。","spot":"纸瓣上"}]}
 ],
 "parts": [
  {"id":"cq_pawnbroker","who_id":"pawnbroker",

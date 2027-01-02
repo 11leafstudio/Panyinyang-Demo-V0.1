@@ -256,23 +256,196 @@ func test_foes_do_not_come_back() -> void:
 	for s in range(1, 21):
 		var r = Tables.new_run(s, [], Tables.FRONT)
 		r.step = 2
+		r.lamp = -1                     # 夜访在另一扇门后
 		var first: String = r.enter(1).foe
 		r.start_duel(first)
 		r.next()
 		r.step = 1
+		r.lamp = -1
 		expect_ne(r.enter(1).foe, first, "前后两案的夜行，遇到了同一个敌人")
 		r = Tables.new_run(s, [], Tables.SPLIT)
 		r.step = 2
+		r.lamp = -1
 		expect_true(not r.doors()[1].pool_ids.has(r.boss()), "首领先在夜行里出来了")
 		for id in ["hound", "censer", "froststring"]: r.start_duel(id)
 		r.next()
 		r.step = 1
+		r.lamp = -1
 		expect_true(r.enter(1).foe in ["swarm", "cauldron"], "都交过手了，就换备着的")
 		r.step = 3
 		expect_eq(r.enter(-1).foe, "puppet", "会过霜弦，重关里换成无面戏傀")
 		r.start_duel("puppet")
 		r.step = 3
 		expect_true(r.enter(-1).foe in ["umbrella", "talisman"], "两个都会过了，也换备着的")
+
+
+# ---------- 夜访 ----------
+
+## 夜行的两扇门，总有一扇通向夜访，哪一扇由种子定
+func test_one_of_the_night_doors_is_a_visit() -> void:
+	var sides := {}
+	for path in Tables.CASES:
+		for s in range(1, 21):
+			var r = Tables.new_run(s, [], path)
+			r.step = r.steps.find(r.steps.filter(func(x): return x.name == "夜行")[0])
+			var kinds: Array = [1, -1].map(func(k): return r.doors()[k].kind)
+			expect_eq(kinds.count("visit"), 1, "%s 种子 %d：%s" % [path, s, kinds])
+			expect_eq(kinds.count("duel"), 1)
+			expect_eq(r.lamp, Tables.new_run(s, [], path).lamp, "同一个种子，同一扇门")
+			sides[r.lamp] = true
+	expect_eq(sides.size(), 2, "两边都轮得到")
+
+
+func test_each_question_costs_one_heart() -> void:
+	for start in [0, 2, -2, 4, -5]:
+		for side in [1, -1]:
+			var r = Tables.new_run(1)
+			r.path = [side]
+			r.heart = start
+			expect_ne(r.ask("monk", "self"), "")
+			var way: int = signi(start) if start != 0 else side
+			expect_eq(r.heart, way * mini(5, absi(start) + 1), "从 %d 问第一句" % start)
+			expect_eq(r.ask("monk", "self"), "", "同一句话不问第二遍")
+			expect_eq(r.ask("coroner", "self"), "", "一趟只登一家的门")
+			expect_ne(r.ask("monk", "yin"), "")
+			expect_eq(r.heart, way * mini(5, absi(start) + 2), "从 %d 问第二句" % start)
+			expect_eq(r.file.asked, {"monk": ["self", "yin"]})
+
+
+## 真凶说谎，旁人说实话：随身之物对不上，指的也是反的一列。判官死了以后，画像只在他是真凶时开口
+func test_a_visit_tells_the_truth_or_its_opposite() -> void:
+	for path in Tables.CASES:
+		for s in range(1, 61):
+			var f = Tables.new_run(s, [], path).file
+			var wing: String = f.people[f.truth.yin_id].wing
+			for who in f.doc.cast_ids:
+				var guilty: bool = who in f.culprits(1) + f.culprits(-1)
+				var l: Dictionary = f.doc.get("visits", {}).get(who, f.people[who].visit)
+				expect_eq(f.reply(who, "self"), l.lie if guilty else l.truth)
+				if path == Tables.CASE and who == "judge" and not guilty:
+					expect_eq([f.points(who), f.reply(who, "yin")], ["", "（画像不语。）"])
+					continue
+				expect_eq(f.points(who) == wing, not guilty, "%s 指的那一列" % who)
+				expect_true(f.reply(who, "yin").contains("左边" if f.points(who) == "left" else "右边") and not f.reply(who, "yin").contains("{"), f.reply(who, "yin"))
+
+
+## 问来的话从不会把真相排除掉；只查了一处、只连对一条线，问过人之后也常能认准
+func test_a_visit_narrows_it_down() -> void:
+	for path in Tables.CASES:
+		var was := 0
+		var now := 0
+		for s in range(1, 41):
+			var f = Tables.new_run(s, [], path).file
+			f.known = [_all(f)[s % 4]]
+			was += RunBot.suspects(f).size()
+			var best := 99
+			for who in f.doc.cast_ids:
+				f.asked = {who: ["self", "yin"]}
+				var all: Array = RunBot.suspects(f)
+				expect_true(all.has([f.culprits(1), f.culprits(-1)]), "问过%s，真相反而被排除了" % who)
+				best = mini(best, all.size())
+			now += best
+		expect_true(now * 3 < was, "%s：问过之后还剩 %d，原先 %d" % [path, now, was])
+
+
+func test_the_jailed_take_no_visitors() -> void:
+	var r = _judged(3, func(f): return [f.truth.yang_id, f.truth.yin_id])
+	r.next()
+	r.path = [1]
+	for who in r.file.caught: expect_eq(r.ask(who, "self"), "", "狱中的人问不到")
+	expect_eq(r.heart, 0)
+
+
+# ---------- 五更 ----------
+
+## 第五更开的卷，几条规矩一起上
+func _late(path: String, s: int):
+	return Tables.new_run(s, [], path, 0, {}, 5)
+
+
+func test_watches_stack_up() -> void:
+	var base := Tables.tuning()
+	var all := Tables.watches()
+	expect_eq(all.size(), 5)
+	for i in all.size():
+		var t := Tables.tuning(i + 1)
+		for k in base: if k != "watch": expect_eq(t[k], int(_last(all.slice(0, i + 1), k, base[k])), "%s 的 %s" % [all[i].name, k])
+		for k in all[i].set:
+			expect_ne(t[k], base[k], "%s 什么也没有改" % all[i].name)
+			if k not in ["plant", "mute"]: expect_true(all[i].text.contains(str(int(all[i].set[k]))), "写明的数和表里的对不上：" + all[i].text)
+
+
+func _last(rows: Array, k: String, value: int) -> int:
+	for w in rows: value = w.set.get(k, value)
+	return value
+
+
+func test_later_watches_toughen_every_foe() -> void:
+	for path in Tables.CASES:
+		var a = Tables.new_run(1, [], path)
+		var b = _late(path, 1)
+		for id in ["inkmite", "umbrella", a.boss()]:
+			var x: Dictionary = a.start_duel(id).foe
+			var y: Dictionary = b.start_duel(id).foe
+			expect_eq([int(y.seals), y.push], [int(x.seals) + 2, x.push.map(func(n): return int(n) + 1)], id)
+		b.file.truths = _all(b.file).slice(0, 2)
+		expect_eq(b.start_duel(b.boss()).seals, int(b.duel.foe.seals) - 4, "真证照样先破印")
+
+
+## 栽赃：恰有一件无关的证物留着痕迹，指的是清白的人；真证还是原来那几条，连到它身上就是连错
+func test_one_planted_item_points_at_the_innocent() -> void:
+	for path in Tables.CASES:
+		var spared := 0
+		for s in range(1, 61):
+			var f = _late(path, s).file
+			var plain = Tables.new_run(s, [], path).file
+			expect_eq([f.truth, f.truth_list(false), f.due], [plain.truth, plain.truth_list(false), plain.due], "入更不改真相")
+			var marked: Array = []
+			for d in f.doc.scenes: marked.append_array(f.desk(d.id).evidence.filter(func(e): return e.pol == 0 and e.trace != "").map(func(e): return [d.id, e]))
+			expect_eq(marked.size(), 1, "栽赃的证物应当只有一件")
+			var e: Dictionary = marked[0][1]
+			expect_true(e.id == f.planted and not f.due.has(e.id), "还没看见就会被赎走")
+			var m: Dictionary = f.marks.values().filter(func(x): return e.trace == "%s%s。" % [e.spot, x.trace])[0]
+			expect_true(not f.truth.marks[marked[0][0]].has(m.id), "和同一处的真痕迹重了样")
+			spared += int(not f.lies(m.left_id) and not f.lies(m.right_id))
+		expect_true(spared == 60 or path == Tables.CROWD, "%s 有 %d 次指到了真凶" % [path, 60 - spared])
+	var r = _late(Tables.CASE, 3)
+	var at: String = r.file.doc.scenes.filter(func(x): return x.items.any(func(e): return e.id == r.file.planted))[0].id
+	var out: Array = r.submit(at, _links(r, at, [1], {1: "item"}))
+	expect_eq([out[0].ok, out[0].item], [false, false], "连到栽赃的证物上，就是连错")
+
+
+## 缄口：不肯开口的人没有口供；登门问过，就和听过口供一样推得准
+func test_the_silent_one_speaks_at_his_door() -> void:
+	for path in Tables.CASES:
+		var guilty := 0
+		for s in range(1, 41):
+			var f = _late(path, s).file
+			expect_true(f.truth_list(false).any(func(a): return a.to_ids.has(f.mute)), "不肯开口的人，总是真证牵得出来的")
+			expect_true(f.mute != "judge" or path != Tables.CASE, "画像本来就不说话")
+			guilty += int(f.lies(f.mute))
+			expect_eq(f.say(f.mute), "（闭口不答。）")
+			f.known = _all(f)
+			expect_true(not f.told().has(f.mute) and f.heard().has(f.mute))
+			f.asked = {f.mute: ["self"]}
+			expect_true(f.told().has(f.mute))
+			expect_eq(f.say(f.mute), f.reply(f.mute, "self"), "问来的话，也写在画像旁边")
+			if path == Tables.CROWD: continue
+			for i in [[0, 1], [2, 3], [0, 3], [1, 2]]:      # 只查一处；听雨亭案两种颜色各查一处
+				if path != Tables.SPLIT and i[0] + i[1] == 3: continue
+				f.known = i.map(func(k): return _all(f)[k])
+				expect_eq(RunBot.deduce(f), [[f.truth.yang_id], [f.truth.yin_id]], "%s 种子 %d，第 %s 条真证" % [path, s, i])
+		expect_true(guilty > 0 and guilty < 40, "闭口不答的，未必是真凶，也未必不是：%d" % guilty)
+
+
+## 判官独自犯案、牵出来的又都在狱中，就没有人可以缄口了
+func test_no_one_left_to_keep_silent() -> void:
+	for s in range(1, 200):
+		var r = Tables.new_run(s, [], Tables.FRONT, s, {}, 5)
+		r.file.known = _all(r.file)
+		r.accuse(r.file.truth.yang_id, r.file.truth.yin_id)
+		r.next()
+		expect_true(not r.file.caught.has(r.file.mute))
 
 
 # ---------- 当期 ----------

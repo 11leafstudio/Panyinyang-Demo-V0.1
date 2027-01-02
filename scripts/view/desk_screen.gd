@@ -67,6 +67,8 @@ func build() -> void:
 	Pal.button(tools, "离开", Rect2(1260, 938, 130, 58), func(): done.emit(null))
 	await teach("tip_trace")
 	await teach("tip_scene")
+	if p.evidence.any(func(e): return e.id == file.planted): await teach("tip_plant")
+	if file.mute != "": await teach("tip_mute")
 	if run.past: await teach("tip_past")
 	if file.truth_list(true).any(func(a): return not p.answers.has(a)): await teach("tip_crowd" if file.doc.get("crowd", false) else "tip_cross")
 
@@ -267,7 +269,7 @@ func _gain(out: Array) -> String:
 	var n: int = out.filter(func(o): return o.ok).size()
 	if n == 0: return ""
 	var took: Array = out.filter(func(o): return o.took != "").map(func(o): return "「%s」" % run.cards[o.took].name)
-	return ("%s收入牌组，" % "".join(took) if not took.is_empty() else "") + "首领的定印减少 %d 枚。两名人物各有口供，真凶必定说谎。" % (n * int(run.t.truth_seals))
+	return ("%s收入牌组，" % "".join(took) if not took.is_empty() else "") + "首领的定印减少 %d 枚。%s" % [n * int(run.t.truth_seals), "有一人闭口不答，旁人各有口供，真凶必定说谎。" if out.any(func(o): return o.ok and file.mute in o.answer.to_ids) else "两名人物各有口供，真凶必定说谎。"]
 
 
 func _line(text: String, y: float) -> void:
