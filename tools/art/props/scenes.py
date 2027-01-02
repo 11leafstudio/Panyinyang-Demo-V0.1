@@ -112,15 +112,28 @@ def plain(name, box):
     save(name, sharp(im, box))
 
 
+def pavilion():
+    """听雨亭那晚雨下了一整夜，判官的破绽就在「天上没有月亮」：原图里的月亮换成旁边的云，四周那圈光也收掉。收过的不再动。
+    香炉亭用的也是这一幅，原先取自场景图版里的小格"""
+    atlas("loc_pavilion", "03_Stages_and_Scenes/stage_pavilion.webp", 0, 0, W, H)
+    a, r = arr(load("stage_pavilion")), 47
+    x, y = np.meshgrid(np.arange(W), np.arange(H))
+    d = np.hypot(x - 473, y - 172)[..., None]
+    if lum(a)[d < r].mean() < 150: return print("stage_pavilion 里已经没有月亮")
+    def soft(v, s): return cv2.GaussianBlur(v.astype(np.float32), (0, 0), s).reshape(H, W, -1)
+    sky = (lum(a) > 62).astype(float)                                  # 竹叶不算在天色里
+    away = sky * (d > r * 2.3)
+    far, near = (soft(a * k, s) / (soft(k, s) + 1e-3) for k, s in ((away, r * 1.5), (sky, r * .55)))       # 没有月亮时该有的天色；眼下的天色
+    other = np.roll(a, (70, -190), (0, 1))                             # 右上方的一片云
+    k = (1 - step(r * 1.15, r * 1.75, d)) * step(46, 74, soft(lum(a), .8))
+    dim = a * (1 + (far / near - 1) * (1 - step(r * 2.2, r * 4.6, d)))
+    save("stage_pavilion", mix(dim, far * other / (soft(other, r * .55) + 1), k), quality=88)
+
+
 def grove(seed=7):
-    """竹林夹着的一片天：取听雨亭左边的竹子和山，翻一份到右边，月亮只留一个"""
+    """竹林夹着的一片天：取听雨亭左边的竹子和山，翻一份到右边"""
     a = dry(arr(load("stage_pavilion", (W, H)))[:640])
-    left = a[:, :600]
-    flip = left[:, ::-1].copy()
-    x, y = np.meshgrid(np.arange(600), np.arange(640))
-    d = np.hypot(x - 125, y - 170)
-    flip = cv2.inpaint(flip.astype(np.uint8), (d < 84).astype(np.uint8), 9, cv2.INPAINT_TELEA).astype(float)
-    flip = flip * (1 - .22 * np.exp(-(d / 110) ** 2) * (.5 + wisp(600, 640, 4, 120)[..., 0]))[..., None]
+    left, flip = a[:, :600], a[:, 599::-1]
     row = cv2.GaussianBlur(a[:, 560:620].mean(1), (1, 0), sigmaX=.1, sigmaY=40)[:, None]
     gx, gy = grid(W, 640)
     sky = np.repeat(row, W, 1) * (.66 + .62 * wisp(W, 640, seed) * (1 - gy[..., None] * .35))
@@ -278,7 +291,7 @@ def ferry():
     save("spot_ferry", vignette(bloom(out, .9), .5))
 
 
-JOBS = {"alley": lambda: plain("stage_alley", (27, 388, 660, 731)), "vault": lambda: plain("stage_vault", (684, 388, 1317, 731)), "bamboo": bamboo,
+JOBS = {"pavilion": pavilion, "alley": lambda: plain("stage_alley", (27, 388, 660, 731)), "vault": lambda: plain("stage_vault", (684, 388, 1317, 731)), "bamboo": bamboo,
         "storeroom": storeroom, "counter": counter, "bridge": bridge, "kiosk": kiosk, "boards": boards, "seats": seats, "ferry": ferry}
 
 if __name__ == "__main__":
