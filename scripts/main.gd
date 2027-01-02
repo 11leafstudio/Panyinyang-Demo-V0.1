@@ -309,7 +309,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	_bar = Control.new()
 	_bar.position = Vector2(size.x / 2 - 130, 22)
 	$Front.add_child(_bar)
-	Pal.slab(_bar, Rect2(0, 0, 264, 56))
+	for i in 2: Pal.slab(_bar, Rect2(0, 0, 264, 56))  # 垫两层，盖住底下的字
 	VolumeBar.make(_bar, self, Vector2(8, 6))
 	var tw := _bar.create_tween()
 	tw.tween_interval(1.2)
