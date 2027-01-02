@@ -98,7 +98,7 @@ static func title(f) -> String:
 	return x.name if not x.is_empty() and f.named(1) and f.named(-1) else f.ending().name
 
 
-# ---------- 案卷：读过的段落收在一处。每桩 12 格，加 3 篇特别真相 ----------
+# ---------- 案卷：读过的段落收在一处。每人两格，加 3 篇特别真相 ----------
 
 ## 一桩案子的全部格子：每人一段缘起、一段始末，最后是特别真相
 static func shelf(doc: Dictionary) -> Array:

@@ -31,5 +31,6 @@
 {"id":"pn_songstress","name":"换面","kind":"person","pol":1,"weight":1,"effect":"reverse","text":"左侧紧邻的牌\n阴阳反转","hint":"歌姬　阴阳不合时，\n改一张牌的脸。","art":"pn_songstress","start":0},
 {"id":"pn_monk","name":"数珠","kind":"person","pol":1,"weight":1,"effect":"grow","text":"每打出一次，重量 +1，\n最高为 {grow_max}，\n本局保留","hint":"苦行僧　越早打出，越早长成。","art":"pn_monk","start":0},
 {"id":"pn_judge","name":"惊堂木","kind":"person","pol":1,"weight":2,"effect":"still","text":"此次落定，\n心劫不变","hint":"判官　心劫将满时，仍可倾覆。","art":"pn_judge","start":0},
+{"id":"pn_scribe","name":"续票","kind":"person","pol":-1,"weight":1,"effect":"defer","text":"本回合敌方不施压，\n欠下的并入下一回合","hint":"票师　续到敌方不施压的回合，\n便一笔勾销。","art":"pn_scribe","start":0},
 {"id":"wronged","name":"冤案","kind":"wrong","pol":0,"weight":0,"effect":"dead","text":"无法打出，\n占去一张手牌","hint":"可在当铺舍弃。","art":"seal_wronged","start":0}
 ]}

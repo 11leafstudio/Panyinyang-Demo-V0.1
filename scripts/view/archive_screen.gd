@@ -1,6 +1,6 @@
 class_name ArchiveScreen
 extends Screen
-## 案卷：判录里读过的段落收在这里。每桩案子六人各一段缘起、一段始末，另有三篇特别真相；点开一段，可以重读。
+## 案卷：判录里读过的段落收在这里。每桩案子每人一段缘起、一段始末，另有三篇特别真相；点开一段，可以重读。
 
 const Tables := preload("res://scripts/tables.gd")
 const Record := preload("res://scripts/record.gd")
@@ -11,7 +11,7 @@ const WHERE := {"缘起": "plot_place_id", "始末": "hand_place_id"}      ## �
 var at := ""                       ## 翻到哪一桩
 var cell := ""                     ## 翻开的那一段
 var docs := Tables.cases()
-var people := Tables.rows(Tables.doc("res://data/case/people.json").people)
+var people := Tables.people()
 var tabs := {}
 var body := Control.new()
 var sheet := Control.new()
@@ -43,22 +43,28 @@ func _got(id: String) -> Array:
 	return Record.shelf(docs[id]).filter(func(c): return main.read.has(c))
 
 
-## 翻到一桩案子：左边是六个人和三篇特别真相，没读过的写着未录
+## 翻到一桩案子：左边是涉案的人和三篇特别真相，没读过的写着未录。左列右列照席位分，专属嫌疑人排在自己那一列末尾
 func open(id: String) -> void:
 	at = id
 	for k in tabs: tabs[k].mark(k == id)
 	for c in body.get_children(): c.queue_free()
 	btn = {}
 	var doc: Dictionary = docs[id]
-	for i in doc.cast_ids.size():
-		var who: Dictionary = people[doc.cast_ids[i]]
-		var o := Vector2(84 + i / 3 * 452, 150 + i % 3 * 196)
-		var p: String = doc.parts.filter(func(y): return y.who_id == who.id)[0].id
-		var face := Pal.pic(body, Pal.tex(who.face), Rect2(o, Vector2(168, 168)))
-		if not main.read.has(p + "/plot") and not main.read.has(p + "/hand"): face.self_modulate = Color(0.4, 0.4, 0.46)
-		Pal.label(body, who.name, o + Vector2(190, 0), 28, Pal.HEAD)
-		_cell(p + "/plot", "缘起", Rect2(o + Vector2(196, 46), Vector2(190, 50)))
-		_cell(p + "/hand", "始末", Rect2(o + Vector2(196, 110), Vector2(190, 50)))
+	var col := {"left": [], "right": []}
+	for p in doc.parts: col[people[p.who_id].wing].append(p)
+	var step := 588.0 / maxi(col.left.size(), col.right.size())
+	var k := step - 26.0                # 画像多大
+	for wing in col:
+		for i in col[wing].size():
+			var p: Dictionary = col[wing][i]
+			var who: Dictionary = people[p.who_id]
+			var o := Vector2(84 if wing == "left" else 536, 150 + i * step)
+			var face := Pal.pic(body, Pal.tex(who.face), Rect2(o, Vector2(k, k)))
+			if not main.read.has(p.id + "/plot") and not main.read.has(p.id + "/hand"): face.self_modulate = Color(0.4, 0.4, 0.46)
+			var wide := (432.0 - k - 26.0) / 2
+			Pal.label(body, who.name, o + Vector2(k + 20, k / 2 - 50), 28, Pal.HEAD)
+			_cell(p.id + "/plot", "缘起", Rect2(o + Vector2(k + 26, k / 2), Vector2(wide - 8, 50)))
+			_cell(p.id + "/hand", "始末", Rect2(o + Vector2(k + 26 + wide, k / 2), Vector2(wide - 8, 50)))
 	Pal.label(body, "特别真相", Vector2(84, 748), 30, Pal.HEAD)
 	Hairline.rule(body, Vector2(226, 771), 720)
 	for i in 3: _cell(doc.specials[i].id, doc.specials[i].name, Rect2(92 + i * 302, 808, 262, 58))

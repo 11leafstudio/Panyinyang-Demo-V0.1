@@ -103,7 +103,7 @@ def spread(g, lines, times):
 
 def main():
     people = json.loads((ROOT / "data/case/people.json").read_text(encoding="utf-8"))
-    chars = sorted(set("".join(p["name"] for p in next(iter(people.values()))) + HERO))
+    chars = sorted(set("".join(p["name"] for p in people["people"] + people["guests"]) + HERO))
     font = ImageFont.truetype(str(ROOT / "assets/fonts/YYBrush.ttf"), round(N * EM))
     want = {f"package/{c}.json": c for c in chars}
     data = {}

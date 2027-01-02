@@ -51,7 +51,7 @@ var voids: Array = []        ## 铜钱卦挑中的回合：敌方到那时不施
 var last_gua := ""           ## 上回合成的卦，半张戏单能让它再生效一次
 
 var _calm := 0               ## 连着用了几回合太极
-var _ease := 0               ## 敌方下回合少压多少：坎卦减，当票反过来加
+var _ease := 0               ## 敌方下回合少压多少：坎卦减，当票和续票反过来加
 var _bonus_draw := 0
 var _overturned := 0
 var _fury := false
@@ -157,6 +157,7 @@ func flip(slot: int) -> bool:
 func preview() -> Dictionary:
 	var list: Array = slots.map(func(_x): return null)
 	var now_push := push
+	var later := 0                   # 续票：欠到下一回合的施压
 	for i in slots.size():
 		if slots[i] == null: continue
 		var c: Dictionary = cards[slots[i].id]
@@ -172,6 +173,9 @@ func preview() -> Dictionary:
 			"reverse": if left != null: left.p = -left.p
 			"dampen": now_push = signi(now_push) * maxi(0, absi(now_push) - 2)
 			"turn": now_push = -now_push
+			"defer":
+				later += absi(now_push)
+				now_push = 0
 	for i in _count("pledge"): _heaviest(list).w *= 2
 	var yang := _count("both") > 0
 	var yin := yang
@@ -183,7 +187,7 @@ func preview() -> Dictionary:
 		yin = yin or x.p == YIN
 	var gua := _gua(list)
 	tilt += press(gua) + press(encore())
-	return {"tilt": tilt, "push": now_push, "chips": list, "gua": gua, "result": _judge(tilt, yang and yin)}
+	return {"tilt": tilt, "push": now_push, "later": later, "chips": list, "gua": gua, "result": _judge(tilt, yang and yin)}
 
 
 ## 这一手里最重的一张，一样重就取靠左的
@@ -292,7 +296,7 @@ func settle() -> void:
 			log.push("struck", {"pol": pol})
 			_move_heart(pol * int(t.struck_heart))
 		"carry": carry += signi(carry) * gain.call("hold")
-	_ease = gain.call("ease") - 2 * _count("debt")
+	_ease = gain.call("ease") - 2 * _count("debt") - v.later
 	_bonus_draw += gain.call("draw")
 	if over == "": _trade(gain.call("trade"))
 	if over == "": _after(used, v.tilt)

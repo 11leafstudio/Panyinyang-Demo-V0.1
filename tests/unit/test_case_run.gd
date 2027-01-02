@@ -51,44 +51,49 @@ func test_truth_stays_with_the_case() -> void:
 		expect_eq(fours.size(), 54 if path == Tables.CROWD else 0, "四人同谋只在长桥案，九种四个人配六个布局的人")
 
 
+## 原来六人开一局；paths 里有专属嫌疑人的，换了人再各开一局
+func _casts(paths: Array) -> Array:
+	return [Tables.new_run(1)] + paths.filter(func(p): return Tables.doc(p).has("guest_id")).map(func(p): return Tables.new_run(1, [], p, 1 + Truth.GUEST))
+
+
 ## 每一种真相、每一种留痕的摆法：查两处能只凭交汇认准，查一处加上口供也能认准。
 func test_every_truth_can_be_worked_out() -> void:
-	var r = Tables.new_run(1)
-	var n := 0
-	for x in r.file.doc.cast_ids:
-		for y in r.file.doc.cast_ids:
-			for d in Truth.deals(x, y, 2, r.marks):
-				n += 1
-				var fit := {"both": 0, "one0": 0, "one1": 0}
-				for p in r.file.doc.cast_ids:
-					for q in r.file.doc.cast_ids:
-						var ok: Array = [0, 1].map(func(i): return _can(r, p, d[0][i]) and _can(r, q, d[1][i]))
-						if ok[0] and ok[1]: fit.both += 1
-						for i in 2:
-							var heard := _who(r, d[0][i]) + _who(r, d[1][i])
-							if ok[i] and heard.all(func(w): return (w in [x, y]) == (w in [p, q])): fit["one%d" % i] += 1
-				if fit != {"both": 1, "one0": 1, "one1": 1}: return expect_true(false, "%s / %s 推不出唯一的真凶：%s" % [x, y, fit])
-	expect_eq(n, 1044, "摆法的总数")
+	for r in _casts([Tables.FRONT, Tables.CASE]):
+		var n := 0
+		for x in r.file.doc.cast_ids:
+			for y in r.file.doc.cast_ids:
+				for d in Truth.deals(x, y, 2, r.file.marks):
+					n += 1
+					var fit := {"both": 0, "one0": 0, "one1": 0}
+					for p in r.file.doc.cast_ids:
+						for q in r.file.doc.cast_ids:
+							var ok: Array = [0, 1].map(func(i): return _can(r, p, d[0][i]) and _can(r, q, d[1][i]))
+							if ok[0] and ok[1]: fit.both += 1
+							for i in 2:
+								var heard := _who(r, d[0][i]) + _who(r, d[1][i])
+								if ok[i] and heard.all(func(w): return (w in [x, y]) == (w in [p, q])): fit["one%d" % i] += 1
+					if fit != {"both": 1, "one0": 1, "one1": 1}: return expect_true(false, "%s / %s 推不出唯一的真凶：%s" % [x, y, fit])
+		expect_eq(n, 1044, "摆法的总数")
 
 
 ## 听雨亭案：每处现场只查得到一种颜色。两种颜色各查一处，凭口供认得出两个名字；同一种颜色查两处，凭交汇认得出那一个
 func test_split_questions_can_be_worked_out() -> void:
-	var r = Tables.new_run(1)
-	var n := 0
-	for x in r.file.doc.cast_ids:
-		for y in r.file.doc.cast_ids:
-			for d in Truth.deals(x, y, 2, r.marks, true):
-				n += 1
-				var got := {"阳阳": {}, "阴阴": {}, "阳阴": {}, "阴阳": {}}
-				for p in r.file.doc.cast_ids:
-					for q in r.file.doc.cast_ids:
-						if _can(r, p, d[0][0]) and _can(r, p, d[0][1]): got.阳阳[p] = true
-						if _can(r, q, d[1][0]) and _can(r, q, d[1][1]): got.阴阴[q] = true
-						for i in 2:
-							var seen: Array = _who(r, d[0][i]) + _who(r, d[1][1 - i])
-							if _can(r, p, d[0][i]) and _can(r, q, d[1][1 - i]) and seen.all(func(w): return (w in [x, y]) == (w in [p, q])): got[["阳阴", "阴阳"][i]][[p, q]] = true
-				if got != {"阳阳": {x: true}, "阴阴": {y: true}, "阳阴": {[x, y]: true}, "阴阳": {[x, y]: true}}: return expect_true(false, "%s / %s：%s" % [x, y, got])
-	expect_eq(n, 900, "摆法的总数")
+	for r in _casts([Tables.SPLIT]):
+		var n := 0
+		for x in r.file.doc.cast_ids:
+			for y in r.file.doc.cast_ids:
+				for d in Truth.deals(x, y, 2, r.file.marks, true):
+					n += 1
+					var got := {"阳阳": {}, "阴阴": {}, "阳阴": {}, "阴阳": {}}
+					for p in r.file.doc.cast_ids:
+						for q in r.file.doc.cast_ids:
+							if _can(r, p, d[0][0]) and _can(r, p, d[0][1]): got.阳阳[p] = true
+							if _can(r, q, d[1][0]) and _can(r, q, d[1][1]): got.阴阴[q] = true
+							for i in 2:
+								var seen: Array = _who(r, d[0][i]) + _who(r, d[1][1 - i])
+								if _can(r, p, d[0][i]) and _can(r, q, d[1][1 - i]) and seen.all(func(w): return (w in [x, y]) == (w in [p, q])): got[["阳阴", "阴阳"][i]][[p, q]] = true
+					if got != {"阳阳": {x: true}, "阴阴": {y: true}, "阳阴": {[x, y]: true}, "阴阳": {[x, y]: true}}: return expect_true(false, "%s / %s：%s" % [x, y, got])
+		expect_eq(n, 900, "摆法的总数")
 
 
 ## 长桥案：动手的或是一人，或是四人。查过两处，红线有没有交点一看便知，90 种真相各有唯一的答案。
@@ -157,7 +162,7 @@ func test_each_door_opens_on_one_question() -> void:
 
 
 func _who(r, mark: String) -> Array:
-	return [r.marks[mark].left_id, r.marks[mark].right_id]
+	return [r.file.marks[mark].left_id, r.file.marks[mark].right_id]
 
 
 func _can(r, who: String, mark: String) -> bool:
@@ -175,10 +180,51 @@ func test_only_the_guilty_lie() -> void:
 func test_marks_link_left_to_right() -> void:
 	var r = Tables.new_run(1)
 	var seen := {}
-	for m in r.marks.values():
+	for m in r.file.marks.values():
 		expect_eq([r.people[m.left_id].wing, r.people[m.right_id].wing], ["left", "right"], m.id)
 		seen[m.left_id + m.right_id] = true
 	expect_eq(seen.size(), 9, "九道痕迹，左右每一对恰好一道")
+
+
+# ---------- 轮流入座 ----------
+
+## 种子过了线，专属嫌疑人坐进他那一席，接过那一席的三种痕迹，该说的话、该写的段落一样不缺；线以下仍是原来六人
+func test_a_guest_takes_over_a_seat() -> void:
+	var base := Tables.rows(Tables.doc("res://data/case/people.json").marks)
+	for path in Tables.CASES:
+		var doc := Tables.doc(path)
+		if not doc.has("guest_id"): continue
+		for s in range(1, 41):
+			expect_eq(Tables.new_run(s, [], path, s).file.seats, {}, "早先的存档接着办，不会换人")
+			var f = Tables.new_run(s, [], path, s + Truth.GUEST).file
+			var g: Dictionary = f.people[doc.guest_id]
+			expect_eq([f.seats, f.guest()], [{g.seat_id: g.id}, g.id])
+			expect_eq(f.doc.cast_ids, doc.cast_ids.map(func(id): return g.id if id == g.seat_id else id), "只换这一席")
+			expect_eq([g.wing, Truth.of(g.id, f.marks)], [f.people[g.seat_id].wing, Truth.of(g.seat_id, base)], "坐谁的席，留谁的痕迹")
+			expect_eq(f.tell("intro")[0], doc.case.intro[0] + doc.guest_line, "开场报明换了谁")
+			for who in f.doc.cast_ids: expect_eq(f.say(who), f.part(who).lie if f.lies(who) else f.part(who).truth, who)
+			if f.crowd(): continue
+			f.known = _all(f)
+			if not doc.get("split", false): expect_eq(RunBot.deduce(f), [[f.truth.yang_id], [f.truth.yin_id]])
+
+
+## 一局之内席位不变：前案来的人不管是不是真凶，都留到后案，光看座次分不出来。前案有人漏网，后案就不再添新人
+func test_seats_hold_through_the_run() -> void:
+	for path in Tables.FRONTS.map(func(id): return "res://data/case/%s.json" % id):
+		if not Tables.doc(path).has("guest_id"): continue
+		var fresh := {}
+		for s in range(1, 41):
+			for miss in [false, true]:
+				var r = Tables.new_run(s, [], path, s + Truth.GUEST)
+				r.file.known = _all(r.file)
+				r.accuse("" if miss else r.file.culprits(1), r.file.culprits(-1))
+				r.next(s + Truth.GUEST)
+				expect_eq(r.past.seats.keys().all(func(x): return r.file.seats.get(x) == r.past.seats[x]), true, "前案来的人走了")
+				for who in r.file.doc.cast_ids: expect_ne(r.file.part(who).plot, "", who)
+				if not r.file.loose.is_empty(): expect_eq(r.file.seats, r.past.seats, "有人漏网，不添新人")
+				if r.file.guest() != "": fresh[r.file.guest()] = true
+				expect_true(r.file.culprits(1).size() == 4 or r.file.loose.all(func(w): return w in r.file.culprits(1) + r.file.culprits(-1)), "漏掉的人必在后案")
+		expect_eq(fresh.size(), int(Tables.doc(Tables.CASE).has("guest_id")), "后案也有自己的专属嫌疑人")
 
 
 # ---------- 勘案 ----------

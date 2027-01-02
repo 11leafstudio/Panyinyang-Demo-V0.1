@@ -16,7 +16,6 @@ var cards: Dictionary
 var trigrams: Dictionary            ## 八卦表
 var foes: Dictionary
 var people: Dictionary
-var marks: Dictionary
 
 var file: CaseFile                  ## 正在办的案子
 var past: CaseFile                  ## 前案的卷宗。还在办前案，就是空的
@@ -44,7 +43,6 @@ func _init(seed_value: int, tuning: Dictionary, p_tables: Dictionary, start_deck
 	trigrams = tables.trigrams
 	foes = tables.foes
 	people = tables.people
-	marks = tables.marks
 	deck = start_deck.duplicate()
 	spirit = int(t.spirit)
 	if not book.is_empty():

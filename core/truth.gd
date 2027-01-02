@@ -8,7 +8,32 @@ extends RefCounted
 ## 红银两问分开查的案子（split），红线和银线可能来自两处，所以两名真凶的痕迹，隔着现场也不许一样。
 ## 动手的可能是四个人的案子（crowd），四人同谋时两道红痕牵着四个不同的人；一个人动手，两道红痕必有他。所以是一人还是四人，查过两处一看便知。
 
+##
+## 六席里有一席会换人：每桩案子有一名专属嫌疑人，和原来的某一人轮流入座。新人坐谁的席，就留谁的三种痕迹，所以推法不变。
+
 const SeededRng := preload("res://core/seeded_rng.gd")
+const GUEST := 1000000              ## 种子过了这个数，专属嫌疑人入座。早先存档里的种子都不到这个数，接着办不会换人
+
+
+## 翻开一桩案子：先排席位，再抽真相。tables 里要有人物表和痕迹表。held 是前案换过的席位，一局之内不再变。
+## 返回 {"seats" 谁的席换了谁, "doc" 名单换好的案件表, "marks" 换好的痕迹表, "truth"}
+static func open(case_seed: int, doc: Dictionary, tables: Dictionary, caught: Array = [], loose: Array = [], held := {}) -> Dictionary:
+	var at := seats(case_seed, doc, tables.people, caught, loose, held)
+	var d := doc.merged({"cast_ids": doc.get("cast_ids", []).map(func(id): return at.get(id, id))}, true)
+	var m := {}
+	for id in tables.marks:
+		var x: Dictionary = tables.marks[id]
+		m[id] = x.merged({"left_id": at.get(x.left_id, x.left_id), "right_id": at.get(x.right_id, x.right_id)}, true)
+	return {"seats": at, "doc": d, "marks": m, "truth": draw(case_seed, d, m, caught, loose)}
+
+
+## {原来那一席的人: 替他入座的人}。前案有人漏网时，后案不再换新人：少了谁，等于说漏网的不是谁
+static func seats(case_seed: int, doc: Dictionary, people: Dictionary, caught: Array = [], loose: Array = [], held := {}) -> Dictionary:
+	var out := held.duplicate()
+	if case_seed <= GUEST or not doc.has("guest_id") or not loose.is_empty(): return out
+	var seat: String = people[doc.guest_id].seat_id
+	if not out.has(seat) and not caught.has(seat): out[seat] = doc.guest_id
+	return out
 
 
 ## 返回 {"yang_id", "yin_id", "marks": {现场: [红痕, 银痕]}}；四人同谋时 yang_id 空着，名字在 "crowd_ids" 里。

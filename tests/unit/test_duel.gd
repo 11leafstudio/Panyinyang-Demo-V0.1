@@ -24,7 +24,7 @@ func _put(d, ids: Array) -> void:
 func test_overturn_breaks_and_moves_heart() -> void:
 	var d = _duel(["abacus", "abacus", "jadewall"])
 	_put(d, ["abacus", "abacus", "jadewall"])
-	expect_eq(d.preview(), {"tilt": -8, "push": 2, "chips": [{"p": -1, "w": 3}, {"p": -1, "w": 3}, {"p": -1, "w": 2}], "gua": "gua_kun", "result": "overturn"}, "三张阴牌成坤，再偏阴 2")
+	expect_eq(d.preview(), {"tilt": -8, "push": 2, "chips": [{"p": -1, "w": 3}, {"p": -1, "w": 3}, {"p": -1, "w": 2}], "gua": "gua_kun", "later": 0, "result": "overturn"}, "三张阴牌成坤，再偏阴 2")
 	d.settle()
 	expect_eq(d.seals, 5, "3 印，超出 3 点再破 1 印")
 	expect_eq(d.heart, -2)
@@ -556,6 +556,27 @@ func test_coins_cancel_one_push() -> void:
 		var want: Array = [-1, -2, -1]
 		want[k] = 0
 		expect_eq(got, want, "挑后面第 %d 回合" % (k + 1))
+
+
+## 续票：本回合敌方不施压，欠下的并入下一回合；下一回合若不施压，就一笔勾销
+func test_renewed_ticket_moves_the_push() -> void:
+	var d = _duel(["pn_scribe"], {"push": [3, 2]})
+	_put(d, ["pn_scribe"])
+	expect_eq([d.preview().push, d.preview().tilt], [0, -1], "这一回合只剩牌自己的重量")
+	d.settle()
+	expect_eq(d.push, 2 + 3, "欠下的 3 点并进来")
+	d.settle()
+	expect_eq(d.push, 3, "只欠一回合")
+	d = _duel(["ev_wire", "pn_scribe"], {"push": [3, 2]})
+	_put(d, ["ev_wire", "pn_scribe"])
+	d.settle()
+	expect_eq(d.push, 2 + 1, "断弦先减掉 2 点，欠下的只有 1 点")
+	d = _duel(["pn_diviner", "pn_scribe"], {"push": [3, 2, 1]})
+	_put(d, ["pn_diviner", "pn_scribe"])
+	d.settle()
+	expect_eq(d.push, 0, "续到铜钱卦算准的回合")
+	d.settle()
+	expect_eq(d.push, 1, "欠下的已经勾销")
 
 
 func test_reverse_turns_the_left_card() -> void:

@@ -44,11 +44,11 @@ func build() -> void:
 	if not main.news.is_empty() and file == run.file:
 		for i in main.news.size(): Pal.label(stage, main.news[i], Vector2(LEFT, 932 - (main.news.size() - 1 - i) * 36), 26, Pal.HEAD, Pal.YANG_TEXT, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
 	else: Pal.label(stage, _trail(), Vector2(LEFT, 936), 22, Pal.UI, Pal.DIM, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
-	var list: Array = [["再开一卷" if file.closed() else "续查此案", "again"], ["回到封面", "title"]]
+	var list: Array = [["再开一卷" if file.closed() else "续查此案", "again"], ["返回试案" if main.aside else "回到封面", "title"]]
 	if file == run.past: list = [["再看后案", ""]]
 	elif run.over == "": list = [["续办后案", ""]]       # 前案刚判完，后案接着就来
 	for i in list.size(): Pal.button(stage, list[i][0], Rect2(LEFT + WIDE / 2 + (i - list.size() / 2.0) * 360.0 + 30, 984, 300, 64), func(): done.emit(list[i][1]))
-	if fresh > 0: _show(Pal.label(stage, "新录入案卷 %d 段" % fresh, Vector2(40, 850), 26, Pal.HEAD, Pal.YIN, 350, HORIZONTAL_ALIGNMENT_CENTER), n * 0.28)
+	if fresh > 0 and not main.aside: _show(Pal.label(stage, "新录入案卷 %d 段" % fresh, Vector2(40, 850), 26, Pal.HEAD, Pal.YIN, 350, HORIZONTAL_ALIGNMENT_CENTER), n * 0.28)
 	await wait(n * 0.28 + 0.3)
 	if file.solved(1) or file.solved(-1) or file.hit(1): _seal(both, Vector2(WIDE - 250, tall - 216))
 

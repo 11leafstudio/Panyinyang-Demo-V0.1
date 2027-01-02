@@ -109,7 +109,7 @@ func _pair() -> void:
 	Pal.label(body, "六人手段", Vector2(840, 156), 64, Pal.DISPLAY)
 	Hairline.rule(body, Vector2(1120, 202), 640)
 	var cards := Tables.table("res://data/cards/cards.json")
-	var people: Array = Tables.doc("res://data/case/people.json").people
+	var people := _cast()
 	for i in people.size():
 		var at := Vector2(842 + (i % 2) * 470, 272 + (i / 2) * 222)
 		var c: Dictionary = cards[people[i].card_id]
@@ -118,6 +118,13 @@ func _pair() -> void:
 		Pal.label(body, c.name, at + Vector2(144, -6), 30, Pal.HEAD, Pal.side(int(c.pol)))
 		Pal.label(body, "%s　重 %d" % [Pal.side_name(int(c.pol)), int(c.weight)] if int(c.pol) != 0 else "不分阴阳", at + Vector2(258, 2), 22, Pal.UI, Pal.DIM)
 		Pal.rich(body, c.text.replace("\n", ""), at + Vector2(144, 42), 23, 300)
+
+
+## 眼下坐在桌边的六个人：手上这桩案子换了席位，就照换过的。还没开卷，是原来六人
+func _cast() -> Array:
+	var all := Tables.people()
+	var at: Dictionary = main.run.file.seats if main.run and not main.open.is_empty() else {}
+	return Tables.doc("res://data/case/people.json").people.map(func(p): return all[at.get(p.id, p.id)])
 
 
 ## 夜行：左边是夜访和终卷，右边是五更。眼下这一卷用着的几更写得亮，没用的写得淡
@@ -158,13 +165,13 @@ func _marks() -> void:
 	var doc := Tables.doc("res://data/case/people.json")
 	Pal.label(body, "痕迹谱", Vector2(160, 156), 64, Pal.DISPLAY)
 	Pal.label(body, "已认出 %d / %d" % [main.marks.size(), doc.marks.size()], Vector2(162, 246), 24, Pal.UI, Pal.DIM)
-	Pal.rich(body, "每道痕迹，左右两列各有一人留得下。连对一条线，便录入此谱，往后的案子同样适用。", Vector2(162, 300), 24, 330)
+	Pal.rich(body, "每道痕迹，左右两列各有一人留得下。连对一条线，便录入此谱，往后的案子同样适用。\n\n有的案子另有一名专属嫌疑人，与原来的某一人轮流入座。坐谁的席，便留谁的痕迹。", Vector2(162, 300), 24, 330)
 	var at := {}
 	var n := {"left": 0, "right": 0}
-	for p in doc.people:
+	for p in _cast():
 		var i: int = n[p.wing]
 		n[p.wing] += 1
-		at[p.id] = i
+		at[p.get("seat_id", p.id)] = i
 		var c := Vector2(600, 326 + i * 200) if p.wing == "left" else Vector2(840 + i * 300, 142)
 		Pal.pic(body, Pal.tex(p.face), Rect2(c, Vector2(128, 128)))
 		Pal.label(body, p.name, c + Vector2(-60, 128), 24, Pal.HEAD, Pal.FROST, 248, HORIZONTAL_ALIGNMENT_CENTER)
