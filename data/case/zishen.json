@@ -57,7 +57,7 @@
  "end_open": "两栏都空着。你知道该写谁，没有写。",
  "end_lost": "天平最后一次倾过去，你没能拉住它。镜子里的人，替你走了出去。"
 },
-"stage": "stage_mirror",
+"stage_id": "stage_mirror",
 "boss": {"foe_id":"self","word":"自己","lines":[
  {"at":20,"text":"四桩案子你都查过，没有查过自己。"},
  {"at":11,"text":"信是你送的。"},

@@ -61,8 +61,10 @@ var _mark_tw: Tween
 
 func build() -> void:
 	var boss: bool = lesson.is_empty() and foe_id == run.boss()
-	var place: String = run.file.doc.stage if boss else "stage_bridge"
-	backdrop(load("res://assets/03_Stages_and_Scenes/%s.webp" % place), 0.55 if boss else 0.18, place != "shop")
+	var place := Place.BRIDGE
+	if boss: place = run.file.doc.stage_id
+	elif foe_id != "": place = run.file.doc.field_id      # 教学和试牌没有写对手，留在长桥上
+	at_place(place, Place.of(place).dim)
 	bands(230.0, 330.0)
 	cursor = run.log.size()
 	if trial != "": run.duel = Trial.new(run, trial)

@@ -54,6 +54,11 @@ func backdrop(texture: Texture2D, shade := 0.0, rain := false) -> TextureRect:
 	return t
 
 
+## 把一处地方铺成背景。下不下雨跟着地方走
+func at_place(id: String, shade := 0.0) -> TextureRect:
+	return backdrop(Place.art(id), shade, Place.of(id).rain)
+
+
 ## 上下两片墨，给压在场景上的字垫底。窗口比 16:9 高时，外侧一并涂满。
 func bands(top: float, bottom: float) -> void:
 	for x in [[top, Rect2(-600, 0, 3120, top), Rect2(-600, -700, 3120, 700), false], [bottom, Rect2(-600, 1080 - bottom, 3120, bottom), Rect2(-600, 1080, 3120, 700), true]]:

@@ -79,7 +79,8 @@
  "end_open":"天亮了，卷上的两栏还空着。此案暂且搁下，真凶还在外面。",
  "end_lost":"天平最后一次倾过去，你没能拉住它。那一夜的更钟，敲了第十四下。"
 },
-"stage": "stage_pavilion",
+"stage_id": "stage_pavilion",
+"field_id": "stage_bamboo",
 "boss": {"foe_id":"censer","word":"机灯","seals":14,"limit":6,"push":[2,2,3]},
 "route_ids": ["leg_enter","leg_bridge","leg_night","leg_kiosk"]
 }

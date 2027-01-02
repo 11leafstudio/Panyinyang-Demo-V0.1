@@ -7,7 +7,7 @@ var run
 
 func build() -> void:
 	var doc: Dictionary = run.file.doc
-	backdrop(load("res://assets/03_Stages_and_Scenes/%s.webp" % doc.stage), 0.0, doc.stage != "shop")
+	at_place(doc.stage_id)
 	bands(0.0, 560.0)
 	var title := Pal.label(stage, doc.case.name, Vector2(0, 652), 96, Pal.DISPLAY, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER)
 	Pal.rim(title, 16)

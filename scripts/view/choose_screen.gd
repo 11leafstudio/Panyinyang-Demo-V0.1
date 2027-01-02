@@ -70,7 +70,7 @@ func _case(doc: Dictionary, boss: String, at: Vector2, first: bool) -> void:
 	box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	stage.add_child(box)
 	Pal.slab(box, Rect2(0, 250, BOX.x, 490), 0.9)
-	var art := Pal.pic(box, load("res://assets/03_Stages_and_Scenes/%s.webp" % doc.stage), Rect2(Vector2.ZERO, PIC), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	var art := Pal.pic(box, Place.art(doc.stage_id), Rect2(Vector2.ZERO, PIC), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	art.material = Pal.shader("res://shaders/card.gdshader", {"noise": Pal.NOISE, "size": PIC, "ink_from": 0.78, "seed": fposmod(doc.case.id.hash() * 0.013, 1.0)})
 	art.modulate = Color(0.82, 0.82, 0.82)
 	Pal.rim(Pal.label(box, doc.case.name, Vector2(28, 262), 40, Pal.HEAD))

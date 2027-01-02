@@ -818,3 +818,16 @@ func test_the_last_duel_can_be_won() -> void:
 		Bot.play(r.start_duel(r.boss()), 3, Rng.new(s))
 		won += int(r.end_duel())
 	expect_true(won >= 7, "8 场只赢了 %d 场" % won)
+
+
+## 四桩案子的普通对决各在一处；写到的地方都有画，卷库和当铺里不下雨
+func test_places() -> void:
+	var places := Tables.table("res://data/case/places.json")
+	var fields := {}
+	for path in Tables.CASES + [Tables.LAST_CASE]:
+		var d := Tables.doc(path)
+		for k in ["stage_id", "field_id"]: if d.has(k): expect_true(places.has(d[k]), "%s 写了一处没有登记的地方 %s" % [d.case.name, d[k]])
+		if d.has("field_id"): fields[d.field_id] = true
+	expect_eq(fields.size(), Tables.CASES.size(), "有两桩案子的普通对决在同一处")
+	for id in places: expect_true(ResourceLoader.exists("res://assets/03_Stages_and_Scenes/%s.webp" % id), id + " 没有画")
+	for id in ["shop", "stage_vault"]: expect_true(not places[id].rain, id + " 在室内，不该下雨")
