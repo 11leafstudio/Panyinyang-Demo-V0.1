@@ -169,6 +169,14 @@ func transform_to(texture: Texture2D, p_pol: int, calm := false) -> void:
 	breathe()
 
 
+## 当场换一张立绘，不带过场：过场另有人演
+func become(texture: Texture2D, p_pol: int) -> void:
+	pol = p_pol
+	_tint()
+	_wear(texture)
+	mat.set_shader_parameter("glitch_strength", 0.004)
+
+
 ## 换面不换人（无常）：只变颜色，闪一下。
 func swap_side(p_pol: int) -> void:
 	pol = p_pol

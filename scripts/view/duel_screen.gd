@@ -2,7 +2,8 @@ class_name DuelScreen
 extends Screen
 ## 天平对决。规则全在 core/duel.gd；这里只负责摆牌，再照事件流把结果演出来。
 ## 左上是自己，右上是敌方，正上方的标尺写着本回合的目标。
-## 传了 lesson 就是序章的教学对决，由 Lesson 一步步带着打；传了 trial 就是动作台的试牌，写的是哪张牌。
+## 传了 lesson 就是序章的教学对决，由 Lesson 一步步带着打；传了 trial 就是动作台的试牌，写的是哪张牌；
+## 传了 reel 就是演出台，只放首领的一段演出，不开打。
 
 const Advisor := preload("res://core/advisor.gd")
 const Trial := preload("res://scripts/trial.gd")
@@ -17,6 +18,7 @@ var run
 var foe_id := ""
 var lesson := {}
 var trial := ""
+var reel := ""
 var coach: Lesson
 var d                              ## core/duel.gd
 var cursor := 0
@@ -74,7 +76,7 @@ func build() -> void:
 	shown_pol = d.pol
 	var f: Dictionary = d.foe
 	hero = _actor(FORM_ART[0], Vector2(300, 862), 590, 1, 1, 0)
-	foe = _actor(FORM_ART[d.pol] if f.quirk == "self" else f.art, Vector2(1612, 862), f.height, -1, d.pol, f.lift)
+	foe = _actor(foe_art(), Vector2(1612, 862), f.height, -1, d.pol, f.lift)
 	foe.sprite.flip_h = f.quirk == "self"            # 对面站着的是自己，照镜子一样转过来
 	_build_table()
 	_build_self()
@@ -90,12 +92,30 @@ func build() -> void:
 		for x in [mark, dial]: x.visible = lesson.show.has("gua")
 
 	if trial != "": _trial_tools()
-	hero.enter()
-	await foe.enter()
+	if reel != "":
+		match reel:
+			"enter": await _entrance()
+			"fall": await _downfall()
+			_: await _turning(1 if reel == "yang" else -1)
+		await wait(0.6)
+		done.emit("")
+		return
+	if boss: await _entrance()
+	else:
+		hero.enter()
+		await foe.enter()
 	if coach: await banner(lesson.name, Pal.FROST, 0.5, "序章")
 	elif d.seals < int(f.seals): await _show_truths(int(f.seals) - d.seals)
 	if boss: await _speak(int(f.seals) + 1, int(f.seals))
 	await _play()
+
+
+## 首领登场：先放一段演出，放完它已经站在台上，主角再入场
+func _entrance() -> void:
+	var e := Entrance.of(self)
+	add_child(e)
+	await e.play()
+	if foe_id != "self": await hero.enter()
 
 
 ## 试牌时多出来的几颗钮：拨心劫，和换一张牌试
@@ -115,6 +135,11 @@ func _actor(art: String, pos: Vector2, h: float, facing: int, pol: int, lift: fl
 	stage.add_child(a)
 	a.setup(load("res://assets/02_Characters_and_Enemies/%s.webp" % art), h, facing, pol, lift)
 	return a
+
+
+## 对手用哪张立绘。对面站着的是自己时，看他在哪一侧
+func foe_art() -> String:
+	return FORM_ART[d.pol] if d.foe.quirk == "self" else d.foe.art
 
 
 func _build_self() -> void:
@@ -605,10 +630,8 @@ func _play() -> void:
 			"form":
 				main.set_heart(p.form * 6)
 				heart_bar.show_value(p.form * 6)
-				banner(FORM_NAME[p.form], Pal.side(p.form), 1.0, FORM_TEXT[p.form])
-				vfx("burst", hero.position + Vector2(0, -300), 760, 0.0, Pal.side(p.form) * 1.5, 0.6)
 				_sync_status(d.spirit)
-				await hero.transform_to(load("res://assets/02_Characters_and_Enemies/%s.webp" % FORM_ART[p.form]), p.form)
+				await _turning(p.form)
 			"form_end":
 				heart_bar.show_value(0 if p.saved else p.form * 2)
 				main.set_heart(0 if p.saved else p.form * 2)
@@ -724,12 +747,29 @@ func _show_struck(pol: int) -> void:
 	await wait(0.7)
 
 
+## 失控化形：立绘当场换好，变脸由演出来演
+func _turning(form: int) -> void:
+	hero.become(load("res://assets/02_Characters_and_Enemies/%s.webp" % FORM_ART[form]), form)
+	var e := Turning.of(self, form)
+	add_child(e)
+	await e.play()
+
+
+## 首领落败：它最后那句话写在演出底下
+func _downfall() -> void:
+	var last: Array = run.file.doc.boss.get("lines", []).filter(func(x): return int(x.at) == 0)
+	var e := Downfall.of(self, last[0].text if not last.is_empty() else "")
+	add_child(e)
+	await e.play()
+
+
 func _finish(win: bool) -> void:
 	for c in cards: c.place_at(c.position + Vector2(0, 360), 0.0, 0.3)
-	if win:
+	if win and lesson.is_empty() and trial == "" and foe_id == run.boss():
+		await _downfall()
+	elif win:
 		banner("定印尽破", Pal.YANG, 0.6)
 		await foe.die()
-		await _speak(1, 0)
 	else:
 		main.set_heart(d.heart)
 		banner("失魂", Pal.side(signi(d.heart)), 0.8)

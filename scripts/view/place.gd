@@ -10,8 +10,17 @@ static var _all := {}
 
 
 static func of(id: String) -> Dictionary:
-	if _all.is_empty(): _all = Tables.table("res://data/case/places.json")
+	_read()
 	return _all[id]
+
+
+static func all() -> Array:
+	_read()
+	return _all.values()
+
+
+static func _read() -> void:
+	if _all.is_empty(): _all = Tables.table("res://data/case/places.json")
 
 
 static func art(id: String) -> Texture2D:
