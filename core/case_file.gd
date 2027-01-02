@@ -111,11 +111,11 @@ func redeem(legs: int) -> void:
 	gone = due.slice(0, legs)
 
 
-## 这桩案子怎么开场。前案判中的人若就是这一桩的死者，另有一种说法；专属嫌疑人到场，开头一句报明换了谁
+## 这桩案子怎么开场。前案判中的人若就是这一桩的死者，另有一种说法；换了人入座，开头一句报明是谁
 func tell(key: String):
 	var out = doc.case[key]
 	for v in doc.get("variants", []): if caught.has(v.who_id): out = v[key]
-	if key == "intro" and guest() != "": return [out[0] + doc.guest_line] + out.slice(1)
+	if key == "intro": for who in doc.cast_ids: out = [out[0] + doc.get("guest_lines", {}).get(who, "")] + out.slice(1)
 	return out
 
 

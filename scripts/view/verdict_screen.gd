@@ -21,7 +21,7 @@ func build() -> void:
 	var shut: bool = file == run.past
 	heading(file.doc.case.name if shut else says("write"))
 	facts()
-	history(Vector2(960, 40), 1394)
+	history(1394)
 	persons()
 	stage.add_child(wires)
 	var all: Array = file.truth_list(false)

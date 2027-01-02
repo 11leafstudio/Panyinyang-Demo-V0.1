@@ -31,7 +31,7 @@ func build() -> void:
 	head = p.name + ("·" + HOUR[hour] if hour != 0 else "")
 	heading(head)
 	facts()
-	history(Vector2(350 + head.length() * 39, 40), 1212)
+	history(1212)
 	persons()
 	for i in p.evidence.size():
 		var r := Rect2(PAPER.position + Vector2(0, i * ROW), PAPER.size)

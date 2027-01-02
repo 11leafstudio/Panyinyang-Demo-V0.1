@@ -17,7 +17,7 @@ func build() -> void:
 	table("夜访", Pal.tex("loc_alley"), 0.87, true)
 	heading("登门问一名嫌疑人，最多两句")
 	facts()
-	history(Vector2(960, 40), 1394)
+	history(1394)
 	persons()
 	speak()
 	tally()

@@ -11,7 +11,7 @@
 "dead_id": "bookkeeper",
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "guest_id": "scribe",
-"guest_line": "当天进出的六人里，没有盲眼算师，多了一名代笔票师。",
+"guest_lines": {"scribe": "当天进出的六人里，没有盲眼算师，多了一名代笔票师。"},
 "facts": ["库房里没有灯","三把钥匙都挂在墙上","账本少了一页","当天只收过一口木箱"],
 "scenes": [
  {"id":"storeroom","name":"库房", "place_id": "spot_storeroom",
