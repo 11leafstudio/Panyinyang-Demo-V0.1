@@ -295,11 +295,11 @@ func _keep(id: String) -> void:
 	take(id)
 
 
-## 收起前案，翻开后案。结案后神识恢复一些，心劫和牌组都带过去
-func next() -> void:
+## 收起前案，翻开后案。结案后神识恢复一些，心劫和牌组都带过去。case_seed 定后案的真凶，不写就从前案的种子推
+func next(case_seed := 0) -> void:
 	past = file
 	spirit = mini(spirit + int(t.case_mend), int(t.spirit))
-	_open(tables.cases[past.doc.then_id], past.case_seed + THEN, [], 1)
+	_open(tables.cases[past.doc.then_id], case_seed if case_seed != 0 else past.case_seed + THEN, [], 1)
 
 
 ## 前案的结果，写进存档。后案倒下了再来，凭它就能接上

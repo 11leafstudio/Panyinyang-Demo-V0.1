@@ -261,7 +261,7 @@ func open_rules(page := "case") -> void:
 	var r := RulesPanel.new()
 	r.main = main
 	r.page = page
-	r.close_word = "返回案卷"
+	r.close_word = "返回此案"
 	add_child(r)
 	await r.done
 	r.queue_free()

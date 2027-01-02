@@ -216,7 +216,7 @@ func _desk(s: DeskScreen) -> void:
 	await _shot("desk_rules", 0.4)
 	for c in s.get_children(): if c is RulesPanel: c.done.emit(null)
 	await _shot("desk_back", 0.3)
-	if s.get_children().any(func(c): return c is RulesPanel): return _end("翻完规则，回不到案卷")
+	if s.get_children().any(func(c): return c is RulesPanel): return _end("翻完规则，回不到此案")
 	if s.run.past and not await _past(s): return
 	for who in s.file.asked:             # 夜访的答话，在往后的桌上还翻得出来
 		s.recall(who)
@@ -267,7 +267,7 @@ func _past(s: BoardScreen) -> bool:
 	if v.pick != was: _end("前卷里的名字还能改")
 	v.done.emit(null)
 	await _shot("past_back", 0.3)
-	if s.get_children().any(func(c): return c is VerdictScreen): _end("翻完前卷，回不到案卷")
+	if s.get_children().any(func(c): return c is VerdictScreen): _end("翻完前卷，回不到此案")
 	pasts += 1
 	return v == null or not is_instance_valid(v)
 

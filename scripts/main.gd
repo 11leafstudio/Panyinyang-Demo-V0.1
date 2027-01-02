@@ -3,10 +3,13 @@ extends Control
 ## 页面只管画，规则只在 core/。
 
 const Tables := preload("res://scripts/tables.gd")
+const Truth := preload("res://core/truth.gd")
+const Record := preload("res://scripts/record.gd")
 const SAVE := "user://case.json"
-const SAVED := ["open", "last", "closed", "fronts", "marks", "done", "seen", "watch", "night"]
+const SAVED := ["open", "last", "closed", "fronts", "marks", "done", "seen", "watch", "night", "read"]
 const CASE := "res://data/case/%s.json"
 const OLD_CASE := "old_ferry"
+const DRAWS := 8                    ## 抽案子时比几种真相，挑没读过的段落最多的
 ## 早先的存档只记“序章打过没有、旧卷做过没有”，换算成学过哪几课
 const WAS := {"taught": ["lesson_overturn", "lesson_taiji", "lesson_form"], "briefed": [OLD_CASE]}
 
@@ -22,6 +25,7 @@ var seen: Array = []                ## 讲过的首次提示
 var watch := 0                      ## 开到第几更。后案两名俱判中，便开下一更
 var night := 0                      ## 上一回挑的是第几更
 var opened := false                 ## 刚刚又开了一更，判录底下说一声
+var read: Array = []                ## 案卷：判录里读过的段落
 var auto: Callable                  ## 自动测试：每换一页叫一次
 var fixed_seed := 0
 
@@ -76,6 +80,7 @@ func _flow() -> void:
 				if not _todo().is_empty(): await prologue("接下此案", _todo())
 				while await play_run() == "again": pass
 			"prologue": await prologue("返回封面", _lessons())
+			"archive": await show_screen(ArchiveScreen.new())
 			"lab": await _lab()
 			"quit":
 				get_tree().quit()
@@ -133,7 +138,7 @@ func play_run() -> String:
 	if open.is_empty():
 		var id: String = await show_screen(ChooseScreen.new())
 		if id == "": return "title"
-		open = {"case": id, "seed": _fresh_case(id), "known": [], "book": {}, "watch": night}
+		open = {"case": id, "seed": _deal(Tables.doc(CASE % id), [], [], last), "known": [], "book": {}, "watch": night}
 	run = Tables.new_run(fixed_seed if fixed_seed != 0 else randi() % 1000000 + 1, open.known, CASE % open.case, int(open.seed), open.book, int(open.get("watch", 0)))
 	Words.tune(run.t)
 	opened = false
@@ -145,7 +150,7 @@ func play_run() -> String:
 		if run.file.closed():
 			closed += 1
 			fronts[open.case] = int(fronts.get(open.case, 0)) + 1
-		run.next()
+		run.next(_deal(run.tables.cases[run.file.doc.then_id], run.file.jailed(), run.file.escaped(), []))
 		_keep()
 	if run.file.closed():
 		closed += 1
@@ -185,14 +190,19 @@ func _case() -> bool:
 	return true
 
 
-## 抽一卷新案子，前案的真凶不和上一卷重样
-func _fresh_case(id: String) -> int:
-	if fixed_seed != 0: return fixed_seed
-	while true:
+## 抽一桩案子的真相，返回它的种子。比过几种，挑没读过的段落最多的那一种；bar 是上一卷的两名真凶，不重样
+func _deal(doc: Dictionary, caught: Array, loose: Array, bar: Array) -> int:
+	if fixed_seed != 0: return 0
+	var all := Tables.rows(Tables.doc("res://data/case/people.json").marks)
+	var best := 0
+	var most := -1
+	for i in DRAWS:
 		var n := randi() % 1000000 + 1
-		var t: Dictionary = Tables.new_run(1, [], CASE % id, n).file.truth
-		if [t.yang_id, t.yin_id] != last: return n
-	return 1
+		var t: Dictionary = Truth.draw(n, doc, all, caught, loose)
+		if [t.yang_id, t.yin_id] == bar or Record.worth(doc, t, read) <= most: continue
+		best = n
+		most = Record.worth(doc, t, read)
+	return best
 
 
 ## 记下办到了哪里。中途落败或关掉游戏，真凶和到手的真证都还在
@@ -211,6 +221,14 @@ func learn_mark(id: String) -> void:
 	if marks.has(id): return
 	marks.append(id)
 	_save()
+
+
+## 判录里写明的段落收进案卷，返回新收了几段
+func file_away(parts: Array) -> int:
+	var fresh: Array = Record.fresh(parts, read)
+	read.append_array(fresh)
+	if not fresh.is_empty(): _save()
+	return fresh.size()
 
 
 func _save() -> void:
