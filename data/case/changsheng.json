@@ -79,7 +79,8 @@
  "end_open":"天亮了，卷上的两栏还空着。此案暂且搁下，真凶还在外面。",
  "end_lost":"天平最后一次倾过去，你没能拉住它。天亮开铺，柜上多了一件无人认领的当品。"
 },
-"stage": "shop",
+"stage_id": "shop",
+"field_id": "stage_alley",
 "boss": {"foe_id":"cauldron","word":"赤鼎","seals":14},
 "route_ids": ["leg_enter","leg_first","leg_night","leg_again"]
 }

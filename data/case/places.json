@@ -1,0 +1,13 @@
+{
+"places": [
+{"id": "stage_bridge", "name": "长桥", "rain": true, "dim": 0.18},
+{"id": "stage_alley", "name": "雨巷", "rain": true, "dim": 0.24},
+{"id": "stage_bamboo", "name": "竹桥", "rain": true, "dim": 0.30},
+{"id": "stage_vault", "name": "卷库", "rain": false, "dim": 0.42},
+{"id": "shop", "name": "长生当铺", "rain": false, "dim": 0.55},
+{"id": "stage_pavilion", "name": "听雨亭", "rain": true, "dim": 0.55},
+{"id": "stage_opera", "name": "桥头戏台", "rain": true, "dim": 0.55},
+{"id": "observatory", "name": "观星祠", "rain": true, "dim": 0.55},
+{"id": "stage_mirror", "name": "镜中长街", "rain": true, "dim": 0.55}
+]
+}

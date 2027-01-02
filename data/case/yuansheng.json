@@ -82,7 +82,8 @@
  "end_wrong":"名字写错了，人也已经带走。三天后，观星祠又死了一个。",
  "end_lost":"天平最后一次倾过去，你没能拉住它。更夫路过时，祠里多了一具没有魂核的躯壳。"
 },
-"stage": "observatory",
+"stage_id": "observatory",
+"field_id": "stage_vault",
 "boss": {"foe_id":"wuchang","word":"无常"},
 "route_ids": ["leg_enter","leg_first","leg_night","leg_again","leg_gate"]
 }

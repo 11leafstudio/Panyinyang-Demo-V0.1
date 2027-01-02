@@ -88,7 +88,8 @@
  "end_open":"天亮了，卷上的两栏还空着。此案暂且搁下，真凶还在外面。",
  "end_lost":"天平最后一次倾过去，你没能拉住它。戏散了，台上多出一张无人认得的脸。"
 },
-"stage": "stage_opera",
+"stage_id": "stage_opera",
+"field_id": "stage_bridge",
 "boss": {"foe_id":"froststring","word":"霜弦","seals":16,"limit":6,"push":[2,1,2]},
 "route_ids": ["leg_enter","leg_first","leg_night","leg_again"]
 }
