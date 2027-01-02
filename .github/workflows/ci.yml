@@ -56,16 +56,18 @@ jobs:
       - name: 跑测试
         run: GODOT=~/godot/godot bash tools/run_godot_tests.sh
 
-      - name: 从封面自动玩到结局（打序章走阳线，跳过序章走阴线，前案故意漏一名，换听雨亭案、换长桥案作前案，长桥案抽的是四人同谋）
+      - name: 从封面自动玩到结局（打序章走阳线，跳过序章走阴线，前案故意漏一名，换听雨亭案、换长桥案作前案，长桥案抽的是四人同谋，第五更）
         run: |
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yang | tee yang.log
-          timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yin skip | tee yin.log
+          timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yin skip seed=9 | tee yin.log
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yang skip miss seed=12 | tee miss.log
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- mix skip seed=12 case=tingyu | tee tingyu.log
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- both skip seed=3 case=changqiao | tee changqiao.log
+          timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- both skip seed=16 case=changqiao watch=5 | tee watch.log
           grep -qE "ending=end_(both|alone) .*ok" yang.log
           grep -qE "ending=end_(both|alone) .*ok" yin.log
           grep -qE "ending=end_(both|alone) .*late=true ok" miss.log
           grep -qE "ending=end_(both|alone) .* ok" tingyu.log
           grep -qE "ending=end_(both|alone) front=end_crowd .* ok" changqiao.log
-          ! grep -E "SCRIPT ERROR|Parse Error" yang.log yin.log miss.log tingyu.log changqiao.log
+          grep -qE "ending=end_(both|alone) .* ok" watch.log
+          ! grep -E "SCRIPT ERROR|Parse Error" yang.log yin.log miss.log tingyu.log changqiao.log watch.log
