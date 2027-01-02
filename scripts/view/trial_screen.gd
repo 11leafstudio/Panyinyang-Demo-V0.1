@@ -15,10 +15,10 @@ func build() -> void:
 	for r in ROWS:
 		var mine: Array = cards.filter(func(c): return c.kind == r[1] and int(c.start) == 0)
 		mine.reverse()
-		if at.x > 214 and at.x + mine.size() * 150 > 1880: at = Vector2(214, at.y + 252)
+		if at.x > 214 and at.x + mine.size() * 150 > 1880: at = Vector2(214, at.y + 214)
 		Pal.label(stage, r[0], Vector2(at.x - 130, at.y + 76), 52, Pal.DISPLAY)
 		for c in mine:
-			if at.x > 1770: at = Vector2(214, at.y + 252)
+			if at.x > 1770: at = Vector2(214, at.y + 214)
 			_card(c, at)
 			at.x += 150
 		at.x += 170

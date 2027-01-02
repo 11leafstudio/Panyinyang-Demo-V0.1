@@ -579,6 +579,31 @@ func test_renewed_ticket_moves_the_push() -> void:
 	expect_eq(d.push, 1, "欠下的已经勾销")
 
 
+## 误时：倾覆时，超出倾覆线的点数留作余势；没有倾覆，就只是一张牌
+func test_surplus_carries_over_an_overturn() -> void:
+	var d = _duel(["abacus", "abacus", "pn_timekeeper"], {"push": [1, 2]})
+	_put(d, ["abacus", "abacus", "pn_timekeeper"])
+	expect_eq([d.preview().tilt, d.preview().result, d.forecast().carry], [-9, "overturn", -4])
+	d.settle()
+	expect_eq([d.seals, d.carry, d.push], [5, -4, 2], "超出 3 点照旧多破 1 枚，4 点留到下一回合")
+	d = _duel(["abacus", "abacus", "pn_timekeeper"], {"push": [5]})
+	_put(d, ["abacus", "abacus", "pn_timekeeper"])
+	d.settle()
+	expect_eq([d.seals, d.carry], [6, 0], "恰好越线，没有多出来的")
+	d = _duel(["abacus", "pn_timekeeper"])
+	_put(d, ["abacus", "pn_timekeeper"])
+	d.settle()
+	expect_eq([d.seals, d.carry], [9, -3], "没有倾覆，照寻常的余势算")
+	d = _duel(["abacus", "pn_timekeeper", "redline"], {"push": [1], "limit": 2})
+	_put(d, ["abacus", "pn_timekeeper", "redline"])
+	d.settle()
+	expect_eq(d.carry, -1 - 3, "成艮卦，留下的余势一样加重 3")
+	d = _duel(["abacus", "abacus", "jadewall"])
+	_put(d, ["abacus", "abacus", "jadewall"])
+	d.settle()
+	expect_eq(d.carry, 0, "不打这张牌，倾覆之后天平照旧归零")
+
+
 func test_reverse_turns_the_left_card() -> void:
 	var d = _duel(["abacus", "pn_songstress"])
 	_put(d, ["abacus", "pn_songstress"])

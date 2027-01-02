@@ -429,7 +429,7 @@ func _weigh() -> void:
 		c.num.text = str(d.weight(c.id, c in cards))
 
 
-## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少；留槽的牌：照现在落定，还留不留
+## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少；留槽的牌：照现在落定，还留不留；误时：越线多少
 func _use(i: int, result: String) -> String:
 	if d.slots[i] == null: return ""
 	var x: Dictionary = d.slots[i]
@@ -438,6 +438,7 @@ func _use(i: int, result: String) -> String:
 		"stand": return "留在槽中" if result == "carry" else "落定后离槽"
 		"clock": return "再留一回合" if x.kept == 0 else "下回合不施压"
 		"encore": return "上回合未成卦" if d.last_gua == "" else "再得一次「%s」" % d.trigrams[d.last_gua].name
+		"surplus": return "尚未倾覆" if result != "overturn" else "超出 %d 点" % (absi(d.preview().tilt) - d.limit())
 	return ""
 
 
@@ -454,7 +455,7 @@ func _outcome(f: Dictionary) -> String:
 		gain = "　破尽定印，获胜"
 		heart = "　返还 %d 点神识" % (f.spirit - d.spirit) if f.spirit > d.spirit else ""
 	match f.result:
-		"overturn": return Words.tone(signi(f.tilt), "[k]倾覆[/k]") + gain + heart
+		"overturn": return Words.tone(signi(f.tilt), "[k]倾覆[/k]") + gain + ("" if f.carry == 0 or f.over != "" else "　余势留存 " + Words.amount(f.carry)) + heart
 		"taiji": return "[k]太极[/k]" + gain + heart + ("　连用，下回合施压 +%d" % f.strain if f.strain > 0 else "")
 		"struck": return Words.tone(signi(f.tilt), "[k]失衡[/k]") + gain + heart
 	if f.over == "win": return gain.strip_edges()

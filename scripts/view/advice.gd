@@ -14,7 +14,7 @@ static func _how(d, f: Dictionary, names: String) -> String:
 	var lead := "无需出牌，直接落定，\n" if names == "" else ("自左至右置入" if f.gua != "" else ("依次置入" if names.count("「") > 1 else "置入")) + names + "，\n"
 	if f.gua != "": lead += "合成[k]%s[/k]卦，" % d.trigrams[f.gua].name
 	match f.result:
-		"overturn": return lead + "完成[k]倾覆[/k]，击破 %d 枚定印。" % f.broken
+		"overturn": return lead + "完成[k]倾覆[/k]，击破 %d 枚定印%s。" % [f.broken, "" if f.carry == 0 or f.over != "" else "，保留%s 的余势" % Words.amount(f.carry)]
 		"taiji": return lead + "以[k]太极[/k]击破 %d 枚定印。" % f.broken
 		"struck": return lead + "随后落定。本回合无法避免失衡。"
 	if names == "": return "本回合不宜出牌，直接落定。"
