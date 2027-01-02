@@ -190,7 +190,8 @@ func _on_screen(s) -> void:
 		elif s is IntroScreen:
 			if s.run.file.guest() == "": return _end("试案的时候，专属嫌疑人没有来")
 			main.learn_mark(s.run.file.marks.keys()[0])
-			s.run.over = "end_lost"                  # 不往下打，直接收场
+			s.run.over = "end_lost"                  # 不往下打，当作败在半路，直接收场
+			s.run.file.over = "end_lost"
 			s.done.emit(null)
 		elif s is EndingScreen: s.done.emit("title")
 		elif s is ReelScreen and s.place + s.sign == "":
