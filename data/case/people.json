@@ -14,7 +14,7 @@
   "visit":{"truth":"冠上这块玉，本官戴了二十年。","lie":"本官从不亲自动笔，袖口干净得很。","point":"本官若有令牌在手，先搜{side}三家。"}}
 ],
 "guests": [
- {"id":"scribe","name":"代笔票师","short":"票师","seat_id":"diviner","wing":"left","face":"face_scribe","card_id":"pn_scribe","look":"长发，袖口浸墨，\n掌中一枚圆印。",
+ {"id":"scribe","name":"代笔票师","short":"票师","seat_id":"diviner","wing":"left","face":"face_scribe","card_id":"pn_scribe","look":"长发，袖上有墨，\n掌心一枚圆票印。",
   "visit":{"truth":"这枚圆印跟了我十年，睡觉也攥在手里。","lie":"票印早就交回柜上了，我手里什么也没有。","point":"票根上的名字我记得，是{side}三家里的一个。"}}
 ],
 "marks": [

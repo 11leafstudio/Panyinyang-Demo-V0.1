@@ -102,8 +102,8 @@ def visitors():
 
 def guests():
     """每案的专属嫌疑人：一人一张图版，从左到右是夜访的半身像、判决牌的特写、桌面上带框的小画像。
-    画像存成临时目录里的 guest_<谁>.png，正方形，背景纯灰墨，没有边框；还没有画像的，先画一幅剪影顶着"""
-    at = {"scribe": (.370, .235, .840)}                                # 特写取在画像的哪里：左、上、右，按整幅的几成算
+    画像存成临时目录里的 guest_<谁>.png，正方形，背景纯灰墨，没有边框；目录里没有的人，这次不做"""
+    at = {"scribe": (.34, .56, .74)}                                   # 特写取在画像的哪里：左、上、右，按整幅的几成算。要紧的东西放在上半截，下半截压着字
     a = np.asarray(Image.open(ART / "02_Characters_and_Enemies/portraits.webp").convert("RGB")).astype(float)
     frame = np.median([a[y:y + 291, x:x + 291] for x in (138, 527, 916) for y in (57, 408)], 0)        # 六幅叠在一起取中数，剩下的就是画框
     frame[145:] = frame[145::-1]                                       # 六个人的衣摆都压在下边框上，下半截照上半截翻过来
@@ -113,13 +113,14 @@ def guests():
     for who, (left, top, right) in at.items():
         raw, name = TMP / f"guest_{who}.png", f"02_Characters_and_Enemies/guest_{who}.webp"
         if not raw.exists():
-            subprocess.run([sys.executable, HERE / f"{who}.py", raw], check=True)
-            upscale(Image.open(raw).resize((267, 267), Image.LANCZOS)).save(raw)
+            print(f"没有 {raw.name}，这次不做")
+            continue
         im = Image.open(raw).convert("RGB")
         n = im.width
         sheet = Image.new("RGB", (480 + 324 + 291, 480))
         sheet.paste(im.crop((round(n * 12 / 291), round(n * 12 / 291), round(n * 279 / 291), round(n * 279 / 291))).resize((480, 480), Image.LANCZOS), (0, 0))
-        sheet.paste(im.crop((round(n * left), round(n * top), round(n * right), round(n * (top + (right - left) * 458 / 324)))).resize((324, 458), Image.LANCZOS), (480, 0))
+        tall = Image.fromarray(np.pad(np.asarray(im), ((0, n // 4), (0, 0), (0, 0)), "reflect"))               # 特写越过下沿的那一段在字底下，翻一截过去补上
+        sheet.paste(tall.crop((round(n * left), round(n * top), round(n * right), round(n * (top + (right - left) * 458 / 324)))).resize((324, 458), Image.LANCZOS), (480, 0))
         face = np.asarray(im.resize((291, 291), Image.LANCZOS)) * (1 - edge) + frame * edge
         sheet.paste(Image.fromarray(face.clip(0, 255).astype(np.uint8)), (804, 0))
         sheet.save(ART / name, quality=88, method=6)
