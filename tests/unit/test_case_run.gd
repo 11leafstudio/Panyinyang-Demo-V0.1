@@ -99,25 +99,26 @@ func test_split_questions_can_be_worked_out() -> void:
 ## 长桥案：动手的或是一人，或是四人。查过两处，红线有没有交点一看便知，90 种真相各有唯一的答案。
 ## 只查一处时，一条红线上的两个人若只有一人说谎，也认得准；两人都说谎，就分不清是一人还是四人
 func test_four_hands_can_be_worked_out() -> void:
-	var f = Tables.new_run(1, [], Tables.CROWD).file
-	var n := 0
-	var sure := [0, 0]
-	for truth in _every_truth(f):
-		n += 1
-		f.truth = truth
-		_lay_out(f)
-		f.known = _all(f)
-		var want: Array = [f.culprits(1), f.culprits(-1)]
-		if RunBot.suspects(f) != [want]: return expect_true(false, "%s 推出了 %s" % [want, RunBot.suspects(f)])
-		for i in [0, 2]:
-			f.known = _all(f).slice(i, i + 2)
-			var all: Array = RunBot.suspects(f)
-			var pair: Array = f.truth_list(true)[0].to_ids
-			if not all.has(want): return expect_true(false, "只查一处，把真相排除掉了")
-			expect_eq(all.size() == 1, pair.filter(f.lies).size() == 1, "%s 只查第 %d 处，还剩 %s" % [want, i / 2 + 1, all])
-			sure[int(all.size() == 1)] += 1
-	expect_eq(n, 1044 + 1008, "摆法的总数")
-	expect_true(sure[1] > sure[0] / 4, "只查一处也常有把握：%s" % [sure])
+	for seat in [1, 1 + Truth.GUEST]:                   # 原来六人一遍，素面妆师入座再一遍
+		var f = Tables.new_run(1, [], Tables.CROWD, seat).file
+		var n := 0
+		var sure := [0, 0]
+		for truth in _every_truth(f):
+			n += 1
+			f.truth = truth
+			_lay_out(f)
+			f.known = _all(f)
+			var want: Array = [f.culprits(1), f.culprits(-1)]
+			if RunBot.suspects(f) != [want]: return expect_true(false, "%s 推出了 %s" % [want, RunBot.suspects(f)])
+			for i in [0, 2]:
+				f.known = _all(f).slice(i, i + 2)
+				var all: Array = RunBot.suspects(f)
+				var pair: Array = f.truth_list(true)[0].to_ids
+				if not all.has(want): return expect_true(false, "只查一处，把真相排除掉了")
+				expect_eq(all.size() == 1, pair.filter(f.lies).size() == 1, "%s 只查第 %d 处，还剩 %s" % [want, i / 2 + 1, all])
+				sure[int(all.size() == 1)] += 1
+		expect_eq(n, 1044 + 1008, "摆法的总数")
+		expect_true(sure[1] > sure[0] / 4, "只查一处也常有把握：%s" % [sure])
 
 
 ## 一桩案子的每一种真相、每一种摆法
@@ -223,7 +224,8 @@ func test_seats_hold_through_the_run() -> void:
 				for who in r.file.doc.cast_ids: expect_ne(r.file.part(who).plot, "", who)
 				if not r.file.loose.is_empty(): expect_eq(r.file.seats, r.past.seats, "有人漏网，不添新人")
 				if r.file.guest() != "": fresh[r.file.guest()] = true
-				expect_true(r.file.culprits(1).size() == 4 or r.file.loose.all(func(w): return w in r.file.culprits(1) + r.file.culprits(-1)), "漏掉的人必在后案")
+				var both: Array = r.file.culprits(1) + r.file.culprits(-1)
+				expect_true(r.file.loose.all(func(w): return w in both) if r.file.loose.size() <= 2 else both.all(func(w): return w in r.file.loose), "漏掉的人必在后案；四人同谋一个也没判中，后案的真凶便从他们里头出")
 		expect_eq(fresh.size(), int(Tables.doc(Tables.CASE).has("guest_id")), "后案也有自己的专属嫌疑人")
 
 

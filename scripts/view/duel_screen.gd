@@ -393,11 +393,11 @@ func _update() -> void:
 	if v.push != 0: chips.append({"p": signi(v.push), "w": absi(v.push), "tag": "敌"})
 	for c in v.chips:
 		if c != null and c.p != 0: chips.append({"p": c.p, "w": c.w, "tag": ""})
-	for g in [v.gua, d.encore()]:
+	for g in v.guas:
 		if d.press(g) != 0: chips.append({"p": signi(d.press(g)), "w": absi(d.press(g)), "tag": d.trigrams[g].name})
 	beam.fill(chips)
 	mark.show_duel(d)
-	dial.show_gua(v.gua)
+	dial.show_gua(v.gua, v.glass)
 	beam.lean_to(v.tilt / float(d.limit()))
 	gauge.limit = d.limit()
 	tilt_num.text = TiltGauge.amount(v.tilt)
@@ -429,7 +429,7 @@ func _weigh() -> void:
 		c.num.text = str(d.weight(c.id, c in cards))
 
 
-## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少；留槽的牌：照现在落定，还留不留；误时：越线多少
+## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少；留槽的牌：照现在落定，还留不留；误时：越线多少；对镜：镜中是哪一卦
 func _use(i: int, result: String) -> String:
 	if d.slots[i] == null: return ""
 	var x: Dictionary = d.slots[i]
@@ -437,9 +437,14 @@ func _use(i: int, result: String) -> String:
 		"void": return "%s　施压 %d" % [["下一回合", "第二回合", "第三回合"][x.turn], int(d.foe.push[(d.turn + x.turn) % d.foe.push.size()])]
 		"stand": return "留在槽中" if result == "carry" else "落定后离槽"
 		"clock": return "再留一回合" if x.kept == 0 else "下回合不施压"
-		"encore": return "上回合未成卦" if d.last_gua == "" else "再得一次「%s」" % d.trigrams[d.last_gua].name
+		"encore": return "上回合未成卦" if d.last_guas.is_empty() else "再得" + _names(d.last_guas)
+		"glass": return "尚未成卦" if d.preview().glass == "" else "镜中成" + _names([d.preview().glass])
 		"surplus": return "尚未倾覆" if result != "overturn" else "超出 %d 点" % (absi(d.preview().tilt) - d.limit())
 	return ""
+
+
+func _names(guas: Array) -> String:
+	return "".join(guas.map(func(g): return "「%s」" % d.trigrams[g].name))
 
 
 ## 标尺下面那行字：照现在的布局落定，会怎样。
@@ -525,8 +530,9 @@ func advise() -> void:
 	hint = b.plan.map(func(x): return x[0])
 	glow(hint)
 	var text := Advice.text(d, b)
-	var y := 890.0 - Words.rows(text, 22, 364) * 36.0
-	Pal.slab(advice, Rect2(48, y, 410, 966 - y))
+	var end := 966.0 if trial == "" else 894.0      # 试牌时，底下多一个「换一张牌」
+	var y := end - 76 - Words.rows(text, 22, 364) * 36.0
+	Pal.slab(advice, Rect2(48, y, 410, end - y))
 	Pal.label(advice, "指点", Vector2(70, y + 8), 36, Pal.DISPLAY)
 	Hairline.rule(advice, Vector2(146, y + 36), 288)
 	Pal.rich(advice, text, Vector2(70, y + 62), 22, 364)
@@ -609,9 +615,8 @@ func _play() -> void:
 			"settle":
 				last = p.result
 				side = signi(p.tilt)
-				var guas: Array = [p.again, p.gua].filter(func(g): return g != "")
-				for i in guas.size(): _show_gua(d.trigrams[guas[i]].name, (i * 2 + 1 - guas.size()) * 120.0)
-				if not guas.is_empty(): Sound.gua(d.trigrams[guas[-1]].lines)
+				for i in p.guas.size(): _show_gua(d.trigrams[p.guas[i]].name, (i * 2 + 1 - p.guas.size()) * 120.0)
+				if not p.guas.is_empty(): Sound.gua(d.trigrams[p.guas[-1]].lines)
 				if p.result in ["overturn", "struck"]:
 					Sound.play("slam")
 					await beam.slam(side)
@@ -728,7 +733,7 @@ func _speak(was: int, now: int) -> void:
 		await tw.finished
 
 
-## 成卦那一下：卦名从卦槽里浮起来，不等它散就接着结算。半张戏单唤回来的那一卦，并排在左边
+## 成卦那一下：卦名从卦槽里浮起来，不等它散就接着结算。半张戏单唤回来的排在左边，对镜照出来的排在右边
 func _show_gua(word: String, off: float) -> void:
 	mark.pop()
 	var l := Pal.label(stage, word, Vector2(760 + off, 600), 190, Pal.DISPLAY, Color(1.5, 1.5, 1.5), 400, HORIZONTAL_ALIGNMENT_CENTER)

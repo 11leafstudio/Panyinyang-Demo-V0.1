@@ -24,7 +24,7 @@ func _put(d, ids: Array) -> void:
 func test_overturn_breaks_and_moves_heart() -> void:
 	var d = _duel(["abacus", "abacus", "jadewall"])
 	_put(d, ["abacus", "abacus", "jadewall"])
-	expect_eq(d.preview(), {"tilt": -8, "push": 2, "chips": [{"p": -1, "w": 3}, {"p": -1, "w": 3}, {"p": -1, "w": 2}], "gua": "gua_kun", "later": 0, "result": "overturn"}, "三张阴牌成坤，再偏阴 2")
+	expect_eq(d.preview(), {"tilt": -8, "push": 2, "chips": [{"p": -1, "w": 3}, {"p": -1, "w": 3}, {"p": -1, "w": 2}], "gua": "gua_kun", "glass": "", "guas": ["gua_kun"], "later": 0, "result": "overturn"}, "三张阴牌成坤，再偏阴 2")
 	d.settle()
 	expect_eq(d.seals, 5, "3 印，超出 3 点再破 1 印")
 	expect_eq(d.heart, -2)
@@ -451,20 +451,20 @@ func test_bill_plays_the_last_gua_again() -> void:
 	var d = _duel(["redline", "silvernet", "silvernet", "ev_bill", "burnseal"], {"pol": -1, "push": [0], "limit": 4}, 0, 3, [])
 	_put(d, ["redline", "silvernet", "silvernet"])
 	d.settle()
-	expect_eq(d.last_gua, "gua_zhen")
+	expect_eq(d.last_guas, ["gua_zhen"])
 	d.hand = ["ev_bill", "burnseal", "fanslash"]
 	d.carry = 2
 	_put(d, ["burnseal", "ev_bill"])
-	expect_eq([d.encore(), d.preview().gua, d.preview().result], ["gua_zhen", "", "overturn"])
+	expect_eq([d.encore(), d.preview().gua, d.preview().result], [["gua_zhen"], "", "overturn"])
 	expect_eq(d.forecast().broken, 5, "倾覆 3，震再加 2")
 	d.take_back(1)
-	expect_eq([d.encore(), d.forecast().broken], ["", 3], "收回戏单，震也跟着没了")
+	expect_eq([d.encore(), d.forecast().broken], [[], 3], "收回戏单，震也跟着没了")
 	_put_at(d, "ev_bill", 2)
 	d.settle()
-	expect_eq(d.last_gua, "", "这回合没有成卦")
+	expect_eq(d.last_guas, [], "这回合没有成卦")
 	d.hand = ["ev_bill"]
 	_put(d, ["ev_bill"])
-	expect_eq([d.encore(), d.preview().tilt - d.carry - d.push], ["", -1])
+	expect_eq([d.encore(), d.preview().tilt - d.carry - d.push], [[], -1])
 	# 乾卦再来一次，仍往阳侧压；有卦签照样加倍，与这回合自己的卦一并生效
 	d = _duel(["redline", "redline", "redline"], {"push": [0], "limit": 30}, 0, 3, ["gua_qian"])
 	_put(d, ["redline", "redline", "redline"])
@@ -602,6 +602,42 @@ func test_surplus_carries_over_an_overturn() -> void:
 	_put(d, ["abacus", "abacus", "jadewall"])
 	d.settle()
 	expect_eq(d.carry, 0, "不打这张牌，倾覆之后天平照旧归零")
+
+
+## 对镜：成卦时，自右至左再成一卦。震与艮、兑与巽互为正反；乾坤坎离正反如一，效果便有两份
+func test_mirror_reads_the_trigram_backwards() -> void:
+	var still := {"push": [0]}
+	var names := {}
+	for x in [["pn_painter", "abacus", "abacus"], ["silvernet", "silvernet", "pn_painter"], ["pn_painter", "redline", "silvernet"], ["silvernet", "pn_painter", "redline"],
+			["pn_painter", "redline", "redline"], ["silvernet", "pn_painter", "silvernet"], ["pn_painter", "abacus", "fanslash"]]:
+		var v: Dictionary = _gua(x, still).preview()
+		names[v.gua] = v.glass
+		expect_eq(v.guas, [v.gua, v.glass])
+	expect_eq(names, {"gua_zhen": "gua_gen", "gua_gen": "gua_zhen", "gua_dui": "gua_xun", "gua_xun": "gua_dui", "gua_qian": "gua_qian", "gua_kan": "gua_kan", "gua_li": "gua_li"})
+	expect_eq(_gua(["pn_painter", "abacus", "abacus"], still).forecast().broken, 5, "越了线，用得上的是震")
+	expect_eq(_gua(["pn_painter", "silvernet", "silvernet"], still).forecast().carry, -4, "没有越线，用得上的是艮")
+	expect_eq(_gua(["pn_painter", "redline", "redline"], still).preview().tilt, 3 + 4, "乾照镜还是乾")
+	expect_eq(_gua(["silvernet", "pn_painter", "silvernet"], {"push": [5]}).forecast().push, 1, "坎照镜还是坎，少压 4")
+	expect_eq(_gua(["pn_painter", "abacus", "fanslash"], still).forecast().broken, 3, "离照镜还是离")
+	var d = _gua(["silvernet", "pn_painter", "redline"], still, 3)
+	d.discard = ["redline", "redline", "redline", "redline"]
+	var f: Dictionary = d.forecast()
+	expect_eq([f.draw, f.heart, f.broken], [2, 1, 1], "巽照镜是兑")
+	expect_eq(_gua(["pn_painter", "abacus", "abacus"], still, 0, ["gua_zhen"]).forecast().broken, 7, "卦签照旧加倍")
+	d = _duel(["pn_painter", "abacus"], still)
+	_put(d, ["pn_painter", "abacus"])
+	expect_eq([d.preview().gua, d.preview().guas], ["", []], "没有放满，镜中也没有")
+	expect_eq(d.glass("gua_zhen"), "gua_gen", "还差一张时，先看得到镜中会成什么")
+	# 上回合两卦，半张戏单便把两卦都唤回来；镜子只照这一手，不照唤回来的
+	d = _gua(["pn_painter", "silvernet", "silvernet"], {"push": [0], "limit": 30})
+	d.settle()
+	d.hand = ["ev_bill"]
+	_put(d, ["ev_bill"])
+	expect_eq(d.preview().guas, ["gua_zhen", "gua_gen"])
+	d.take_back(0)
+	d.hand = ["ev_bill", "pn_painter", "silvernet"]
+	_put(d, ["ev_bill", "pn_painter", "silvernet"])
+	expect_eq(d.preview().guas, ["gua_zhen", "gua_gen", "gua_kan", "gua_kan"])
 
 
 func test_reverse_turns_the_left_card() -> void:

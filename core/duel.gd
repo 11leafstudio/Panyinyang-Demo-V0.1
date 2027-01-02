@@ -17,7 +17,7 @@ const YANG := 1
 const YIN := -1
 ## 一场对决里会变的东西。推演（forecast）靠它存档、退回。
 const STATE := ["seals", "pol", "carry", "push", "heart", "spirit", "form", "form_left", "turn", "draw_pile", "hand",
-	"discard", "slots", "jammed", "over", "strain", "pledged", "grown", "voids", "last_gua", "_calm", "_ease", "_bonus_draw", "_overturned", "_fury", "_still", "_plain", "_face"]
+	"discard", "slots", "jammed", "over", "strain", "pledged", "grown", "voids", "last_guas", "_calm", "_ease", "_bonus_draw", "_overturned", "_fury", "_still", "_plain", "_face"]
 ## 点击可以换用法的牌，各有几种：面具两面；铜钱卦挑后三回合里的哪一回合
 const TURNS := {"flip": 2, "void": 3}
 
@@ -48,7 +48,7 @@ var over := ""               ## "" / "win" / "lose"
 var pledged := 0             ## 活当押下的神识，获胜时赎回
 var grown: Dictionary        ## 越打越重的牌各长了多少，整局累计
 var voids: Array = []        ## 铜钱卦挑中的回合：敌方到那时不施压
-var last_gua := ""           ## 上回合成的卦，半张戏单能让它再生效一次
+var last_guas: Array = []    ## 上回合成的卦，半张戏单能让它再生效一次。打过对镜的是两卦
 
 var _calm := 0               ## 连着用了几回合太极
 var _ease := 0               ## 敌方下回合少压多少：坎卦减，当票和续票反过来加
@@ -186,8 +186,9 @@ func preview() -> Dictionary:
 		yang = yang or x.p == YANG
 		yin = yin or x.p == YIN
 	var gua := _gua(list)
-	tilt += press(gua) + press(encore())
-	return {"tilt": tilt, "push": now_push, "later": later, "chips": list, "gua": gua, "result": _judge(tilt, yang and yin)}
+	var guas: Array = encore() + [gua, glass(gua)].filter(func(g): return g != "")
+	for g in guas: tilt += press(g)
+	return {"tilt": tilt, "push": now_push, "later": later, "chips": list, "gua": gua, "glass": glass(gua), "guas": guas, "result": _judge(tilt, yang and yin)}
 
 
 ## 这一手里最重的一张，一样重就取靠左的
@@ -229,9 +230,16 @@ func press(gua: String) -> int:
 	return power(gua, "lean") * (YIN if gua == "" or trigrams[gua].lines[0] == "0" else YANG)
 
 
-## 半张戏单在卦槽里：上回合成的那一卦，这回合再生效一次。没有就是空的
-func encore() -> String:
-	return last_gua if _count("encore") > 0 else ""
+## 半张戏单在卦槽里：上回合成的卦，这回合再生效一次。没有就是空的
+func encore() -> Array:
+	return last_guas if _count("encore") > 0 else []
+
+
+## 对镜在卦槽里：同样三爻，自右至左再成一卦。没有就是空的
+func glass(gua: String) -> String:
+	if gua != "" and _count("glass") > 0:
+		for id in trigrams: if trigrams[id].lines == trigrams[gua].lines.reverse(): return id
+	return ""
 
 
 func _judge(tilt: int, both: bool) -> String:
@@ -251,7 +259,7 @@ func forecast() -> Dictionary:
 	var dice: int = rng.get_state()
 	log = EventLog.new()
 	settle()
-	var out := {"result": v.result, "tilt": v.tilt, "gua": v.gua, "start": pol * (carry + push if slots.count(null) == slots.size() else preview().tilt), "draw": maxi(0, hand.size() - int(t.hand_size)), "broken": int(keep.seals) - seals, "seals": seals, "heart": heart,
+	var out := {"result": v.result, "tilt": v.tilt, "gua": v.gua, "glass": v.glass, "start": pol * (carry + push if slots.count(null) == slots.size() else preview().tilt), "draw": maxi(0, hand.size() - int(t.hand_size)), "broken": int(keep.seals) - seals, "seals": seals, "heart": heart,
 		"form": form, "spirit": spirit, "pledged": pledged, "carry": carry, "push": push, "strain": strain, "over": over}
 	log = real
 	rng.set_state(dice)
@@ -275,10 +283,9 @@ func settle() -> void:
 	var used: Array = []
 	for s in slots:
 		if s != null: used.append(s.id)
-	var again := encore()
-	var gain := func(effect: String) -> int: return power(v.gua, effect) + power(again, effect)
-	log.push("settle", {"tilt": v.tilt, "result": v.result, "used": used, "gua": v.gua, "again": again})
-	last_gua = v.gua
+	var gain := func(effect: String) -> int: return v.guas.reduce(func(n, g): return n + power(g, effect), 0)
+	log.push("settle", {"tilt": v.tilt, "result": v.result, "used": used, "gua": v.gua, "guas": v.guas})
+	last_guas = [v.gua, v.glass].filter(func(g): return g != "")
 	_face = _heaviest(v.chips).w
 	var was := seals
 	_still = _count("still") > 0

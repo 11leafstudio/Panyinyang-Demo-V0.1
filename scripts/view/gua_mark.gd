@@ -33,10 +33,14 @@ func show_duel(d) -> void:
 	word.text = g.get("name", "")
 	seal.visible = d.signs.has(v.gua)
 	var lines: Array = []
-	if v.gua != "": lines.append("[k]%s[/k]" % Words.gua(g, d.power(v.gua)).replace("，", "\n"))
+	if v.gua != "":
+		lines.append("[k]%s[/k]" % Words.gua(g, d.power(v.gua)).replace("，", "\n"))
+		if v.glass != "": lines.append("镜中成[k]%s[/k]　%s" % [d.trigrams[v.glass].name, Words.gua(d.trigrams[v.glass], d.power(v.glass), "brief")])
 	else:
 		var to: Dictionary = d.ahead()
-		for p in to: lines.append("%s成[k]%s[/k]　%s" % [Words.tone(p, "补" + Pal.side_name(p)), d.trigrams[to[p]].name, Words.gua(d.trigrams[to[p]], d.power(to[p]), "brief")])
+		for p in to:
+			var more: String = d.glass(to[p])
+			lines.append("%s成[k]%s[/k]　%s" % [Words.tone(p, "补" + Pal.side_name(p)), d.trigrams[to[p]].name, Words.gua(d.trigrams[to[p]], d.power(to[p]), "brief") if more == "" else "镜中成[k]%s[/k]" % d.trigrams[more].name])
 		if lines.is_empty() and v.chips.count(null) == 3: lines = ["三张成卦，次序有别", "悬停此处，查阅八卦"]
 	text.text = Words.fill("[center]%s[/center]" % "\n".join(lines))
 	queue_redraw()

@@ -17,7 +17,9 @@
  {"id":"scribe","name":"代笔票师","short":"票师","seat_id":"diviner","wing":"left","face":"face_scribe","card_id":"pn_scribe","look":"长发，袖上有墨，\n掌心一枚圆票印。",
   "visit":{"truth":"这枚圆印跟了我十年，睡觉也攥在手里。","lie":"票印早就交回柜上了，我手里什么也没有。","point":"票根上的名字我记得，是{side}三家里的一个。"}},
  {"id":"timekeeper","name":"刻漏司辰","short":"司辰","seat_id":"judge","wing":"right","face":"face_timekeeper","card_id":"pn_timekeeper","look":"公门司辰，捧玉圭，\n袖口洇着墨。",
-  "visit":{"truth":"这块玉圭是朝廷颁的，报时辰须得捧着它。","lie":"下官只看漏壶，不碰笔墨，袖口一向干净。","point":"时辰簿上，{side}三家那一刻，是空的。"}}
+  "visit":{"truth":"这块玉圭是朝廷颁的，报时辰须得捧着它。","lie":"下官只看漏壶，不碰笔墨，袖口一向干净。","point":"时辰簿上，{side}三家那一刻，是空的。"}},
+ {"id":"painter","name":"素面妆师","short":"妆师","seat_id":"diviner","wing":"left","face":"face_painter","card_id":"pn_painter","look":"长发，袖上有墨，\n掌中一面圆镜。",
+  "visit":{"truth":"这面镜子照过一千张脸，没有一张是我的。","lie":"我勾脸从不照镜子，手里什么也没拿。","point":"那晚有一张脸，是我替{side}三家里的一个抹的。"}}
 ],
 "dead": [
  {"id":"bookkeeper","name":"账房先生","face":"face_bookkeeper"},
