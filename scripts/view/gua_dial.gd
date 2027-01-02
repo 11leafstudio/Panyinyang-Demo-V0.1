@@ -1,6 +1,6 @@
 class_name GuaDial
 extends Control
-## 横梁转轴外的八卦盘，照先天次序排。平时慢慢转；成了哪一卦，那一卦就转到正上方亮起来。有卦签的卦旁边点一点朱砂。
+## 横梁转轴外的八卦盘，照先天次序排。平时慢慢转；成了哪一卦，那一卦就转到正上方亮起来，对镜照出来的另一卦在原处跟着亮。有卦签的卦旁边点一点朱砂。
 
 const R := 90.0
 const ORDER := ["gua_qian", "gua_dui", "gua_li", "gua_zhen", "gua_kun", "gua_gen", "gua_kan", "gua_xun"]   ## 从正上方起，逆时针
@@ -9,6 +9,7 @@ const GLYPH := Rect2(-15, -12, 30, 24)
 var trigrams: Dictionary
 var signs: Array = []
 var now := ""
+var glass := ""
 var _turn := 0.0
 var _glow := 0.0
 var _tw: Tween
@@ -18,7 +19,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func show_gua(id: String) -> void:
+func show_gua(id: String, other := "") -> void:
+	glass = other
 	if id == now: return
 	now = id
 	if _tw: _tw.kill()
@@ -41,7 +43,7 @@ func _draw() -> void:
 	for i in ORDER.size():
 		var id: String = ORDER[i]
 		var a := -PI / 2.0 - i * PI / 4.0 + _turn
-		var on := id == now
+		var on := id in [now, glass]
 		var c := Color(Pal.FROST, 0.34)
 		if signs.has(id): c = Color(Pal.YANG_TEXT, 0.75)
 		if on: c = Color(c.lerp(Color.WHITE, 0.7 * _glow) * (1.0 + 0.5 * _glow), 0.4 + 0.6 * _glow)
