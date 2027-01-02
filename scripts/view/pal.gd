@@ -165,7 +165,17 @@ static func wash(parent: Node, rect: Rect2, a: float, up := false) -> ColorRect:
 	var c := ColorRect.new()
 	c.position = rect.position
 	c.size = rect.size
-	c.material = shader("res://shaders/wash.gdshader", {"noise": NOISE, "ink": Color(INK, a), "up": up})
+	c.material = shader("res://shaders/wash.gdshader", {"size": rect.size, "ink": Color(INK, a), "up": up})
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(c)
+	return c
+
+
+## 晕染：整张画面浸一层水。盖在场景上、界面下，镜头和光怎么动都由它来洇
+static func soak(parent: Node) -> ColorRect:
+	var c := ColorRect.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.material = shader("res://shaders/soak.gdshader", {"lin": RenderingServer.get_current_rendering_method() != "gl_compatibility"})
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(c)
 	return c

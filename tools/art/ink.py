@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra
 
 HEAVY = sys.argv[1]
 OUT = Path(__file__).resolve().parents[2] / "assets/07_Ink_Kit"
@@ -101,6 +103,54 @@ def drops(a, seed, n, rad=(1, 7), x=(0.02, 0.98), y=(0.04, 0.96)):
     return np.maximum(a, np.asarray(im, np.float64) / 255)
 
 
+def wrap_noise(rng, n, sigma):
+    return norm(nd.gaussian_filter(rng.standard_normal((n, n)), sigma, mode="wrap"))
+
+
+def flat(a):
+    """拉平：每个亮度占的面积一样大，拿它当门槛时，开到几成就盖住几成。"""
+    return (np.argsort(np.argsort(a, axis=None)).reshape(a.shape) + 0.5) / a.size
+
+
+def creep(rng, n, drops_, gap=5.0):
+    """水在宣纸里走：从几滴墨出发，顺着纸筋往外渗，记下每一处是什么时候湿的。四边接得上。"""
+    fine = 0.55 * wrap_noise(rng, n, 1.2) + 0.45 * wrap_noise(rng, n, 5)
+    slow = np.exp(gap * (0.5 * fine + 0.5 * wrap_noise(rng, n, 16)))
+    idx = np.arange(n * n).reshape(n, n)
+    a, b, w = [], [], []
+    for dy, dx in [(0, 1), (1, 0), (1, 1), (1, -1)]:
+        to = (-dy, -dx)
+        a.append(idx.ravel())
+        b.append(np.roll(idx, to, (0, 1)).ravel())
+        w.append(((slow + np.roll(slow, to, (0, 1))) / 2 * np.hypot(dy, dx)).ravel())
+    web = coo_matrix((np.concatenate(w), (np.concatenate(a), np.concatenate(b))), shape=(n * n, n * n)).tocsr()
+    return dijkstra(web, directed=False, indices=rng.integers(0, n * n, drops_), min_only=True).reshape(n, n)
+
+
+def bleed():
+    """洇：所有晕染共用的一张图，可平铺。红是墨几时渗到，绿是哪里湿哪里干，蓝是纸筋。"""
+    n = 512
+    rng = np.random.default_rng(41)
+    when = flat(nd.gaussian_filter(creep(rng, n, 9), 1.3, mode="wrap"))
+    damp = flat(0.7 * wrap_noise(rng, n, 46) + 0.3 * wrap_noise(rng, n, 15))
+    grain = norm(0.5 * wrap_noise(rng, n, 1.3) + 0.5 * wrap_noise(rng, n, 3.5))
+    Image.fromarray((np.stack([when, damp, grain], -1) * 255).round().astype(np.uint8)).save(OUT / "bleed.webp", quality=97, method=6)
+
+
+def soak(a, seed, far, k=0.5):
+    """笔触落在湿纸上：实笔外头洇出一圈淡墨，伸得有长有短，尽头积一道浅浅的水痕。far 是最远洇出几像素。"""
+    h, w = a.shape
+    rng = np.random.default_rng(seed + 57)
+    f = 0.5 * norm(nd.gaussian_filter(rng.standard_normal((h, w)), 9 * S)) + 0.3 * norm(nd.gaussian_filter(rng.standard_normal((h, w)), 3 * S)) + 0.2 * norm(nd.gaussian_filter(rng.standard_normal((h, w)), S))
+    solid = nd.gaussian_filter(a, 1.5 * S) > 0.5
+    t = nd.distance_transform_edt(~solid) / (far * S * (0.15 + 1.1 * f))
+    halo = k * ((1 - t).clip(0, 1) ** 0.8 * 0.8 + 0.2 * np.exp(-((t - 0.9) / 0.10) ** 2)) * (t < 1.15)
+    halo = nd.gaussian_filter(halo, 0.9 * S)
+    yy, xx = np.mgrid[0:h, 0:w]
+    rim = np.minimum(np.minimum(yy, h - 1 - yy), np.minimum(xx, w - 1 - xx)) / (5.0 * S)
+    return np.maximum(a, halo * rim.clip(0, 1))
+
+
 def save(a, name, s=S):
     im = Image.fromarray((a.clip(0, 1) * 255).astype(np.uint8))
     im = im.resize((im.width // s, im.height // s), Image.LANCZOS)
@@ -109,21 +159,21 @@ def save(a, name, s=S):
 
 def brush():
     """按钮和悬停用的一笔：长、短两种。"""
-    a = circuit(stroke(760, 116, 8, dry_from=.40, tail=.97, half=.36, dry=.95, thin=.20, hairs=1.5, head=.02), 8, .74, .99, 6)
+    a = circuit(soak(stroke(760, 116, 8, dry_from=.40, tail=.97, half=.36, dry=.95, thin=.20, hairs=1.5, head=.02), 8, 15), 8, .74, .99, 6)
     save(pixels(a, 8, .62, .97, 18), "stroke")
-    a = circuit(stroke(380, 116, 21, dry_from=.44, tail=1.0, half=.37, dry=.9, thin=.20, hairs=1.5, head=.02), 21, .86, .99, 3)
+    a = circuit(soak(stroke(380, 116, 21, dry_from=.44, tail=1.0, half=.37, dry=.9, thin=.20, hairs=1.5, head=.02), 21, 15), 21, .86, .99, 3)
     save(pixels(a, 21, .66, .98, 9), "stroke_s")
 
 
 def swash():
     """大字底下的那一笔。"""
-    a = circuit(stroke(1600, 420, 5, half=.34, dry_from=.30, arc=-.05, tail=.93, dry=.98), 5, .74, .99, 12, 1.8)
+    a = circuit(soak(stroke(1600, 420, 5, half=.34, dry_from=.30, arc=-.05, tail=.93, dry=.98), 5, 62), 5, .74, .99, 12, 1.8)
     save(drops(pixels(a, 5, .55, .99, 60, 9), 5, 120), "swash")
 
 
 def slab():
     """说明牌：左边起笔，右边短飞白，上下是毛边；中间平整，好压字。按九宫格拉伸。"""
-    a = circuit(stroke(900, 320, 13, half=.425, head=.012, dry_from=.80, tail=1.0, wob=.012), 13, .90, .995, 5, 1.4)
+    a = circuit(soak(stroke(900, 320, 13, half=.425, head=.012, dry_from=.80, tail=1.0, wob=.012), 13, 24), 13, .90, .995, 5, 1.4)
     save(pixels(a, 13, .82, .99, 16, 5), "slab")
 
 
@@ -143,7 +193,7 @@ def ring():
         rad = 0.37 + 0.018 * np.sin(np.radians(ang) + 1.0) + 0.02 * u
         v = (np.hypot(dx, dy) - rad) / (thick * (1.15 - 0.55 * u)) * 0.5 + 0.5
         ok = (ang <= 345) & (v >= 0) & (v <= 1)
-        save(nd.map_coordinates(a, [(v * 219).clip(0, 219), u * 1799], order=1) * ok, name)
+        save(soak(nd.map_coordinates(a, [(v * 219).clip(0, 219), u * 1799], order=1) * ok, seed, 26 if name == "ring" else 15, .42), name)
 
 
 def blot():
@@ -158,7 +208,7 @@ def blot():
         k = nd.gaussian_filter1d(rng.standard_normal(720), sigma, mode="wrap")
         edge = edge + amp * np.interp(ang, turn, k / np.abs(k).max())
     a = step(edge - np.hypot(dx, dy), 0, .012) * (.82 + .18 * norm(nd.gaussian_filter(rng.standard_normal((n, n)), 14)))
-    save(drops(a, 6, 16, x=(.05, .95), y=(.05, .95)), "blot")
+    save(drops(soak(a, 6, 38, .55), 6, 16, x=(.05, .95), y=(.05, .95)), "blot")
 
 
 def seal(text, w, h, name, seed, size, frame=True, relief=False):
@@ -223,6 +273,6 @@ def paper():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    jobs = [j for j in [brush, swash, slab, line, ring, blot, seals, paper] if len(sys.argv) < 3 or j.__name__ in sys.argv[2:]]
+    jobs = [j for j in [brush, swash, slab, line, ring, blot, seals, paper, bleed] if len(sys.argv) < 3 or j.__name__ in sys.argv[2:]]
     with ProcessPoolExecutor() as pool:
         for r in [pool.submit(j) for j in jobs]: r.result()

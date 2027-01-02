@@ -45,3 +45,10 @@ textures/vram_compression/import_etc2_astc=true
 textures/canvas_textures/default_texture_filter=1
 viewport/hdr_2d=true
 environment/defaults/default_clear_color=Color(0.043, 0.051, 0.071, 1)
+
+[shader_globals]
+
+bleed={
+"type": "sampler2D",
+"value": "res://assets/07_Ink_Kit/bleed.webp"
+}

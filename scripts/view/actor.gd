@@ -40,6 +40,7 @@ func _wear(texture: Texture2D) -> void:
 	var k := tall / texture.get_height()
 	sprite.scale = Vector2(k, k)
 	sprite.position = Vector2(0, -tall / 2 - lift)
+	mat.set_shader_parameter("box", texture.get_size() * k)
 	shadow.scale = Vector2(texture.get_width() * k / 400.0 * 0.95, 0.16)
 	motes.position.y = -tall * 0.35 - lift
 

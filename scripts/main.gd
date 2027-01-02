@@ -42,7 +42,7 @@ var _bar: Control                   ## 按 M 时亮一下的音量
 
 
 func _ready() -> void:
-	veil.material = Pal.shader("res://shaders/wipe.gdshader", {"noise": Pal.NOISE, "fill": 1.0})
+	veil.material = Pal.shader("res://shaders/wipe.gdshader", {"fill": 1.0})
 	if FileAccess.file_exists(SAVE):
 		var doc = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if doc is Dictionary:

@@ -249,7 +249,7 @@ func flood() -> ColorRect:
 	c.position = Vector2(-600, -360)
 	c.size = Vector2(3120, 1800)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.material = Pal.shader("res://shaders/wipe.gdshader", {"noise": Pal.NOISE, "fill": 0.0})
+	c.material = Pal.shader("res://shaders/wipe.gdshader", {"fill": 0.0})
 	stage.add_child(c)
 	return c
 

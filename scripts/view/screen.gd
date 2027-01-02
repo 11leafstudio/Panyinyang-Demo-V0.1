@@ -49,6 +49,7 @@ func _fit() -> void:
 func backdrop(texture: Texture2D, shade := 0.0, rain := false) -> void:
 	art = Pal.pic(plate, texture, Rect2(0, 0, 1920, 1080), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	if shade > 0.0: murk = Pal.dark(plate, shade)
+	Pal.soak(plate)
 	air = ["rain"] if rain else ["roof"]
 	if rain:
 		var r := ColorRect.new()
