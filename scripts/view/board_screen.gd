@@ -8,6 +8,7 @@ const FACE := 216.0
 const PAPER := Rect2(700, TOP, 520, FACE)
 const WORD := {1: "红线", -1: "银线"}
 const ASK := {1: "红线查死因：谁动的手", -1: "银线查作伪：谁布的局"}
+const HOUR := {1: "子时之前", -1: "子时之后"}       ## 听雨亭案：阳门、阴门各通向哪个时辰
 const TINT := {1: Pal.SEAL, -1: Color("3f7f9c")}
 
 var run

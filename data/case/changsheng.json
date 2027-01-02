@@ -5,6 +5,8 @@
  "alone":"那张当票转了一圈，又回到写它的人手里。",
  "echo":"缺的那一页找回来了。背面另有一行字，落款是明日。"},
 "then_id": "yuansheng",
+"rule_id": "term_due",
+"brief": "证物各有当期。每走完一程，\n便有一件被人赎走。",
 "redeem": true,
 "cast_ids": ["pawnbroker","coroner","diviner","songstress","monk","judge"],
 "facts": ["库房里没有灯","三把钥匙都挂在墙上","账本少了一页","当天只收过一口木箱"],

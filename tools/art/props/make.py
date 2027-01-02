@@ -17,9 +17,11 @@ ROOT = HERE.parents[2]
 ART, ATLAS = ROOT / "assets", ROOT / "assets/atlas"
 BPY, MODELS, ZM, SERIF, TMP = sys.argv[1:6]
 TMP = Path(TMP)
-PROPS = ["chest", "keys", "ticket", "ledger"]
+PROPS = ["chest", "keys", "ticket", "ledger",         # 当铺案，后面一行是听雨亭案
+         "stone", "rope", "incense", "clock"]
 CELL = 300                              # 证物图版每格多大
-SHOP = (27, 21, 660, 364)               # 当铺在场景图版里的位置
+PLACES = {"shop": (27, 21, 660, 364),   # 几处场景在图版里的位置
+          "stage_pavilion": (684, 22, 1316, 366)}
 
 
 def upscale(im):
@@ -72,7 +74,8 @@ def props():
     sheet = Image.new("RGBA", (CELL * 4, CELL * -(-len(PROPS) // 4)), (0, 0, 0, 0))
     for i, n in enumerate(PROPS):
         raw = TMP / f"{n}.png"
-        subprocess.run([BPY, HERE / f"{n}.py", raw, TMP, ZM, "64", "1024"], check=True, stdout=subprocess.DEVNULL)
+        if not raw.exists():                # 渲染最慢，渲过的留着；改了哪一件，删掉它的底稿再来
+            subprocess.run([BPY, HERE / f"{n}.py", raw, TMP, ZM, "64", "1024"], check=True, stdout=subprocess.DEVNULL)
         im = finish(raw)
         x, y = CELL * (i % 4) + (CELL - im.width) // 2, CELL * (i // 4) + (CELL - im.height) // 2
         sheet.alpha_composite(im, (x, y))
@@ -110,14 +113,15 @@ def swarm():
     out.crop(out.getbbox()).save(ART / "02_Characters_and_Enemies/swarm.webp", quality=88, method=6)
 
 
-def shop():
-    """当铺内景：取场景图版里的那一格，放大"""
+def places():
+    """当铺内景、听雨亭：取场景图版里的那一格，放大。已经有的不重做"""
     src = Image.open(ART / "03_Stages_and_Scenes/locations.webp").convert("RGB")
-    up = upscale(src.crop(SHOP))
-    ImageOps.fit(up, (1600, 900), Image.LANCZOS).save(ART / "03_Stages_and_Scenes/shop.webp", quality=84, method=6)
+    for name, box in PLACES.items():
+        to = ART / f"03_Stages_and_Scenes/{name}.webp"
+        if not to.exists(): ImageOps.fit(upscale(src.crop(box)), (1600, 900), Image.LANCZOS).save(to, quality=84, method=6)
 
 
 if __name__ == "__main__":
     TMP.mkdir(parents=True, exist_ok=True)
-    for job in [props, persons, swarm, shop]:
+    for job in [props, persons, swarm, places]:
         if len(sys.argv) < 7 or job.__name__ in sys.argv[6:]: job()

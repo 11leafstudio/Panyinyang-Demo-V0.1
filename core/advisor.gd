@@ -10,11 +10,11 @@ const SLOPE := 6.0
 const DRAWS := [0.0, 6.0, 12.0, 13.0, 14.0]
 
 
-## 所有摆法。一种摆法 = [[牌, 槽, 点几下], …]。点了会变的只试面具，铜钱卦总是挑下一回合
+## 所有摆法。一种摆法 = [[牌, 槽, 点几下], …]。点了会变的只试面具，铜钱卦总是挑下一回合；留在槽里的牌不去动它
 static func plans(d) -> Array:
 	var out: Array = [[]]
 	for s in d.slots.size():
-		if s == d.jammed: continue
+		if s == d.jammed or d.slots[s] != null: continue
 		var more: Array = []
 		var seen := {}
 		for p in out:

@@ -51,7 +51,7 @@ static func make(card: Dictionary, can_drag := true) -> CardView:
 	if STAMP.has(card.kind): Pal.ink(v, STAMP[card.kind], Rect2(214, 18, 38, 38), Pal.SEAL)
 	v.drop = Pal.ink(v, "blot", Rect2(-12, -12, 104, 104), Color(Pal.INK, 0.94))
 	v.drop.show_behind_parent = true
-	v.num = Pal.label(v, "=" if card.effect in ["echo", "mirror"] else str(int(card.weight)), Vector2(0, 2), 58, Pal.BOLD, Color.WHITE, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	v.num = Pal.label(v, "=" if card.effect in ["echo", "mirror", "fever"] else str(int(card.weight)), Vector2(0, 2), 58, Pal.BOLD, Color.WHITE, 80, HORIZONTAL_ALIGNMENT_CENTER)
 	for c in [v.drop, v.num]: c.visible = card.effect != "dead"
 	var low: bool = card.text == ""
 	v.line = 322.0 if low else 272.0
@@ -125,6 +125,12 @@ func glow(on: bool) -> void:
 	var tw := _glow.create_tween().set_loops()
 	tw.tween_property(_glow, "modulate:a", 0.45, 0.55).from(1.0)
 	tw.tween_property(_glow, "modulate:a", 1.0, 0.55)
+
+
+## 拔不动：左右晃一下
+func nudge() -> void:
+	var tw := create_tween()
+	for a in [0.09, -0.09, 0.05, 0.0]: tw.tween_property(self, "rotation", a, 0.05)
 
 
 func _hover(on: bool) -> void:

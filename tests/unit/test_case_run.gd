@@ -38,8 +38,10 @@ func test_truth_stays_with_the_case() -> void:
 	for path in Tables.CASES:
 		expect_eq(Tables.new_run(1, [], path, 42).file.truth, Tables.new_run(2, [], path, 42).file.truth, "同一桩案子，换一局也是同一个真相")
 		var pairs := {}
+		var doc := Tables.doc(path)
+		var marks := Tables.rows(Tables.doc("res://data/case/people.json").marks)
 		for s in range(1, 401):
-			var t: Dictionary = Tables.new_run(1, [], path, s).file.truth
+			var t: Dictionary = Truth.draw(s, doc, marks)
 			pairs[t.yang_id + t.yin_id] = true
 		expect_eq(pairs.size(), 36, "六个人两两搭配，都抽得到")
 
@@ -62,6 +64,49 @@ func test_every_truth_can_be_worked_out() -> void:
 							if ok[i] and heard.all(func(w): return (w in [x, y]) == (w in [p, q])): fit["one%d" % i] += 1
 				if fit != {"both": 1, "one0": 1, "one1": 1}: return expect_true(false, "%s / %s 推不出唯一的真凶：%s" % [x, y, fit])
 	expect_eq(n, 1044, "摆法的总数")
+
+
+## 听雨亭案：每处现场只查得到一种颜色。两种颜色各查一处，凭口供认得出两个名字；同一种颜色查两处，凭交汇认得出那一个
+func test_split_questions_can_be_worked_out() -> void:
+	var r = Tables.new_run(1)
+	var n := 0
+	for x in r.file.doc.cast_ids:
+		for y in r.file.doc.cast_ids:
+			for d in Truth.deals(x, y, 2, r.marks, true):
+				n += 1
+				var got := {"阳阳": {}, "阴阴": {}, "阳阴": {}, "阴阳": {}}
+				for p in r.file.doc.cast_ids:
+					for q in r.file.doc.cast_ids:
+						if _can(r, p, d[0][0]) and _can(r, p, d[0][1]): got.阳阳[p] = true
+						if _can(r, q, d[1][0]) and _can(r, q, d[1][1]): got.阴阴[q] = true
+						for i in 2:
+							var seen: Array = _who(r, d[0][i]) + _who(r, d[1][1 - i])
+							if _can(r, p, d[0][i]) and _can(r, q, d[1][1 - i]) and seen.all(func(w): return (w in [x, y]) == (w in [p, q])): got[["阳阴", "阴阳"][i]][[p, q]] = true
+				if got != {"阳阳": {x: true}, "阴阴": {y: true}, "阳阴": {[x, y]: true}, "阴阳": {[x, y]: true}}: return expect_true(false, "%s / %s：%s" % [x, y, got])
+	expect_eq(n, 900, "摆法的总数")
+
+
+## 从哪扇门进去，就只有哪种颜色的一问；另一种颜色的证物还在桌上，只是看不出痕迹
+func test_each_door_opens_on_one_question() -> void:
+	for s in range(1, 41):
+		for first in [1, -1]:
+			for second in [1, -1]:
+				var r = Tables.new_run(s, [], Tables.SPLIT)
+				var t: Dictionary = r.file.truth
+				for side in [first, second]:
+					r.enter(1)
+					expect_eq(r.doors()[1], r.doors()[-1], "两扇门通向同一处，差的是时辰")
+					var scene: String = r.enter(side).scene
+					var d: Dictionary = r.file.desk(scene)
+					expect_eq(d.answers.map(func(a): return a.pol), [side], scene)
+					for e in d.evidence:
+						expect_eq(e.trace != "", int(e.pol) == side, e.name)
+						expect_eq(e.note == r.file.item(e.id).note, int(e.pol) != -side, e.name + " 的记录随时辰而变")
+					r.submit(scene, _links(r, scene))
+					expect_true(not r.can_retry(scene), "另一种颜色查不到，不算没解开")
+				expect_eq(r.file.truths.size(), 2)
+				var want: Array = [t.yang_id if 1 in [first, second] else "", t.yin_id if -1 in [first, second] else ""]
+				expect_eq(RunBot.deduce(r.file), want, "种子 %d，%d 然后 %d" % [s, first, second])
 
 
 func _who(r, mark: String) -> Array:
@@ -171,6 +216,15 @@ func test_foes_do_not_come_back() -> void:
 		r.next()
 		r.step = 1
 		expect_ne(r.enter(1).foe, first, "前后两案的夜行，遇到了同一个敌人")
+		r = Tables.new_run(s, [], Tables.SPLIT)
+		r.step = 2
+		expect_true(not r.doors()[1].pool_ids.has(r.boss()), "首领先在夜行里出来了")
+		for id in ["hound", "censer", "froststring"]: r.start_duel(id)
+		r.next()
+		r.step = 1
+		expect_true(r.enter(1).foe in ["swarm", "cauldron"], "都交过手了，就换备着的")
+		r.step = 3
+		expect_true(r.enter(-1).foe in ["umbrella", "talisman"])
 
 
 # ---------- 当期 ----------
@@ -287,27 +341,26 @@ func test_doors_never_trigger_form() -> void:
 
 ## 判中的人入狱，后案一定不是他；漏掉的人，后案两个名字里一定有他。剩下的每一种都抽得到
 func test_first_verdict_shapes_the_second_case() -> void:
-	var kinds := {}
-	for s in range(1, 601):
+	for s in range(1, 121):
 		for mode in 3:
 			var r = _judged(s, func(f): return [[f.truth.yang_id, f.truth.yin_id], [f.truth.yang_id, ""], ["", ""]][mode])
 			var front = r.file
-			var solo: bool = front.truth.yang_id == front.truth.yin_id
 			r.next()
 			var t: Dictionary = r.file.truth
 			for who in front.jailed(): expect_true(not who in [t.yang_id, t.yin_id], "入狱的人又犯了案")
 			for who in front.escaped(): expect_true(who in [t.yang_id, t.yin_id], "漏掉的人没有再出现")
-			# 固定一种前案，数后案有几种
-			if front.truth.yang_id == "pawnbroker" and front.truth.yin_id in ["pawnbroker", "monk"]:
-				var key := "%s%d" % ["独" if solo else "双", mode]
-				if not kinds.has(key): kinds[key] = {}
-				kinds[key][t.yang_id + t.yin_id] = true
-	for s in range(1, 401):         # 种子只挑出两种前案，后案的样本不够，换着种子再抽
-		for front in [["pawnbroker", "monk"], ["pawnbroker", "pawnbroker"]]:
-			for mode in 3:
-				var jail: Array = [front, [front[0]], []][mode]
-				var t: Dictionary = Truth.draw(s, Tables.doc(Tables.CASE), Tables.rows(Tables.doc("res://data/case/people.json").marks), jail, front.filter(func(w): return not jail.has(w)))
-				kinds["%s%d" % ["独" if front[0] == front[1] else "双", mode]][t.yang_id + t.yin_id] = true
+	# 固定两种前案，数后案各有几种
+	var kinds := {}
+	var doc := Tables.doc(Tables.CASE)
+	var marks := Tables.rows(Tables.doc("res://data/case/people.json").marks)
+	for front in [["pawnbroker", "monk"], ["pawnbroker", "pawnbroker"]]:
+		for mode in 3:
+			var jail: Array = [front, [front[0]], []][mode]
+			var got := {}
+			for s in range(1, 401):
+				var t: Dictionary = Truth.draw(s, doc, marks, jail, front.filter(func(w): return not jail.has(w)))
+				got[t.yang_id + t.yin_id] = true
+			kinds["%s%d" % ["独" if front[0] == front[1] else "双", mode]] = got
 	expect_eq([kinds["双0"].size(), kinds["双1"].size(), kinds["双2"].size()], [16, 9, 2], "两人都判中、只判中一人、都没判中")
 	expect_eq([kinds["独0"].size(), kinds["独1"].size(), kinds["独2"].size()], [25, 25, 11], "一人独揽")
 

@@ -38,5 +38,5 @@ static func _why(d, f: Dictionary) -> String:
 ## 槽里现有的牌如果和推荐的摆法对不上，得先收回来。
 static func _must_undo(d, plan: Array) -> bool:
 	for i in d.slots.size():
-		if d.slots[i] != null and not plan.any(func(x): return x[0] == d.slots[i].id and x[1] == i and x[2] == d.slots[i].turn): return true
+		if d.slots[i] != null and d.slots[i].kept == 0 and not plan.any(func(x): return x[0] == d.slots[i].id and x[1] == i and x[2] == d.slots[i].turn): return true
 	return false

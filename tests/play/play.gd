@@ -3,10 +3,12 @@ extends SceneTree
 ##   godot --headless --path . -s tests/play/play.gd -- yang        一路阳门
 ##   godot --path . -s tests/play/play.gd -- yin shots=/tmp/shots   顺便截图（要有画面）
 ## 参数：yang / yin / mix，seed=数字，step=从第几道门开始，dumb（乱打），shots=目录，
-##       skip（序章开头就跳过），prologue（只打序章），miss（前案故意漏掉一名），wrong（前案写错名字）
+##       skip（序章开头就跳过），prologue（只打序章），miss（前案故意漏掉一名），wrong（前案写错名字），
+##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩）
 const Bot := preload("res://tests/bot.gd")
 const Rng := preload("res://core/seeded_rng.gd")
 const RunBot := preload("res://tests/runbot.gd")
+const Tables := preload("res://scripts/tables.gd")
 
 var main
 var door := 1
@@ -18,6 +20,7 @@ var first := 0
 var skip := false
 var only_prologue := false
 var front := ""                      # 前案怎么判：空着就是两名都写对
+var chosen: String = Tables.FRONTS[0]
 var pasts := 0                       # 翻过几次前卷
 var late := false                    # 见过补全的判录
 var seen: Array = []
@@ -41,6 +44,7 @@ func _initialize() -> void:
 			"miss", "wrong": front = a
 		if a.begins_with("seed="): seed_value = int(a.substr(5))
 		if a.begins_with("step="): first = int(a.substr(5))
+		if a.begins_with("case="): chosen = a.substr(5)
 		if a.begins_with("shots="): shots = a.substr(6)
 	if shots != "":
 		DirAccess.make_dir_recursive_absolute(shots)
@@ -114,6 +118,7 @@ func _on_screen(s) -> void:
 	if s is TitleScreen:
 		if ended != "" or (only_prologue and lessons > 0): _end()
 		else: s.done.emit("prologue" if only_prologue else "start")
+	elif s is ChooseScreen: s.choose(chosen)
 	elif s is RulesPanel:
 		for p in ["rules", "gua", "case", "pair", "marks"]:
 			s.open(p)

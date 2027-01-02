@@ -8,6 +8,7 @@ const WHAT := {
 	"vault": ["经脉秘库", "无需交手，直接获得一件证物"],
 	"pawnshop": ["当铺", "以心劫换取新牌，或舍弃一张旧牌"],
 	"pavilion": ["香炉亭", "平复心劫，或恢复 1 点神识"]}
+const HOURLY := {1: "只查得到红线：谁动的手", -1: "只查得到银线：谁布的局"}      ## 听雨亭案
 const SPOT := {1: Rect2(392, 528, 252, 392), -1: Rect2(1296, 542, 268, 376)}
 
 var run
@@ -23,7 +24,7 @@ func build() -> void:
 	Pal.ink(plate, "blot", Rect2(752, 356, 416, 200) if run.signs.is_empty() else Rect2(728, 344, 464, 256), Color(Pal.INK, 0.96))
 	Pal.label(plate, state, Vector2(660, 400), 30, Pal.BOLD, Pal.side(signi(v)), 600, HORIZONTAL_ALIGNMENT_CENTER)
 	SpiritRow.make(plate, Vector2(872, 442)).show_left(run.spirit, int(run.t.spirit))
-	Pal.label(plate, "真证　%d / %d" % [run.file.truth_list(true).size(), run.file.truth_list(false).size()], Vector2(660, 484), 24, Pal.HEAD, Pal.DIM, 600, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.label(plate, Words.proofs(run.file), Vector2(660, 484), 24, Pal.HEAD, Pal.DIM, 600, HORIZONTAL_ALIGNMENT_CENTER)
 	if not run.signs.is_empty(): Pal.label(plate, "卦签　" + " ".join(run.signs.map(func(id): return run.trigrams[id].name)), Vector2(660, 518), 24, Pal.HEAD, Pal.FROST, 600, HORIZONTAL_ALIGNMENT_CENTER)
 	_slip()
 	# 行程：几道门，再加首领。窗口偏方时跟着门往下让，偏扁时收窄，排进两块门牌之间。
@@ -38,6 +39,7 @@ func build() -> void:
 		Pal.rim(Pal.label(stage, name, Vector2(895 + (i - n / 2.0) * gap, y - (8 if i == run.step else 0)), 38 if i == run.step else 26, Pal.DISPLAY if i == run.step else Pal.HEAD, c, 130, HORIZONTAL_ALIGNMENT_CENTER))
 	await teach("tip_doors")
 	if _due() != "": await teach("tip_due")
+	if run.file.doc.get("split", false) and doors[1].kind == "desk": await teach("tip_hours")
 
 
 func _spots() -> Dictionary:
@@ -87,10 +89,14 @@ func _door(side: int, to: Dictionary) -> void:
 		var names: Array = to.pool_ids.map(func(id): return run.foes[id].name)
 		title = "对决·" + " 或 ".join(names)
 	elif to.kind == "desk": title = "勘案·" + run.file.desk(to.scene_id).name
+	var text := Words.plain(w[1])
+	if to.kind == "desk" and run.file.doc.get("split", false):
+		title += "　" + BoardScreen.HOUR[side]
+		text = HOURLY[side]
 	var x := 250.0 if side > 0 else 1170.0
 	Pal.slab(plate, Rect2(x, 868, 500, 128))
 	Pal.label(plate, title, Vector2(x + 30, 880), 29, Pal.HEAD, Pal.side(side), 440)
-	Pal.label(plate, Words.plain(w[1]), Vector2(x + 30, 920), 22, Pal.UI, Pal.FROST, 440)
+	Pal.label(plate, text, Vector2(x + 30, 920), 22, Pal.UI, Pal.FROST, 440)
 	var top: int = int(run.t.heart_max) - 1
 	var next := clampi(run.heart + side * int(run.t.door_heart), -top, top)
 	Pal.label(plate, "入门后，心劫由%s变为%s" % [_heart(run.heart) + (" " if run.heart != 0 else ""), _heart(next)] if next != run.heart else "心劫不再偏移", Vector2(x + 30, 954), 20, Pal.UI, Pal.DIM, 440)

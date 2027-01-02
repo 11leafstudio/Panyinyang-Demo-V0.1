@@ -74,16 +74,18 @@ func doors() -> Dictionary:
 
 ## 现场照案件表的次序：阳门通第一处，阴门通第二处。去过的不开第二次，换成门后备着的另一处
 func _door(d: Dictionary) -> Dictionary:
-	if d.kind == "duel": return {"kind": "duel", "pool_ids": _pool(d.pool_ids)}
+	if d.kind == "duel": return {"kind": "duel", "pool_ids": _pool(d)}
 	if d.kind != "desk": return d
 	var id: String = file.doc.scenes[int(d.scene)].id
 	return {"kind": d.instead} if file.been.has(id) else {"kind": "desk", "scene_id": id}
 
 
-## 这一局交过手的不再来，除非没有别人了
-func _pool(ids: Array) -> Array:
-	var fresh := ids.filter(func(id): return not met.has(id))
-	return ids if fresh.is_empty() else fresh
+## 这一局交过手的不再来，首领也不会先出来。都打过了，就从备着的里面挑；再没有别人，才许重样
+func _pool(d: Dictionary) -> Array:
+	for ids in [d.pool_ids, d.get("spare_ids", [])]:
+		var fresh: Array = ids.filter(func(id): return not met.has(id) and id != boss())
+		if not fresh.is_empty(): return fresh
+	return d.pool_ids.filter(func(id): return id != boss())
 
 
 ## 过门。返回 {"kind", "foe" / "scene"}。
@@ -98,6 +100,7 @@ func enter(side: int) -> Dictionary:
 	if d.kind == "desk":
 		out["scene"] = d.scene_id
 		file.been.append(d.scene_id)
+		if file.doc.get("split", false): file.hours[d.scene_id] = side
 	log.push("door", out)
 	return out
 
@@ -116,12 +119,12 @@ func boss() -> String:
 	return file.doc.boss.foe_id
 
 
-## 首领战：定印照案件表的写，这桩案子的真证先破掉几枚
+## 首领战：定印、倾覆线和施压，案件表里写了的照它的；这桩案子的真证先破掉几枚
 func start_duel(foe_id: String) -> Duel:
 	var foe: Dictionary = foes[foe_id]
 	var broken := 0
 	if foe_id == boss():
-		foe = foe.merged({"seals": file.doc.boss.get("seals", foe.seals)}, true)
+		foe = foe.merged(file.doc.boss, true)
 		broken = int(t.truth_seals) * file.truths.size()
 	met.append(foe_id)
 	duel = Duel.new(log, rng, t, cards, foe, deck, heart, spirit, broken, [], trigrams, signs, grown)

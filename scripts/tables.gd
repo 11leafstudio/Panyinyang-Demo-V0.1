@@ -1,9 +1,11 @@
 extends RefCounted
 ## 测试和画面共用：把 data/ 里的表读成字典。
 
-const FRONT := "res://data/case/changsheng.json"     ## 前案
+const FRONTS := ["changsheng", "tingyu"]             ## 前案：几桩旧案，开卷时挑一桩
+const FRONT := "res://data/case/changsheng.json"
+const SPLIT := "res://data/case/tingyu.json"
 const CASE := "res://data/case/yuansheng.json"       ## 后案：判官失魂案
-const CASES := [FRONT, CASE]
+const CASES := [FRONT, SPLIT, CASE]
 
 static func table(path: String) -> Dictionary:
 	return rows(doc(path).values()[0])

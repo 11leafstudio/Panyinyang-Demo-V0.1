@@ -226,6 +226,63 @@ def tube(points, r, m, parent=None, closed=False, kind="POLY", flat=1.0, res=4, 
     return put(bpy.data.objects.new("tube", c), m, parent, outline)
 
 
+def lathe(profile, m, parent=None, seg=72, bevel=0.012, outline=True):
+    """剖面绕着中轴转一圈：壶、香炉。profile 是一串（半径, 高度），从下往上"""
+    v, f = [], []
+    for r, z in profile: v += [(r * math.cos(2 * math.pi * i / seg), r * math.sin(2 * math.pi * i / seg), z) for i in range(seg)]
+    for j in range(len(profile) - 1):
+        for i in range(seg):
+            a, b = j * seg + i, j * seg + (i + 1) % seg
+            f.append((a, b, b + seg, a + seg))
+    if profile[0][0] > 0: f.append(tuple(range(seg - 1, -1, -1)))
+    if profile[-1][0] > 0: f.append(tuple((len(profile) - 1) * seg + i for i in range(seg)))
+    o = mesh("lathe", v, f, m, parent, outline)
+    if bevel:
+        b = o.modifiers.new("b", "BEVEL")
+        b.width, b.segments, b.limit_method, b.angle_limit = bevel, 2, "ANGLE", math.radians(35)
+    smooth(o)
+    return o
+
+
+def curve(points, n=24):
+    """过每个点的平滑曲线，取密一些"""
+    p = [Vector(q) for q in points]
+    p = [2 * p[0] - p[1]] + p + [2 * p[-1] - p[-2]]
+    out = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1:i + 3]
+        for k in range(n):
+            t = k / n
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out + [p[-2]]
+
+
+def frames(path):
+    """沿路径平移过去的一对法线，绳股和绳结都绕着它排"""
+    t = [(path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized() for i in range(len(path))]
+    u = t[0].orthogonal().normalized()
+    out = []
+    for k in t:
+        u = (u - k * u.dot(k)).normalized()
+        out.append((k, u, k.cross(u)))
+    return out
+
+
+def rope(path, r, m, pitch=0.34, strands=3, parent=None, outline=True):
+    """几股拧成的绳，股与股之间的暗线就是描边"""
+    fr, s, d = frames(path), 0.0, []
+    for i, p in enumerate(path):
+        if i: s += (p - path[i - 1]).length
+        d.append(s)
+    for k in range(strands):
+        q = []
+        for p, (t, u, w), s in zip(path, fr, d):
+            a = 2 * math.pi * (k / strands + s / pitch)
+            q.append(p + (u * math.cos(a) + w * math.sin(a)) * r * 0.54)
+        tube(q, r * 0.56, m, parent, outline=outline, res=3)
+    return d, fr
+
+
 def text(body, font, size, depth, m, loc, rot, parent=None):
     c = bpy.data.curves.new("text", "FONT")
     c.body = body

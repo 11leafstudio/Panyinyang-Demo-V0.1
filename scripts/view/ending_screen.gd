@@ -105,4 +105,4 @@ func _trail() -> String:
 	if file.over == "end_lost":
 		var m := Words.find("maxims", "maxim_calm")
 		return "要诀 · %s　%s" % [m.name, Words.plain(m.text)]
-	return "此案行迹：%s　　真证 %d / %d" % ["　".join(run.path.map(func(x): return "阳门" if x > 0 else "阴门")), file.truth_list(true).size(), file.truth_list(false).size()]
+	return "此案行迹：%s　　%s" % ["　".join(run.path.map(func(x): return "阳门" if x > 0 else "阴门")), Words.proofs(file)]

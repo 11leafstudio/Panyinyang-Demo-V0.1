@@ -4,6 +4,7 @@ const Tables := preload("res://scripts/tables.gd")
 const Duel := preload("res://core/duel.gd")
 const Rng := preload("res://core/seeded_rng.gd")
 const Log := preload("res://core/event_log.gd")
+const Advisor := preload("res://core/advisor.gd")
 
 
 func _duel(hand: Array, foe := {}, heart := 0, spirit := 3, signs := []):
@@ -335,6 +336,92 @@ func test_ledger_weighs_the_push() -> void:
 		var d = _duel(["ev_ledger", "ev_wire"], {"push": [n]})
 		_put(d, ["ev_ledger"])
 		expect_eq(d.preview().tilt, 0, "敌方压 %d，它就重 %d" % [n, n])
+
+
+# ---------- 听雨亭案的证物牌 ----------
+
+## 石敢当：余势之中一直立在槽里，每回合照旧算一爻、照旧压着；倾覆或归零才离开
+func test_stone_stands_until_the_scale_gives() -> void:
+	var d = _duel(["ev_stone", "redline", "redline", "redline", "abacus"], {"pol": -1, "push": [1, 2, 1]})
+	_put(d, ["ev_stone"])
+	expect_eq(d.forecast().start, -(-1 + 2 - 2 + 2), "落定之前就看得到：下回合开场，它还压着")
+	d.settle()
+	expect_eq([d.slots[0], d.preview().tilt], [{"id": "ev_stone", "turn": 0, "kept": 1}, 1], "没动手，它已经在压")
+	expect_true(not d.take_back(0), "留下的牌收不回")
+	expect_true(not d.discard.has("ev_stone") and not d.hand.has("ev_stone"))
+	expect_true(d.swap(0, 2), "可以对调")
+	d.hand = ["silvernet", "silvernet"]
+	for i in 2: expect_true(d.place(0, i))
+	expect_eq(d.preview().gua, "gua_gen", "照旧算一爻")
+	for i in 2: d.take_back(i)
+	d.hand = ["burnseal", "redline"]
+	for i in 2: expect_true(d.place(0, i))
+	expect_eq(d.preview().result, "overturn")
+	d.settle()
+	expect_eq(d.slots, [null, null, null], "倾覆之后离开")
+	expect_true(d.discard.has("ev_stone") or d.hand.has("ev_stone"))
+
+
+## 钟绳：心劫归零，每回落 2 格换 1 枚定印。这一回合倾覆添的也算在内，所以临界时不会失控
+func test_rope_trades_the_whole_heart() -> void:
+	for x in [[0, 0], [1, 0], [3, 1], [-5, 2]]:
+		var d = _duel(["ev_rope"], {"push": [0]}, x[0])
+		_put(d, ["ev_rope"])
+		var f: Dictionary = d.forecast()
+		expect_eq([f.heart, f.broken], [0, x[1]], "从 %d 开始" % x[0])
+	var d = _duel(["ev_rope", "burnseal", "burnseal"], {"pol": -1, "push": [0]}, 4)
+	_put(d, ["burnseal", "burnseal", "ev_rope"])
+	expect_eq(d.preview().gua, "gua_dui")
+	d.settle()
+	expect_eq([d.heart, d.form, d.seals], [0, 0, 9 - 3 - 1 - 2], "倾覆破 3，兑换走 2 格，剩下 4 格换 2 枚")
+	d = _duel(["ev_rope"], {"quirk": "smoke", "push": [2]}, 3)
+	_put(d, ["ev_rope"])
+	expect_eq([d.forecast().heart, d.forecast().broken], [0, 2], "熏心添的那一格也换掉")
+	d = _duel(["ev_rope", "pn_judge"], {"push": [0]}, 4)
+	_put(d, ["ev_rope", "pn_judge"])
+	expect_eq([d.forecast().heart, d.forecast().broken], [4, 0], "惊堂木压着，心劫不动，也就没得换")
+
+
+## 半截香：重量等于心劫的格数，阴阳两边都算
+func test_incense_weighs_the_heart() -> void:
+	for h in [0, 2, -5]:
+		var d = _duel(["ev_incense"], {"push": [0], "pol": -1, "limit": 9}, h)
+		_put(d, ["ev_incense"])
+		expect_eq([d.weight("ev_incense"), d.preview().tilt], [absi(h), absi(h)], "心劫 %d" % h)
+	var d = _duel(["ev_incense", "ev_chip"], {"push": [0], "limit": 9}, 4)
+	_put(d, ["ev_incense", "ev_chip"])
+	expect_eq(d.preview().chips.map(func(x): return 0 if x == null else x.w), [4, 4, 0], "芯片照抄它的重量")
+	d = _duel(["ev_incense"], {"limit": 20}, 6)
+	_put(d, ["ev_incense"])
+	expect_eq(d.preview().chips[0].w, 12, "入魔时心劫满格，再翻倍")
+
+
+## 漏壶：占住一格两回合，倾覆了也不走；滴尽之后，敌方空一回合
+func test_clock_runs_two_turns() -> void:
+	var d = _duel(["ev_clock", "abacus", "jadewall"], {"push": [1, 2, 3, 2]})
+	_put(d, ["ev_clock", "abacus", "jadewall"])
+	expect_eq(d.preview().result, "overturn")
+	d.settle()
+	expect_eq([d.slots[0].id, d.slots[1], d.push], ["ev_clock", null, 2], "第二回合还在滴，敌方照常施压")
+	expect_eq(d.preview().tilt, 2 - 1, "在槽里照旧算一张阴 1")
+	d.settle()
+	expect_eq([d.slots[0], d.push], [null, 0], "第三回合：滴尽，敌方不施压")
+	d.settle()
+	expect_eq(d.push, 2, "只空这一回合")
+
+
+## 给建议时不去动留在槽里的牌；乱码也只封空着的槽
+func test_kept_cards_hold_their_slot() -> void:
+	for s in range(1, 13):
+		var d = Duel.new(Log.new(), Rng.new(s), Tables.tuning(), Tables.table("res://data/cards/cards.json"), {"id": "t", "pol": -1, "seals": 9, "limit": 9, "push": [1], "quirk": "jam"}, ["ev_stone", "redline", "silvernet", "redline", "silvernet"], 0, 3)
+		var at: int = range(3).filter(func(i): return i != d.jammed)[0]
+		expect_true(d.place(d.hand.find("ev_stone"), at))
+		d.settle()
+		expect_true(d.jammed != at, "封住了立着石敢当的槽")
+		for p in Advisor.plans(d): expect_true(p.all(func(x): return x[1] != at), "建议把牌放进了占着的槽")
+		var was: Dictionary = d.slots[at].duplicate()
+		Advisor.best(d)
+		expect_eq(d.slots[at], was)
 
 
 # ---------- 判决牌 ----------

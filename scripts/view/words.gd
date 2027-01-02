@@ -50,6 +50,12 @@ static func past(run) -> String:
 	return "前案：%s入狱，%s" % [jailed, "另一人必涉此案" if not run.file.loose.is_empty() else "此案另有其人"]
 
 
+## 到手几条真证。听雨亭案一局只查得到其中两条，不写总数，免得以为漏了什么
+static func proofs(file) -> String:
+	var n: int = file.truth_list(true).size()
+	return "真证　%d 条" % n if file.doc.get("split", false) else "真证　%d / %d" % [n, file.truth_list(false).size()]
+
+
 ## 这段字在给定字号和宽度里占几行，说明框按它定高。
 static func rows(text: String, px: int, width: float) -> int:
 	var n := 0
