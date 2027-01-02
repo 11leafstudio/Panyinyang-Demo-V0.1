@@ -113,7 +113,9 @@ def plain(name, box):
 
 
 def pavilion():
-    """听雨亭那晚雨下了一整夜，判官的破绽就在「天上没有月亮」：原图里的月亮换成旁边的云，四周那圈光也收掉。收过的不再动"""
+    """听雨亭那晚雨下了一整夜，判官的破绽就在「天上没有月亮」：原图里的月亮换成旁边的云，四周那圈光也收掉。收过的不再动。
+    香炉亭用的也是这一幅，原先取自场景图版里的小格"""
+    atlas("loc_pavilion", "03_Stages_and_Scenes/stage_pavilion.webp", 0, 0, W, H)
     a, r = arr(load("stage_pavilion")), 47
     x, y = np.meshgrid(np.arange(W), np.arange(H))
     d = np.hypot(x - 473, y - 172)[..., None]
