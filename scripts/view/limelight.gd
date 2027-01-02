@@ -261,8 +261,3 @@ func spark(name: String) -> Sprite2D:
 	s.material = Pal.add_material()
 	stage.add_child(s)
 	return s
-
-
-## 第 i 粒的第 k 个零到一之间的数，每次问都一样
-static func dice(i: int, k: float) -> float:
-	return fposmod(sin(i * 12.9898 + k * 78.233) * 43758.5453, 1.0)

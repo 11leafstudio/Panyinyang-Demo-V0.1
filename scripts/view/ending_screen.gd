@@ -60,8 +60,8 @@ func _sign(title: Label, tail: Dictionary, y: float, tall: float, delay: float) 
 	await pen.pressed
 	pen.queue_free()
 	var at := Vector2(WIDE - 496, tall - 252)
-	await _write(file.doc.case.sign, at, 88, 0.3)
-	await _write(file.doc.case.title, at + Vector2(150, 108), 64, 0.3)
+	await _write(file.doc.case.sign, at + Vector2(0, 66), 88, 1.5)
+	await _write(file.doc.case.title, at + Vector2(150, 156), 64, 0.7)
 	await wait(0.35)
 	_seal(true, at + Vector2(296, 44))               # 印压住名字的末一笔，日期留在外面
 	_part(tail, y, 0.5)
@@ -72,22 +72,20 @@ func _sign(title: Label, tail: Dictionary, y: float, tall: float, delay: float) 
 		title.add_theme_color_override("font_color", Pal.YANG_TEXT))
 	tw.tween_property(title, "modulate:a", 1.0, 0.6)
 	await wait(1.4)
-	Pal.button(stage, "回到封面", Rect2(LEFT + WIDE / 2 - 150, 984, 300, 64), func(): done.emit("title"))
+	Pal.button(stage, "回到封面", Rect2(LEFT + WIDE / 2 - 150, 984, 300, 64), func():
+		await main.film("signed")
+		done.emit("title"))
 
 
-## 手写：一个字一个字自上而下落笔
+## 手写：照笔顺一笔一笔落到纸上。at 是左边，和字的正中有多高
 func _write(text: String, at: Vector2, px: int, time: float) -> void:
-	for i in text.length():
-		var clip := Control.new()
-		clip.clip_contents = true
-		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		clip.position = at + Vector2(i * px * 0.94, 0)
-		clip.size = Vector2(px * 1.15, 0)
-		sheet.add_child(clip)
-		Pal.label(clip, text[i], Vector2.ZERO, px, Pal.DISPLAY, Pal.PAPER_INK)
-		var tw := create_tween()
-		tw.tween_property(clip, "size:y", px * 1.5, time)
-		await tw.finished
+	var w := BrushWord.make(text, px, Pal.PAPER_INK)
+	w.position = at
+	sheet.add_child(w)
+	var tw := create_tween()
+	tw.tween_method(w.write.bind(0.12), 0.0, 1.0, time)
+	await tw.finished
+	w.write(1.0)
 
 
 ## 一段：题头用行书，正文用宋体。返回下一段的起点

@@ -81,7 +81,7 @@
 
 **终卷·自审**　四桩案子的两名真凶俱已归案，开卷页右上角的终卷方可翻开。六个位置上坐着的都是你自己，你失控过的回合就是证物。最后的对手站在你心劫偏向的一侧，心劫偏几格便多压几点。打完，由你亲手署名。
 
-封面的**动作台**可单独查看每个角色的动作；其中的「试牌」，可以挑任意一张牌单独上手，它每回合必在手里，心劫也能直接拨动；「演出」把首领登场、首领落败、失控化形和各处现场的空镜单独放一遍，不必打到那里才看得见。右上角的「全部开启」，让终卷和每一更在开卷时都可以选，只在这次打开时有效。
+封面的**动作台**可单独查看每个角色的动作；其中的「试牌」，可以挑任意一张牌单独上手，它每回合必在手里，心劫也能直接拨动；「演出」把首领登场、首领落败、失控化形、定案落笔和各处现场的空镜单独放一遍，不必打到那里才看得见。右上角的「全部开启」，让终卷和每一更在开卷时都可以选，只在这次打开时有效。
 
 ## 改哪里
 
@@ -98,7 +98,8 @@
 | 序章、旧卷、首次提示、词条、要诀 | `data/guide/`（数字会自动从上面那张数值表里取） |
 | 颜色和字体 | `scripts/view/pal.gd` |
 | 动作 | `scripts/view/actor.gd` |
-| 演出：空镜、首领登场、失控化形、首领落败 | `scripts/view/arrival.gd`、`entrance.gd`、`turning.gd`、`downfall.gd`，共用的光和镜头在 `limelight.gd`。每一刻的样子照第几秒算，改一个数就能看出差别 |
+| 演出：空镜、首领登场、失控化形、首领落败、定案落笔 | `scripts/view/arrival.gd`、`entrance.gd`、`turning.gd`、`downfall.gd`、`signing.gd`，共用的光和镜头在 `limelight.gd`。每一刻的样子照第几秒算，改一个数就能看出差别 |
+| 短片：有哪些，什么时候放 | `data/film/films.json`。片子到了，用 `tools/films.py` 转好格式，没到的不会出现 |
 | 规则本身 | `core/duel.gd`（对决）、`core/case_run.gd`（一局的流程，两案怎么接）、`core/case_file.gd`（一桩案子的卷宗）、`core/truth.gd`（怎么抽真凶）、`core/advisor.gd`（出牌建议） |
 
 设计说明和拍板的结果在 [docs/玩法核心与机制建议.md](docs/玩法核心与机制建议.md)。下一步的人物、场景与过场动画，见 [扩充方案](docs/扩充方案/判阴阳-扩充方案.md)。代理开工前先读 [AGENTS.md](AGENTS.md)。
@@ -109,8 +110,8 @@
 
 ## 美术怎么来的
 
-`assets/` 由 24 张原创设定图版切出，脚本在 `tools/art/`。图版里没有的（三桩旧案的十件证物、六张判决牌、墨蛉群、无面戏傀、当铺内景、听雨亭、桥头戏台、雨巷、竹桥、卷库、六处现场和教学旧卷的渡口、终卷的镜中长街、各人的半身像）由 `tools/art/props/` 里的脚本建模、上墨、压纹，照图版的笔触和配色做出来。首领登场时镜头推到脸上用的大图（`near_` 开头）由 `closeup.py` 从原立绘放大，观星祠里坐着的判官由 `judge.py` 从那幅画里抠出。`assets/atlas/` 里每个小件是一个 AtlasTexture，可以直接拖进场景。主标题字形由 `tools/art/logo.py` 生成。界面用的笔触、圆圈、方印和宣纸在 `assets/07_Ink_Kit/`，由 `tools/art/ink.py` 一笔笔画出来，不取自任何图片。
+`assets/` 由 24 张原创设定图版切出，脚本在 `tools/art/`。图版里没有的（三桩旧案的十件证物、六张判决牌、墨蛉群、无面戏傀、当铺内景、听雨亭、桥头戏台、雨巷、竹桥、卷库、六处现场和教学旧卷的渡口、终卷的镜中长街、各人的半身像）由 `tools/art/props/` 里的脚本建模、上墨、压纹，照图版的笔触和配色做出来。首领登场时镜头推到脸上用的大图（`near_` 开头）由 `closeup.py` 从原立绘放大，观星祠里坐着的判官由 `judge.py` 从那幅画里抠出，定案用的毛笔由 `brush.py` 建模。逐笔写出的名字由 `tools/art/strokes.py` 算好，添了人要重跑一遍。`assets/atlas/` 里每个小件是一个 AtlasTexture，可以直接拖进场景。主标题字形由 `tools/art/logo.py` 生成。界面用的笔触、圆圈、方印和宣纸在 `assets/07_Ink_Kit/`，由 `tools/art/ink.py` 一笔笔画出来，不取自任何图片。
 
 ## 字体授权
 
-思源宋体、朱雀仿宋、钟齐志莽行书、Chakra Petch、JetBrains Mono，都是 SIL OFL 1.1，授权书在 `assets/fonts/`。中文字体只留了常用字，按授权要求改了名字（YY Serif、YY Fang、YY Brush）。遇到缺字，用 `tools/art/fonts.py` 重新裁。
+思源宋体、朱雀仿宋、钟齐志莽行书、Chakra Petch、JetBrains Mono，都是 SIL OFL 1.1，授权书在 `assets/fonts/`。中文字体只留了常用字，按授权要求改了名字（YY Serif、YY Fang、YY Brush）。遇到缺字，用 `tools/art/fonts.py` 重新裁。定案落笔的笔顺参照 [Make Me a Hanzi](https://github.com/skishore/makemeahanzi)（Arphic Public License），只用来排先后，仓库里不带原数据。

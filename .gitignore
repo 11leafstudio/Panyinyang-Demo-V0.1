@@ -7,3 +7,5 @@
 __pycache__/
 .DS_Store
 Thumbs.db
+# 短片不进源码，打包时才放进来
+/films/

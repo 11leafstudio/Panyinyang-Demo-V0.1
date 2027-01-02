@@ -28,6 +28,12 @@ func build() -> void:
 		tabs[id] = Pal.button(stage, docs[id].case.name, Rect2(x, 36, wide, 60), open.bind(id), 24)
 		x += wide + 24.0
 	Pal.button(stage, "返回封面", Rect2(790, 986, 340, 64), func(): done.emit(null))
+	# 不归哪一桩案子的短片，看过以后在这里重看
+	var at_x := 1180.0
+	for f in Film.all():
+		if docs.has(f.get("case_id", "")) or not main.seen.has(f.id): continue
+		Pal.button(stage, f.name, Rect2(at_x, 986, 200, 64), main.show_film.bind(f, true, true))
+		at_x += 220
 	var had: Array = docs.keys().filter(func(id): return not _got(id).is_empty())
 	open(had[-1] if not had.is_empty() else docs.keys()[0])
 
@@ -56,6 +62,8 @@ func open(id: String) -> void:
 	Hairline.rule(body, Vector2(226, 771), 720)
 	for i in 3: _cell(doc.specials[i].id, doc.specials[i].name, Rect2(92 + i * 302, 808, 262, 58))
 	Pal.label(body, "已录 %d / %d 段。未录的段落，开卷时更容易抽到。" % [_got(id).size(), Record.shelf(doc).size()], Vector2(84, 900), 26, Pal.UI, Pal.DIM)
+	var f := Film.at("open", id)
+	if not f.is_empty() and main.seen.has(f.id): Pal.button(body, "重看开场", Rect2(84, 986, 262, 64), main.show_film.bind(f, true, true))
 	show_page(_got(id)[0] if not _got(id).is_empty() else "")
 
 

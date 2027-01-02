@@ -171,6 +171,10 @@ func seal() -> void:
 	if coach:
 		coach.refresh()
 		coach.guide.rest()
+	if not pick[1].is_empty() or not pick[-1].is_empty():
+		var e := Signing.of({1: _written(1), -1: _written(-1)})
+		add_child(e)
+		await e.play()
 	var all: Array = pick[1] + pick[-1].filter(func(who): return not pick[1].has(who))
 	if file.same() and not all.is_empty(): all += file.culprits(1).filter(func(who): return not all.has(who))      # 六个位置都是一个人
 	for i in all.size():
@@ -180,6 +184,13 @@ func seal() -> void:
 		else: await _slam(all[i])
 	await wait(0.9)
 	done.emit(run.accuse(pick[1], pick[-1]))
+
+
+## 落到纸上的名字：只有一个人写全名，几个人写简称；终卷写的是自己
+func _written(pol: int) -> Array:
+	var who: Array = pick[pol]
+	if file.same() and not who.is_empty(): return [file.doc.case.sign]
+	return who.map(func(id): return run.people[id].name if who.size() == 1 else run.people[id].short)
 
 
 func _slam(who: String) -> void:

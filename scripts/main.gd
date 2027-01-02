@@ -68,6 +68,25 @@ func show_screen(s: Screen, props := {}):
 	return await s.done
 
 
+## 这时候有短片就放。头一回从头放，再遇到只放末几秒
+func film(when: String) -> void:
+	var f := Film.at(when, run.file.doc.case.id)
+	if f.is_empty(): return
+	var whole := not seen.has(f.id)
+	if whole: learn(f.id)
+	await show_film(f, whole)
+
+
+## 放一支短片，放完停在一片墨里，等下一页揭开；stay 是回到原来那一页
+func show_film(f: Dictionary, whole := true, stay := false) -> void:
+	var e := Film.make(f, whole)
+	$Front.add_child(e)
+	await e.play()
+	veil.material.set_shader_parameter("fill", 1.0)
+	e.queue_free()
+	if stay: _veil(0.0, 0.34)
+
+
 ## 换页：一片墨洇过来，再散开
 func _veil(to: float, time: float) -> Tween:
 	var tw := create_tween()
@@ -146,8 +165,11 @@ func _lab() -> void:
 
 
 func _reel(kind: String, of: String) -> void:
-	if kind == "place":
-		await show_screen(ReelScreen.new(), {"place": of})
+	if kind == "film":
+		await show_film(Film.all().filter(func(f): return f.id == of)[0])
+		return
+	if kind in ["place", "sign"]:
+		await show_screen(ReelScreen.new(), {kind: of})
 		return
 	var r = Tables.new_run(1, [], CASE % of)
 	await show_screen(DuelScreen.new(), {"run": r, "foe_id": r.boss(), "reel": kind})
@@ -215,6 +237,7 @@ func _duel(foe: String) -> bool:
 
 ## 办一桩案子：过门、会首领、定案。倒在半路，返回 false
 func _case() -> bool:
+	await film("open")
 	await show_screen(IntroScreen.new(), {"run": run})
 	while run.over == "" and not run.doors().is_empty():
 		set_heart(run.heart)
@@ -232,6 +255,7 @@ func _case() -> bool:
 			_: await show_screen(PickScreen.new(), {"run": run, "kind": to.kind, "side": side})
 	if run.over != "" or not await _duel(run.boss()): return false
 	await show_screen(VerdictScreen.new(), {"run": run})
+	if run.file.solved(1) and run.file.solved(-1) and not run.file.same(): await film("closed")
 	return true
 
 

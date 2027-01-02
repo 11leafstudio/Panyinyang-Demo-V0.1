@@ -168,7 +168,7 @@ func _on_screen(s) -> void:
 			if reels == 0: s.done.emit("lab")
 			else: _end()
 		elif s is LabScreen: s.done.emit("reel" if reels == 0 else "title")
-		elif s is ReelScreen and s.place == "":
+		elif s is ReelScreen and s.place + s.sign == "":
 			var all: Array = []
 			for row in ReelScreen.list(): all.append_array(row[1].map(func(x): return x[0]))
 			reels += 1

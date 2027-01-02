@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""后加的美术件：证物、判决牌的人物特写、夜访的半身像、主角的半身像、墨蛉群、当铺和听雨亭的背景、桥头戏台、终卷的镜中长街。全部出自原有图版或本目录的底稿，画风才对得上。
+"""后加的美术件：证物、毛笔、判决牌的人物特写、夜访的半身像、主角的半身像、墨蛉群、当铺和听雨亭的背景、桥头戏台、终卷的镜中长街。全部出自原有图版或本目录的底稿，画风才对得上。
 
 用法：make.py <能 import bpy 的 python> <放大模型目录> <行书字体> <思源宋体> <临时目录> [只做这几样…]
 放大模型用 Real-ESRGAN 发布的 realesrgan-x4plus-anime（ncnn 版），不进仓库。
@@ -282,7 +282,25 @@ def puppet():
     im.crop(im.point(lambda x: 255 if x > 14 else 0).getbbox()).save(who / "puppet.webp", quality=88, method=6)
 
 
+def brush():
+    """定案落笔的那支笔。笔尖朝下，正好在图的底边当中"""
+    raw = TMP / "brush.png"
+    if not raw.exists(): subprocess.run([BPY, HERE / "brush.py", raw, TMP, ZM, "64", "2048"], check=True, stdout=subprocess.DEVNULL)
+    im = Image.open(raw).convert("RGBA")
+    im = im.crop(im.getbbox())
+    k = 620 / im.height
+    small = ImageOps.expand(im.resize((round(im.width * k), 620), Image.LANCZOS), 12, (0, 0, 0, 0))
+    flat = Image.new("RGBA", small.size, (38, 42, 50, 255))
+    flat.alpha_composite(small)
+    up = upscale(flat).convert("RGBA")
+    a = Image.new("L", up.size, 0)
+    a.paste(im.resize(((small.width - 24) * 4, (small.height - 24) * 4), Image.LANCZOS).getchannel("A"), (48, 48))
+    up.putalpha(a)
+    up = up.crop(up.getbbox())
+    up.resize((round(up.width * 1080 / up.height), 1080), Image.LANCZOS).save(ART / "07_Ink_Kit/brush.webp", quality=88, method=6)
+
+
 if __name__ == "__main__":
     TMP.mkdir(parents=True, exist_ok=True)
-    for job in [props, persons, visitors, selves, mirror, swarm, places, theatre, puppet]:
+    for job in [props, persons, visitors, selves, mirror, swarm, places, theatre, puppet, brush]:
         if len(sys.argv) < 7 or job.__name__ in sys.argv[6:]: job()
