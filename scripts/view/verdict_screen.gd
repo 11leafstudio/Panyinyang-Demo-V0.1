@@ -19,7 +19,7 @@ var _gone := false
 func build() -> void:
 	table("定案")
 	var shut: bool = file == run.past
-	Pal.label(stage, file.doc.case.name if shut else "写下名字：谁动的手，谁布的局", Vector2(310, 26), 38, Pal.HEAD)
+	Pal.label(stage, file.doc.case.name if shut else says("write"), Vector2(310, 26), 38, Pal.HEAD)
 	facts()
 	history(Vector2(960, 40), 1394)
 	persons()
@@ -39,7 +39,7 @@ func build() -> void:
 		coach = CaseLesson.new(steps, self)
 		await coach.run()
 		return
-	Pal.button(stage, "痕迹谱", Rect2(1556, 24, 150, 56), open_rules.bind("marks"))
+	if not file.same(): Pal.button(stage, "痕迹谱", Rect2(1556, 24, 150, 56), open_rules.bind("marks"))
 	Pal.button(stage, "规则", Rect2(1738, 24, 130, 56), open_rules)
 	await teach("tip_names")
 	if _many(1): await teach("tip_four")
@@ -143,6 +143,9 @@ func _tell() -> void:
 	elif n > 1 and n != 4: text = "阳凶一栏写了 %d 人。动手的或是一人，或是四人，这一栏还没有写对。" % n
 	elif empty.size() == 1: text = ("[k]%s[/k]一栏尚空。此时盖印，漏掉的人会在后案现身。" if front else "[k]%s[/k]一栏尚空。此时盖印，案子就此了结，漏掉的人不再追查。") % ROLE[empty[0]]
 	elif n == 4: text = "两栏俱已写定。法不责众：盖印之后，布局的人入狱，其余的具结放还。"
+	if file.same():
+		text = ["两栏写的都是你。盖印之后，终卷了结。", "还有一栏空着。", "两栏都空着。你知道该写谁。"][empty.size()]
+		if not (_any(1) and _any(-1)): text = "还缺一条真证，名字写不全。两栏空着盖印，终卷搁下，真证留到下一回。"
 	state.text = Words.fill(text)
 
 
@@ -162,12 +165,14 @@ func off(goal: String) -> bool:
 func seal() -> void:
 	if _gone: return
 	if coach and not coach.allows("accused"): return
+	if file.same() and pick[1].is_empty() != pick[-1].is_empty(): return note("还有一栏空着。你知道该写谁。" if _any(1) and _any(-1) else "还缺一条真证，这一栏只能先空着。")
 	_gone = true
 	stamp.visible = false
 	if coach:
 		coach.refresh()
 		coach.guide.rest()
 	var all: Array = pick[1] + pick[-1].filter(func(who): return not pick[1].has(who))
+	if file.same() and not all.is_empty(): all += file.culprits(1).filter(func(who): return not all.has(who))      # 六个位置都是一个人
 	for i in all.size():
 		if all.size() > 2 and i < all.size() - 1:      # 几方印接连落下，不等前一方散尽
 			_slam(all[i])

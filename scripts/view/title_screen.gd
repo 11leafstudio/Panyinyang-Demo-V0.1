@@ -22,5 +22,6 @@ func build() -> void:
 		Pal.button(stage, all[i][0], Rect2(x, 760 + i / 2 * 78, 250, 58), func(): done.emit(all[i][1]), 28)
 	var state: Array = []
 	if main.closed > 0: state.append("已结 %d 案" % main.closed)
-	if not main.open.is_empty(): state.append(("后案未结" if not main.open.book.is_empty() else "前案未结") + ("，已录真证 %d 条" % main.open.known.size() if not main.open.known.is_empty() else ""))
+	if main.solved.has(main.Tables.LAST): state.append("终卷已署名，落款今日")
+	if not main.open.is_empty(): state.append("终卷未结" if main.open.case == main.Tables.LAST else ("后案未结" if not main.open.book.is_empty() else "前案未结") + ("，已录真证 %d 条" % main.open.known.size() if not main.open.known.is_empty() else ""))
 	Pal.label(stage, "　".join(state), Vector2(1290, 984), 22, Pal.UI, Pal.YIN, 540, HORIZONTAL_ALIGNMENT_CENTER)

@@ -36,6 +36,7 @@ func _foot() -> String:
 	var known: int = run.file.known.size()
 	var had := "卷中已有真证 %d 条。" % known if known > 0 else ""
 	if run.past: return Words.past(run) + "。" + had
+	if run.file.same(): return "终卷只有一处现场、一场对决。六名嫌疑人留下的牌，都已收入牌组。" + had
 	if known > 0: return "此案尚未了结，真凶未变；" + had
 	if run.has_next(): return "一局连审两桩案子。判中的人入狱，漏掉的人必在后案现身；真凶也可能是同一人。"
 	return "真凶每案不同，也可能是同一人。历经五道门，击败无常机傀，再凭真证定案。"

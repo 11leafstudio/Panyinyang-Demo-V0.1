@@ -118,7 +118,7 @@ func _pair() -> void:
 		Pal.rich(body, c.text.replace("\n", ""), at + Vector2(144, 42), 23, 300)
 
 
-## 夜行：左边是夜访，右边是五更。眼下这一卷用着的几更写得亮，没用的写得淡
+## 夜行：左边是夜访和终卷，右边是五更。眼下这一卷用着的几更写得亮，没用的写得淡
 func _night() -> void:
 	Pal.label(body, "夜访", Vector2(160, 156), 64, Pal.DISPLAY)
 	Hairline.rule(body, Vector2(310, 202), 480)
@@ -127,6 +127,9 @@ func _night() -> void:
 		var t := Words.find("terms", id)
 		Pal.label(body, t.name, Vector2(162, y), 30, Pal.HEAD)
 		y += 78.0 + Pal.rich(body, t.text, Vector2(162, y + 46), 24, 620).get_content_height()
+	Pal.label(body, "终卷", Vector2(160, 686), 64, Pal.DISPLAY)
+	Hairline.rule(body, Vector2(310, 732), 480)
+	Pal.rich(body, Words.find("terms", "term_last").text, Vector2(162, 796), 24, 620)
 	Pal.label(body, "五更", Vector2(900, 156), 64, Pal.DISPLAY)
 	Hairline.rule(body, Vector2(1050, 202), 710)
 	Pal.rich(body, Words.find("terms", "term_watch").text, Vector2(902, 262), 24, 850)

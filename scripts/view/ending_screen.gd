@@ -2,6 +2,7 @@ class_name EndingScreen
 extends Screen
 ## 判录：结案之后写成的一页，讲这桩案子从头到尾是怎么回事。文字由 scripts/record.gd 拼好。
 ## 漏掉的真凶，整段用墨盖着，不给线索。他若在后案落网，前案这一页再翻出来，墨渍褪开，补全那一段。
+## 终卷写的是玩家自己：全文写完，亲手署了名，落款才是今日。
 
 const Record := preload("res://scripts/record.gd")
 const LEFT := 400.0                ## 纸的左边和宽，高跟着字数走
@@ -11,13 +12,15 @@ const TEXT := 1090.0
 var run
 var file                           ## 写的是哪桩案子。不写就是刚办完的这一桩
 var sheet := Control.new()
+var pen: InkButton                 ## 终卷的「署名」
 
 
 func build() -> void:
 	if file == null: file = run.file
-	backdrop(load("res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.93)
+	var own: bool = file.same() and file.closed()              # 终卷
+	backdrop(load("res://assets/03_Stages_and_Scenes/stage_mirror.webp" if own else "res://assets/04_Detective_and_Tabletop/scroll_map.webp"), 0.8 if own else 0.93)
 	var both: bool = file.solved(1) and file.solved(-1)
-	Pal.plaque(stage, Record.title(file), Vector2(215, 470), 124, Pal.FROST if not both else (Pal.YANG_TEXT if Record.special(file).is_empty() else Pal.YIN))
+	var title := Pal.plaque(stage, "自审" if own else Record.title(file), Vector2(215, 470), 124, Pal.FROST if not both or own else (Pal.YANG_TEXT if Record.special(file).is_empty() else Pal.YIN))
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(sheet)
 	Pal.label(sheet, "判录", Vector2(60, 22), 64, Pal.DISPLAY, Pal.PAPER_INK)
@@ -27,16 +30,19 @@ func build() -> void:
 	var n := 0
 	var parts: Array = Record.compose(file)
 	var fresh: int = main.file_away(parts)
+	var tail: Dictionary = parts.pop_back() if own else {}     # 终卷的余墨，署了名才写得出来
 	for p in parts:
 		y = _part(p, y, n * 0.28)
 		if p.head == "判词" and file.closed(): y = _names(y - 8.0, n * 0.28)
 		n += 1
-	var tall := maxf(y + 40.0, 420.0)
+	var tall := maxf(y + (98.0 if own else 40.0), 420.0)
 	sheet.position = Vector2(LEFT, 486.0 - tall / 2)
 	sheet.move_child(Pal.paper(sheet, Rect2(0, 0, WIDE, tall), 14.0), 0)
-	if main.opened and file == run.file:
-		var w: Dictionary = Words.Tables.watches()[main.watch - 1]
-		Pal.label(stage, "「%s·%s」已开启：%s开卷时可以选定。" % [w.name, w.word, w.text], Vector2(LEFT, 932), 26, Pal.HEAD, Pal.YANG_TEXT, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
+	if own:
+		await _sign(title, tail, y, tall, n * 0.28)
+		return
+	if not main.news.is_empty() and file == run.file:
+		for i in main.news.size(): Pal.label(stage, main.news[i], Vector2(LEFT, 932 - (main.news.size() - 1 - i) * 36), 26, Pal.HEAD, Pal.YANG_TEXT, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
 	else: Pal.label(stage, _trail(), Vector2(LEFT, 936), 22, Pal.UI, Pal.DIM, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
 	var list: Array = [["再开一卷" if file.closed() else "续查此案", "again"], ["回到封面", "title"]]
 	if file == run.past: list = [["再看后案", ""]]
@@ -44,7 +50,44 @@ func build() -> void:
 	for i in list.size(): Pal.button(stage, list[i][0], Rect2(LEFT + WIDE / 2 + (i - list.size() / 2.0) * 360.0 + 30, 984, 300, 64), func(): done.emit(list[i][1]))
 	if fresh > 0: _show(Pal.label(stage, "新录入案卷 %d 段" % fresh, Vector2(40, 850), 26, Pal.HEAD, Pal.YIN, 350, HORIZONTAL_ALIGNMENT_CENTER), n * 0.28)
 	await wait(n * 0.28 + 0.3)
-	if file.solved(1) or file.solved(-1) or file.hit(1): _seal(both, tall)
+	if file.solved(1) or file.solved(-1) or file.hit(1): _seal(both, Vector2(WIDE - 250, tall - 216))
+
+
+## 终卷的最后一笔：点「署名」，名字和日期依次写上去，盖印；余墨随后浮现，匾上的题目换成「今日」
+func _sign(title: Label, tail: Dictionary, y: float, tall: float, delay: float) -> void:
+	await wait(delay + 0.4)
+	pen = Pal.button(stage, "署名", Rect2(LEFT + WIDE / 2 - 150, 984, 300, 64), func(): pass, 32)
+	await pen.pressed
+	pen.queue_free()
+	var at := Vector2(WIDE - 496, tall - 252)
+	await _write(file.doc.case.sign, at, 88, 0.3)
+	await _write(file.doc.case.title, at + Vector2(150, 108), 64, 0.3)
+	await wait(0.35)
+	_seal(true, at + Vector2(296, 44))               # 印压住名字的末一笔，日期留在外面
+	_part(tail, y, 0.5)
+	var tw := create_tween()
+	tw.tween_property(title, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(func():
+		title.text = "\n".join(file.doc.case.title.split(""))
+		title.add_theme_color_override("font_color", Pal.YANG_TEXT))
+	tw.tween_property(title, "modulate:a", 1.0, 0.6)
+	await wait(1.4)
+	Pal.button(stage, "回到封面", Rect2(LEFT + WIDE / 2 - 150, 984, 300, 64), func(): done.emit("title"))
+
+
+## 手写：一个字一个字自上而下落笔
+func _write(text: String, at: Vector2, px: int, time: float) -> void:
+	for i in text.length():
+		var clip := Control.new()
+		clip.clip_contents = true
+		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.position = at + Vector2(i * px * 0.94, 0)
+		clip.size = Vector2(px * 1.15, 0)
+		sheet.add_child(clip)
+		Pal.label(clip, text[i], Vector2.ZERO, px, Pal.DISPLAY, Pal.PAPER_INK)
+		var tw := create_tween()
+		tw.tween_property(clip, "size:y", px * 1.5, time)
+		await tw.finished
 
 
 ## 一段：题头用行书，正文用宋体。返回下一段的起点
@@ -94,9 +137,9 @@ func _sweep(t: TextureRect, time: float, delay: float) -> void:
 
 
 ## 朱砂“定”印。只判中一名，印只盖上半边
-func _seal(both: bool, tall: float) -> void:
+func _seal(both: bool, at: Vector2) -> void:
 	var box := Control.new()
-	box.position = Vector2(WIDE - 250, tall - 216)
+	box.position = at
 	box.size = Vector2(176 if both else 88, 176)
 	box.clip_contents = not both
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE

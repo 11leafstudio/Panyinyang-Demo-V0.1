@@ -42,7 +42,7 @@ func build() -> void:
 	hint.z_index = 5
 	for k in [1, -1]:
 		var r := Rect2(90 if k > 0 else 560, 934, 400, 66)
-		brush_btn[k] = Pal.button(tools, ASK[k], r, _press.bind(k))
+		brush_btn[k] = Pal.button(tools, says("ask", k), r, _press.bind(k))
 		if p.answers.any(func(a): return a.pol == k): continue
 		brush_btn[k].visible = false
 		Pal.label(tools, "%s一问，%s" % [WORD[k], "证物已被赎走" if hour == 0 else "只在子时之前可查" if k > 0 else "子时之后才可查"], r.position + Vector2(0 if k > 0 else 90, 16), 24, Pal.SERIF, Color(Pal.DIM, 0.8), 400, HORIZONTAL_ALIGNMENT_CENTER)
@@ -61,7 +61,7 @@ func build() -> void:
 		if file.known.has(a.id):
 			_brush(a.pol)
 			for who in a.to_ids: link(a.from_id, who)
-	Pal.button(stage, "痕迹谱", Rect2(1374, 24, 150, 56), open_rules.bind("marks"))
+	if not file.same(): Pal.button(stage, "痕迹谱", Rect2(1374, 24, 150, 56), open_rules.bind("marks"))      # 终卷的两道痕迹不在谱上
 	Pal.button(stage, "规则", Rect2(1556, 24, 130, 56), open_rules)
 	Pal.button(stage, "指点", Rect2(1718, 24, 130, 56), advise)
 	Pal.button(tools, "离开", Rect2(1260, 938, 130, 58), func(): done.emit(null))
@@ -213,9 +213,10 @@ func submit() -> void:
 		await wait(0.35)
 		_line(_verdict(out[i]), y)
 		for n in links[pols[i]].nodes.values(): _settle_wire(n, out[i].ok)
-		if out[i].ok: main.learn_mark(out[i].answer.mark_id)
+		if out[i].ok and not file.same(): main.learn_mark(out[i].answer.mark_id)
 		y += 42
 	links = {}
+	if file.same(): _web(out)
 	speak()
 	tally()
 	var gain := _gain(out)
@@ -260,16 +261,30 @@ func _verdict(o: Dictionary) -> String:
 	var a: Dictionary = o.answer
 	var head := Words.tone(a.pol, "[k]%s[/k]" % WORD[a.pol]) + "　"
 	var which := "至少一人" if a.pol > 0 and file.doc.get("crowd", false) else "其中一人"
+	if o.ok and file.same(): return head + "真证：[k]%s[/k]。左右六个位置，人人都留得下它。" % run.marks[a.mark_id].name
 	if o.ok: return head + "真证：[k]%s[/k]。%s与%s，%s%s。" % [run.marks[a.mark_id].name, run.people[a.to_ids[0]].name, run.people[a.to_ids[1]].name, which, "动的手" if a.pol > 0 else "布的局"]
-	var why: String = "此物与%s无关" % ("死因" if a.pol > 0 else "作伪") if not o.item else "证物无误，%s" % ("人物有一人不符" if o.who == 1 else "两名人物均不符")
+	var why: String = "此物与%s无关" % says("off", a.pol) if not o.item else "证物无误，%s" % ("人物有一人不符" if o.who == 1 else "两名人物均不符")
 	return head + "%s，%s。" % [why, "心劫向%s加剧 %d" % [Words.tone(signi(o.move), Pal.side_name(signi(o.move))), absi(o.move)] if o.move != 0 else "心劫已临失控，不再加剧"]
 
 
 func _gain(out: Array) -> String:
 	var n: int = out.filter(func(o): return o.ok).size()
 	if n == 0: return ""
+	if file.same(): return "首领的定印减少 %d 枚。六个位置都有口供，没有一句是真的。" % (n * int(run.t.truth_seals))
 	var took: Array = out.filter(func(o): return o.took != "").map(func(o): return "「%s」" % run.cards[o.took].name)
 	return ("%s收入牌组，" % "".join(took) if not took.is_empty() else "") + "首领的定印减少 %d 枚。%s" % [n * int(run.t.truth_seals), "有一人闭口不答，旁人各有口供，真凶必定说谎。" if out.any(func(o): return o.ok and file.mute in o.answer.to_ids) else "两名人物各有口供，真凶必定说谎。"]
+
+
+## 终卷：六个位置上都是同一个人，连到谁身上都对。余下的线自己一条条接上
+func _web(out: Array) -> void:
+	var n := 0
+	for o in out:
+		if not o.ok: continue
+		for who in o.answer.to_ids:
+			var w := wire(o.answer.pol, o.answer.from_id, who)
+			w.modulate.a = 0.0
+			create_tween().tween_property(w, "modulate:a", 0.8, 0.3).set_delay(n * 0.12)
+			n += 1
 
 
 func _line(text: String, y: float) -> void:

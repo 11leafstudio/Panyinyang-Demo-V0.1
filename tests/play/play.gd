@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --path . -s tests/play/play.gd -- yin shots=/tmp/shots   顺便截图（要有画面）
 ## 参数：yang / yin / mix / both（两处现场都查，旁的门走阳门），seed=数字，step=从第几道门开始，dumb（乱打），shots=目录，
 ##       skip（序章开头就跳过），prologue（只打序章），miss（前案故意漏掉一名），wrong（前案写错名字），
-##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩），watch=5（挑第几更）
+##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩），watch=5（挑第几更），last（四桩案子都破了，直接翻开终卷）
 const Bot := preload("res://tests/bot.gd")
 const Rng := preload("res://core/seeded_rng.gd")
 const RunBot := preload("res://tests/runbot.gd")
@@ -32,6 +32,8 @@ var lessons := 0
 var cases := 0                       # 定过几次案，旧卷也算
 var tips := 0
 var visits := 0                      # 夜访过几次
+var last := false                    # 玩的是终卷
+var filed := false                   # 翻过案卷
 var drawing := 0                     # 有几张截图正等着画面
 
 
@@ -47,6 +49,9 @@ func _initialize() -> void:
 			"skip": skip = true
 			"prologue": only_prologue = true
 			"miss", "wrong": front = a
+			"last":
+				last = true
+				chosen = Tables.LAST
 		if a.begins_with("seed="): seed_value = int(a.substr(5))
 		if a.begins_with("step="): first = int(a.substr(5))
 		if a.begins_with("case="): chosen = a.substr(5)
@@ -65,7 +70,10 @@ func _initialize() -> void:
 	main.fixed_seed = seed_value
 	main.ready.connect(func():           # 不受本机存档影响
 		for k in main.SAVED: main.set(k, fresh[k])
-		main.watch = watch)
+		main.watch = watch
+		if last:
+			main.solved = Tables.cases().keys()
+			main.falls = [{"case": "changsheng", "foe": "cauldron", "turn": 6.0, "pol": 1.0}])
 	root.add_child(main)
 	_tap_guides()
 	create_timer(900.0 if shots == "" else 500.0).timeout.connect(func(): _end("超时，停在 " + str(seen)))
@@ -73,7 +81,7 @@ func _initialize() -> void:
 
 func _end(why := "") -> void:
 	if why == "" and not skip and lessons != 4: why = "序章只打完 %d 场" % lessons
-	if why == "" and ended != "end_lost" and cases != int(not skip) + 2 * int(not only_prologue): why = "定案只做了 %d 次" % cases
+	if why == "" and ended != "end_lost" and cases != int(not skip) + (1 if last else 2) * int(not only_prologue): why = "定案只做了 %d 次" % cases
 	if why == "" and cases > 2 and pasts == 0: why = "办后案时没有翻过前卷"
 	if why == "" and front == "miss" and ended in ["end_both", "end_alone"] and not late: why = "漏掉的人在后案归案，前案的判录却没有补全"
 	print("YY_PLAY_RESULT ending=%s front=%s screens=%d lessons=%d cases=%d tips=%d visits=%d late=%s %s" % [ended, former, seen.size(), lessons, cases, tips, visits, late, "ok" if why == "" else "FAIL " + why])
@@ -123,8 +131,16 @@ func _on_screen(s) -> void:
 	await _shot(tag, 1.6)
 	await _untaught()
 	if s is TitleScreen:
-		if ended != "" or (only_prologue and lessons > 0): _end()
+		if not main.read.is_empty() and not filed: s.done.emit("archive")
+		elif ended != "" or (only_prologue and lessons > 0): _end()
 		else: s.done.emit("prologue" if only_prologue else "start")
+	elif s is ArchiveScreen:
+		filed = true
+		for id in Tables.cases():
+			s.open(id)
+			for cell in main.read: if cell in main.Record.shelf(Tables.cases()[id]): s.show_page(cell)
+			await _shot("archive", 0.5)
+		s.done.emit(null)
 	elif s is ChooseScreen:
 		if watch > 0:
 			s.pick_night(watch + 1)
@@ -162,8 +178,9 @@ func _on_screen(s) -> void:
 		if s.run.past: former = s.run.past.over
 		if s.run.file.closed() != main.open.is_empty(): return _end("结案与否，和存下来的对不上")
 		if s.run.t.watch != watch: return _end("挑的是第 %d 更，打的是第 %d 更" % [watch, s.run.t.watch])
-		if main.watch != mini(5, watch + int(ended in ["end_both", "end_alone"])): return _end("%s 之后，开到了第 %d 更" % [ended, main.watch])
-		s.done.emit("title")
+		if main.watch != mini(5, watch + int(ended in ["end_both", "end_alone"] and not last)): return _end("%s 之后，开到了第 %d 更" % [ended, main.watch])
+		if last and s.run.file.closed(): await _sign(s)
+		else: s.done.emit("title")
 
 
 ## 走哪一扇门。查过的现场，门后已经换成别的去处，所以门后还是勘案的，就是没查过的
@@ -207,8 +224,9 @@ func _visit(s: VisitScreen) -> void:
 func _desk(s: DeskScreen) -> void:
 	s.submit()
 	if s.sealed: return _end("一条线都没连也能盖印")
-	if s.coach:
-		await _old_desk(s)
+	if s.coach or last:
+		if s.coach: await _old_desk(s)
+		else: await _last_desk(s)
 		return
 	s.advise()
 	await _shot("desk_hint", 0.4)
@@ -297,7 +315,58 @@ func _old_desk(s: DeskScreen) -> void:
 	await _wait(func(): return s.coach.step.is_empty() or not s.coach.step.has("goal"))
 
 
+# ---------- 终卷 ----------
+
+## 先把红线连到面具上，再重连。六个位置人人都是真凶，连到谁身上都对，也都要开口
+func _last_desk(s: DeskScreen) -> void:
+	s.advise()
+	await _shot("desk_hint", 0.4)
+	var six: Array = s.file.doc.cast_ids
+	for who in [six[1], six[3]]: s.link("z_mask", who)
+	if s.brush != -1: return _end("红线连齐，应当换到银线")
+	for who in [six[2], six[5]]: s.link("z_write", who)
+	s.submit()
+	await _wait(func(): return s.shown)
+	await _untaught()
+	if s.file.truths != ["mirror_yin"]: return _end("终卷的真证不对：" + str(s.file.truths))
+	s._retry()
+	for who in [six[0], six[4]]: s.link("z_walk", who)
+	s.submit()
+	await _wait(func(): return s.shown)
+	await _shot("desk_done", 1.2)
+	if s.file.truths.size() != 2 or s._talk.size() != 6: return _end("六个位置没有全部开口")
+	if not main.marks.is_empty(): return _end("终卷的痕迹录进了痕迹谱")
+	s.done.emit(null)
+
+
+## 空着一栏盖不了印；写哪两个位置，写上去的都是同一个名字
+func _last_verdict(s: VerdictScreen) -> void:
+	var six: Array = s.file.doc.cast_ids
+	s.choose(six[1])
+	s.seal()
+	if s._gone: return _end("终卷空着一栏也能盖印")
+	s.choose(six[5])
+	await _shot("verdict_enough", 0.4)
+	s.seal()
+	cases += 1
+	await _shot("stamp", 1.2)
+
+
+## 署了名，才回得到封面
+func _sign(s: EndingScreen) -> void:
+	if not main.solved.has(Tables.LAST): return _end("终卷了结，却没有记下来")
+	if not await _wait(func(): return s.pen != null): return _end("判录写完了，没有地方署名")
+	s.pen.pressed.emit()
+	var back := func(): return s.stage.get_children().filter(func(c): return c is InkButton and c.text == "回到封面")
+	if not await _wait(func(): return not back.call().is_empty()): return _end("署了名，回不到封面")
+	await _shot("signed", 0.5)
+	back.call()[0].pressed.emit()
+
+
 func _verdict(s: VerdictScreen) -> void:
+	if last and not s.coach:
+		await _last_verdict(s)
+		return
 	if s.coach:
 		for goal in ["yang", "yin"]:
 			await _wait(func(): return s.coach.step.get("goal", "") == goal)
@@ -379,7 +448,7 @@ var turns := 0
 
 func _duel(s: DuelScreen) -> void:
 	if turns == 0:
-		for t in ["tip_gua", "tip_tools", "tip_quirk", "tip_boss", "tip_heart", "tip_form"]:      # 名字写错了，这里当场报错
+		for t in ["tip_gua", "tip_tools", "tip_quirk", "tip_boss", "tip_self", "tip_heart", "tip_form"]:      # 名字写错了，这里当场报错
 			for x in Words.find("tips", t).steps: s.spots(x.focus)
 	var was: Dictionary = s.d.preview()
 	var best: Array = _plan(s.d)

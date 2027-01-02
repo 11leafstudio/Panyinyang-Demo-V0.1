@@ -72,7 +72,8 @@ func build() -> void:
 	shown_pol = d.pol
 	var f: Dictionary = d.foe
 	hero = _actor(FORM_ART[0], Vector2(300, 862), 590, 1, 1, 0)
-	foe = _actor(f.art, Vector2(1612, 862), f.height, -1, d.pol, f.lift)
+	foe = _actor(FORM_ART[d.pol] if f.quirk == "self" else f.art, Vector2(1612, 862), f.height, -1, d.pol, f.lift)
+	foe.sprite.flip_h = f.quirk == "self"            # 对面站着的是自己，照镜子一样转过来
 	_build_table()
 	_build_self()
 	_build_foe(f)
@@ -91,6 +92,7 @@ func build() -> void:
 	await foe.enter()
 	if coach: await banner(lesson.name, Pal.FROST, 0.5, "序章")
 	elif d.seals < int(f.seals): await _show_truths(int(f.seals) - d.seals)
+	if boss: await _speak(int(f.seals) + 1, int(f.seals))
 	await _play()
 
 
@@ -542,6 +544,7 @@ func _first_sights() -> void:
 	await teach("tip_tools")
 	if d.slots.any(func(x): return x != null): await teach("tip_stay")
 	if d.foe.quirk == "swap": await teach("tip_boss")
+	elif d.foe.quirk == "self": await teach("tip_self")
 	elif d.foe.quirk != "": await teach("tip_quirk")
 	if d.form != 0: await teach("tip_form")
 	elif absi(d.heart) >= 4: await teach("tip_heart")
@@ -587,10 +590,13 @@ func _play() -> void:
 				await wait(0.22)
 			"swap":
 				shown_pol = p.pol
-				foe.swap_side(p.pol)
 				_sync_status(d.spirit)
+				if foe.pol == p.pol: continue            # 一开场就站在那一侧
 				vfx("array", foe.position + Vector2(0, -400), 620, 0.0, Color(1.1, 1.1, 1.1), 0.7)
-				await wait(0.35)
+				if d.foe.quirk == "self": await foe.transform_to(load("res://assets/02_Characters_and_Enemies/%s.webp" % FORM_ART[p.pol]), p.pol)
+				else:
+					foe.swap_side(p.pol)
+					await wait(0.35)
 			"spirit":
 				_sync_status(p.left)
 				if p.has("back"): await _show_back(p.back)
@@ -655,8 +661,30 @@ func _show_break(p: Dictionary, side: int) -> void:
 		vfx("crescent", at, 560, -0.2)
 		vfx("slash", at, 560, 0.2)
 		foe.hit(0.8)
+	var was := shown_seals
 	_seals(p.left)
 	await wait(0.75)
+	if p.left > 0: await _speak(was, p.left)
+
+
+## 首领开口：定印从 was 降到 now，跨过了哪一句的界，就说哪一句。话写在案件表里
+func _speak(was: int, now: int) -> void:
+	if not lesson.is_empty() or trial != "" or foe_id != run.boss(): return
+	for x in run.file.doc.boss.get("lines", []):
+		if int(x.at) >= was or int(x.at) < now: continue
+		var box := Control.new()
+		box.z_index = 45
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stage.add_child(box)
+		var wide: float = x.text.length() * 38.0 + 130.0
+		Pal.slab(box, Rect2(960 - wide / 2, 582, wide, 78))
+		Pal.label(box, "「%s」" % x.text, Vector2(460, 592), 38, Pal.SERIF, Pal.FROST, 1000, HORIZONTAL_ALIGNMENT_CENTER)
+		var tw := create_tween()
+		tw.tween_property(box, "modulate:a", 1.0, 0.25).from(0.0)
+		tw.tween_interval(1.5)
+		tw.tween_property(box, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(box.queue_free)
+		await tw.finished
 
 
 ## 成卦那一下：卦名从卦槽里浮起来，不等它散就接着结算。半张戏单唤回来的那一卦，并排在左边
@@ -699,6 +727,7 @@ func _finish(win: bool) -> void:
 	if win:
 		banner("定印尽破", Pal.YANG, 0.6)
 		await foe.die()
+		await _speak(1, 0)
 	else:
 		main.set_heart(d.heart)
 		banner("失魂", Pal.side(signi(d.heart)), 0.8)
