@@ -23,10 +23,11 @@ var shown := false                 ## 结果已经摆出来了
 func build() -> void:
 	if file == null: file = run.file
 	var at: String = file.doc.scenes.filter(func(s): return s.id == scene_id)[0].place_id
+	var hour: int = file.hours.get(scene_id, 0)
+	alive = hour > 0
 	table("勘案", Place.art(at), Place.of(at).desk, Place.of(at).rain)
 	air = Place.of(at).air
 	p = file.desk(scene_id)
-	var hour: int = file.hours.get(scene_id, 0)
 	head = p.name + ("·" + HOUR[hour] if hour != 0 else "")
 	heading(head)
 	facts()

@@ -22,6 +22,7 @@ var boxes := {}                    ## id -> 可点的框，界面坐标
 var nodes := {}                    ## id -> 那一块画面
 var faces := {}                    ## 人物 -> 画像
 var dead := {}                     ## 替谁查的案：画像放在页眉左边。死者本来就坐在桌边的（失魂案的判官），印盖在他的画像上，见 _person
+var alive := false                 ## 眼前这一处，他还在世：听雨亭案子时之前的桥头
 var _known := Rect2()              ## 「已知」那一行在哪，指点时要圈它
 var _cols := {}                    ## 人物 -> 画像旁边那一栏字
 var _talk: Array = []              ## 已经摆出口供的人
@@ -36,7 +37,7 @@ func table(word: String, place: Texture2D = null, shade := 0.94, rain := false) 
 	Pal.label(stage, word, Vector2(84, 4), 104, Pal.DISPLAY)
 	dead = Victim.of(file.doc)
 	if file.doc.cast_ids.has(dead.get("id", "")): dead = {}
-	if not dead.is_empty(): Victim.put(stage, dead, Rect2(304, 10, 108, 108))
+	if not dead.is_empty(): Victim.put(stage, dead, Rect2(304, 10, 108, 108), alive)
 
 
 ## 页眉：标题一行。左边有死者的画像时，往右让一让
@@ -56,13 +57,13 @@ func says(key: String, pol := 0) -> String:
 ## 这桩案子已经坐实的事。真凶的口供一定和其中一条对不上
 func facts(y := 84.0) -> void:
 	var x := _from() + 2
-	if not dead.is_empty(): x = _fact("死者", dead.name, x, y) + 40
+	if not dead.is_empty(): x = _fact("此刻尚在" if alive else "死者", dead.name, x, y) + 40
 	_known = Rect2(x - 12, y - 8, _fact("已知", "　·　".join(file.doc.facts), x, y) - x + 24, 46)
 
 
 func _fact(head: String, text: String, x: float, y: float) -> float:
-	Pal.label(stage, head, Vector2(x, y), 24, Pal.UI, Pal.DIM)
-	return x + 72 + Pal.label(stage, text, Vector2(x + 72, y), 24, Pal.BOLD).get_minimum_size().x
+	x += Pal.label(stage, head, Vector2(x, y), 24, Pal.UI, Pal.DIM).get_minimum_size().x + 24
+	return x + Pal.label(stage, text, Vector2(x, y), 24, Pal.BOLD).get_minimum_size().x
 
 
 ## 后案的桌上，写着前案判得怎样；前案的卷宗也随时能翻
