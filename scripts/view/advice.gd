@@ -5,7 +5,7 @@ extends RefCounted
 static func text(d, b: Dictionary) -> String:
 	var f: Dictionary = b.f
 	var names := ""
-	for x in b.plan: names += "「%s」%s" % [d.cards[x[0]].name, "并点击翻转" if x[2] else ""]
+	for x in b.plan: names += "「%s」%s" % [d.cards[x[0]].name, "并点击翻转" if x[2] > 0 else ""]
 	var back := "先收回卦槽中的牌。" if _must_undo(d, b.plan) else ""
 	return "%s%s\n%s" % [back, _how(d, f, names), _why(d, f)]
 
@@ -38,5 +38,5 @@ static func _why(d, f: Dictionary) -> String:
 ## 槽里现有的牌如果和推荐的摆法对不上，得先收回来。
 static func _must_undo(d, plan: Array) -> bool:
 	for i in d.slots.size():
-		if d.slots[i] != null and not plan.any(func(x): return x[0] == d.slots[i].id and x[1] == i and x[2] == d.slots[i].flip): return true
+		if d.slots[i] != null and not plan.any(func(x): return x[0] == d.slots[i].id and x[1] == i and x[2] == d.slots[i].turn): return true
 	return false

@@ -14,5 +14,16 @@
 {"id":"ev_seal","name":"太极印","kind":"evidence","pol":0,"weight":0,"effect":"both","text":"同时视为阴牌与阳牌","hint":"补齐阴阳，便于成就太极。","art":"ev_seal","start":0},
 {"id":"ev_scroll","name":"残卷","kind":"evidence","pol":-1,"weight":1,"effect":"draw","text":"下回合多抽 2 张牌","hint":"为下回合储备更多选择。","art":"ev_scroll","start":0},
 {"id":"ev_compass","name":"断针罗盘","kind":"evidence","pol":0,"weight":0,"effect":"turn","text":"本回合敌方\n施压方向反转","hint":"借敌方之力，反推天平。","art":"ev_compass","start":0},
-{"id":"ev_poison","name":"朱砂毒瓶","kind":"evidence","pol":1,"weight":5,"effect":"toxin","text":"落定后，\n心劫向阳偏移 1","hint":"重量最高，代价是心劫偏阳。","art":"ev_poison","start":0}
+{"id":"ev_poison","name":"朱砂毒瓶","kind":"evidence","pol":1,"weight":5,"effect":"toxin","text":"落定后，\n心劫向阳偏移 1","hint":"重量最高，代价是心劫偏阳。","art":"ev_poison","start":0},
+{"id":"ev_chest","name":"木箱","kind":"evidence","pol":1,"weight":2,"effect":"keep","text":"未出的牌不弃置，\n留到下回合","hint":"留住手中的好牌，\n下回合照常抽牌。","art":"ev_chest","start":0},
+{"id":"ev_keys","name":"三把钥匙","kind":"evidence","pol":-1,"weight":1,"effect":"unlock","text":"本回合敌方\n特性失效","hint":"破伞、静息、定住无常，\n皆可用它。","art":"ev_keys","start":0},
+{"id":"ev_ticket","name":"当票","kind":"evidence","pol":1,"weight":4,"effect":"debt","text":"下回合敌方\n施压 +2","hint":"先取后偿，\n宜用于决胜一手。","art":"ev_ticket","start":0},
+{"id":"ev_ledger","name":"缺页账本","kind":"evidence","pol":-1,"weight":0,"effect":"mirror","text":"重量等同\n敌方本回合的施压","hint":"敌方压得越重，\n它便越重。","art":"ev_ledger","start":0},
+{"id":"pn_pawnbroker","name":"活当","kind":"person","pol":0,"weight":0,"effect":"pledge","text":"押下 1 点神识，本回合\n最重的牌重量翻倍。\n获胜即赎回","hint":"掌柜　与重牌同用，一击越线。","art":"pn_pawnbroker","start":0},
+{"id":"pn_coroner","name":"验尸针","kind":"person","pol":-1,"weight":1,"effect":"needle","text":"本回合倾覆线\n降低 2 点","hint":"仵作　两侧一并降低，\n当心失衡。","art":"pn_coroner","start":0},
+{"id":"pn_diviner","name":"铜钱卦","kind":"person","pol":-1,"weight":1,"effect":"void","text":"点选此后三回合之一，\n届时敌方不施压","hint":"算师　挑敌方压得\n最重的一回合。","art":"pn_diviner","start":0},
+{"id":"pn_songstress","name":"换面","kind":"person","pol":1,"weight":1,"effect":"reverse","text":"左侧紧邻的牌\n阴阳反转","hint":"歌姬　阴阳不合时，\n改一张牌的脸。","art":"pn_songstress","start":0},
+{"id":"pn_monk","name":"数珠","kind":"person","pol":1,"weight":1,"effect":"grow","text":"每打出一次，重量 +1，\n最高为 {grow_max}，\n本局保留","hint":"苦行僧　越早打出，越早长成。","art":"pn_monk","start":0},
+{"id":"pn_judge","name":"惊堂木","kind":"person","pol":1,"weight":2,"effect":"still","text":"此次落定，\n心劫不变","hint":"判官　心劫将满时，仍可倾覆。","art":"pn_judge","start":0},
+{"id":"wronged","name":"冤案","kind":"wrong","pol":0,"weight":0,"effect":"dead","text":"无法打出，\n占去一张手牌","hint":"可在当铺舍弃。","art":"seal_wronged","start":0}
 ]}

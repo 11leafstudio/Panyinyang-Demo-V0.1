@@ -2,6 +2,7 @@ class_name VerdictScreen
 extends BoardScreen
 ## 定案：真证和它们牵出的人摆在一张桌上，写下阳凶和阴凶两个名字，盖红印。
 ## 名字要有同色的真证经过才写得上去；拿不准的一栏可以空着。传了 steps 就是序章里的旧卷。
+## 办后案时翻看前案的卷宗，用的也是这一页，只是不能再改。
 
 const ROLE := {1: "阳凶", -1: "阴凶"}
 
@@ -16,11 +17,13 @@ var _gone := false
 
 func build() -> void:
 	table("定案")
-	Pal.label(stage, "写下两个名字：谁动的手，谁布的局", Vector2(310, 26), 38, Pal.HEAD)
+	var shut: bool = file == run.past
+	Pal.label(stage, file.doc.case.name if shut else "写下两个名字：谁动的手，谁布的局", Vector2(310, 26), 38, Pal.HEAD)
 	facts()
+	history(Vector2(960, 40), 1394)
 	persons()
 	stage.add_child(wires)
-	var all: Array = run.truth_list(false)
+	var all: Array = file.truth_list(false)
 	var gap := 758.0 / maxf(all.size(), 3.0)
 	for i in all.size(): _proof(all[i], Rect2(PAPER.position.x, TOP + i * gap, PAPER.size.x, minf(gap - 22.0, 168.0)))
 	for k in [1, -1]:
@@ -29,30 +32,31 @@ func build() -> void:
 		rings[k].material = Pal.shader("res://shaders/sweep.gdshader", {"noise": Pal.NOISE, "fill": 0.0})
 		rings[k].visible = false
 		rings[k].z_index = 2
-		slots[k] = Pal.button(stage, "", Rect2(90 if k > 0 else 560, 950, 400, 66), _brush.bind(k))
-	state = Pal.rich(stage, "", Vector2(90, 894), 25, 1300)
-	stamp = Pal.button(stage, "盖印定案", Rect2(1420, 950, 320, 66), seal)
 	speak()
 	tally()
+	if shut: return _past()
+	for k in [1, -1]: slots[k] = Pal.button(stage, "", Rect2(90 if k > 0 else 560, 950, 400, 66), _brush.bind(k))
+	state = Pal.rich(stage, "", Vector2(90, 894), 25, 1300)
+	stamp = Pal.button(stage, "盖印定案", Rect2(1420, 950, 320, 66), seal)
 	_brush(1 if _any(1) or not _any(-1) else -1)
 	if not steps.is_empty():
 		coach = CaseLesson.new(steps, self)
 		await coach.run()
 		return
-	Pal.button(stage, "痕迹谱", Rect2(1514, 40, 150, 56), open_rules.bind("marks"))
-	Pal.button(stage, "规则", Rect2(1696, 40, 130, 56), open_rules)
+	Pal.button(stage, "痕迹谱", Rect2(1556, 24, 150, 56), open_rules.bind("marks"))
+	Pal.button(stage, "规则", Rect2(1738, 24, 130, 56), open_rules)
 	await teach("tip_names")
 
 
 ## 一条真证：痕迹和它牵出的两个人。没查到的，只留一个空位
 func _proof(a: Dictionary, r: Rect2) -> void:
-	if not run.has_truth(a.id):
+	if not file.has_truth(a.id):
 		Hairline.corners(stage, r.grow(-6), 22.0, Color(Pal.DIM, 0.35))
-		Pal.label(stage, "尚缺一条%s真证" % WORD[a.pol], Vector2(r.position.x, r.get_center().y - 20), 24, Pal.SERIF, Color(Pal.DIM, 0.7), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		Pal.label(stage, "%s证物已被赎走" % WORD[a.pol] if file.gone.has(a.from_id) else "尚缺一条%s真证" % WORD[a.pol], Vector2(r.position.x, r.get_center().y - 20), 24, Pal.SERIF, Color(Pal.DIM, 0.7), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var e: Dictionary
-	for s in run.doc.scenes:
-		for x in run.desk(s.id).evidence: if x.id == a.from_id: e = x
+	for s in file.doc.scenes:
+		for x in file.desk(s.id).evidence: if x.id == a.from_id: e = x
 	paper(e, r, false)
 	for who in a.to_ids: wire(a.pol, a.from_id, who)
 
@@ -64,7 +68,7 @@ func _spots() -> Dictionary:
 
 
 func _any(pol: int) -> bool:
-	return run.truth_list(true).any(func(a): return a.pol == pol)
+	return file.truth_list(true).any(func(a): return a.pol == pol)
 
 
 func _brush(pol: int) -> void:
@@ -78,28 +82,45 @@ func _input_on(e: InputEvent, id: String) -> void:
 
 ## 手里是哪一栏，就写哪一栏。再点同一个人，把名字涂掉
 func choose(id: String) -> void:
-	if _gone: return
-	if not run.backed(brush, id): return note("没有%s真证经过%s，此栏不能写这个名字。" % [WORD[brush], run.people[id].name])
+	if _gone or file == run.past: return
+	if file.caught.has(id): return note("%s已在狱中，不会再涉此案。" % run.people[id].name)
+	if not file.backed(brush, id): return note("没有%s真证经过%s，此栏不能写这个名字。" % [WORD[brush], run.people[id].name])
 	pick[brush] = "" if pick[brush] == id else id
-	var ring: TextureRect = rings[brush]
-	ring.visible = pick[brush] != ""
-	if ring.visible:
-		ring.position = boxes[id].position + faces[id].position + Vector2(FACE, FACE) / 2 - ring.size / 2
-		create_tween().tween_method(Pal.uniform.bind(ring.material, "fill"), 0.0, 1.0, 0.28)
-		if pick[-brush] == "" and _any(-brush) and (not coach or met("yang")): brush = -brush
+	_circle(brush)
+	if pick[brush] != "" and pick[-brush] == "" and _any(-brush) and (not coach or met("yang")): brush = -brush
 	_tell()
 	if coach: coach.refresh()
 
 
-## 盖下去会怎样，写名字的时候就说清楚
+## 写下的名字，在画像上圈出来
+func _circle(pol: int) -> void:
+	var ring: TextureRect = rings[pol]
+	ring.visible = pick[pol] != ""
+	if not ring.visible: return
+	ring.position = boxes[pick[pol]].position + faces[pick[pol]].position + Vector2(FACE, FACE) / 2 - ring.size / 2
+	create_tween().tween_method(Pal.uniform.bind(ring.material, "fill"), 0.0, 1.0, 0.28)
+
+
+## 翻看前案：当时写了谁，判中没有
+func _past() -> void:
+	pick = {1: file.picks[0], -1: file.picks[1]}
+	for k in [1, -1]:
+		_circle(k)
+		var end: String = "未写" if pick[k] == "" else "%s，%s" % [run.people[pick[k]].name, "判中，已入狱" if file.named(k) else "判错"]
+		Pal.label(stage, "%s　%s" % [ROLE[k], end], Vector2(90 if k > 0 else 640, 962), 28, Pal.HEAD, Pal.side(k))
+	Pal.button(stage, "返回此案", Rect2(1420, 950, 320, 66), func(): done.emit(null))
+
+
+## 盖下去会怎样，写名字的时候就说清楚。前案写错写漏，都会在后案里讨回来
 func _tell() -> void:
 	for k in slots:
 		slots[k].text = "%s：%s" % [ROLE[k], run.people[pick[k]].name if pick[k] != "" else ("未写" if _any(k) else "无真证，只能空着")]
 		slots[k].mark(k == brush, TINT[k])
 	var empty: Array = [1, -1].filter(func(k): return pick[k] == "")
-	var text := "两栏俱已写定。盖印即结案，写错便是错案。"
-	if empty.size() == 2: text = "两栏俱空。此时盖印，案子悬而不结：真凶不变，真证留到下一局接着查。"
-	elif empty.size() == 1: text = "[k]%s[/k]一栏尚空。此时盖印，案子就此了结，漏掉的人不再追查。" % ROLE[empty[0]]
+	var front: bool = run.has_next()
+	var text := "两栏俱已写定。盖印之后，判中的人入狱，罪证收入牌组。" if front else "两栏俱已写定。盖印即结案，写错便是错案。"
+	if empty.size() == 2: text = "两栏俱空。此时盖印，此案搁下，真凶都会在后案现身。" if front else "两栏俱空。此时盖印，案子悬而不结：真凶不变，真证留到下一局接着查。"
+	elif empty.size() == 1: text = ("[k]%s[/k]一栏尚空。此时盖印，漏掉的人会在后案现身。" if front else "[k]%s[/k]一栏尚空。此时盖印，案子就此了结，漏掉的人不再追查。") % ROLE[empty[0]]
 	state.text = Words.fill(text)
 
 
@@ -107,7 +128,7 @@ func _tell() -> void:
 func met(goal: String) -> bool:
 	if goal == "accused": return _gone
 	var k := 1 if goal == "yang" else -1
-	return pick[k] != "" and pick[k] == run.culprit(k)
+	return pick[k] != "" and pick[k] == file.culprit(k)
 
 
 func off(goal: String) -> bool:

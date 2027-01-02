@@ -14,7 +14,6 @@
  {"id":"old_songstress","who_id":"songstress","truth":"那柄折扇，上月便进了当铺。","lie":""},
  {"id":"old_monk","who_id":"monk","truth":"山门的印只有一方，此刻还在贫僧怀里。","lie":""}
 ],
-"steps": [],
 "desk": [
  {"title":"痕迹","focus":["evidence"],"at":[560,650],
   "text":"船夫死在渡口，桌上是两件证物。\n记录的末行，各写着一道[k]痕迹[/k]。"},

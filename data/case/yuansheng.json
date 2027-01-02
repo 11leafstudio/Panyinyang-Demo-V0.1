@@ -70,19 +70,16 @@
  {"id":"ys_borrow","name":"借命","yang_id":"monk","yin_id":"diviner",
   "text":"盲眼算师说，判官的魂核能替人续命。机关苦行僧问，替谁。算师没有答。亥时，苦行僧陪判官诵完一卷经，供茶里下了朱砂，又照着判词补上一剑。他摘下魂核送去，才知道要续的是算师自己的命。他想还回去，祠门已经闩上了。拨上门闩的，是三枚铜钱。"}
 ],
-"steps": [
- {"id":"s1","name":"入局","yang":{"kind":"duel","pool_ids":["inkmite"]},"yin":{"kind":"vault"}},
- {"id":"s2","name":"初勘","yang":{"kind":"desk","scene_id":"alley"},"yin":{"kind":"desk","scene_id":"shrine"}},
- {"id":"s3","name":"夜行","yang":{"kind":"duel","pool_ids":["hound","censer"]},"yin":{"kind":"duel","pool_ids":["umbrella","talisman"]}},
- {"id":"s4","name":"复勘","yang":{"kind":"desk","scene_id":"alley","instead":"pawnshop"},"yin":{"kind":"desk","scene_id":"shrine","instead":"pavilion"}},
- {"id":"s5","name":"重关","yang":{"kind":"duel","pool_ids":["cauldron"]},"yin":{"kind":"duel","pool_ids":["froststring"]}}
+"variants": [
+ {"id":"ys_jailed","who_id":"judge",
+  "intro":["子时落雨，观星祠。","昨日你亲手把判官谢无咎送进大牢，今夜他却死在星盘正中。胸口插着一把剑，剑下没有血，祠门从里面闩着。","天亮之前，你得写下两个名字：谁动的手，谁布的局。"],
+  "premise":"昨日你亲手把谢无咎送进大牢，今夜他却死在观星祠的星盘正中。胸口插着一把剑，剑下没有血。魂核不见了，祠门从里面闩着。"}
 ],
-"endings": [
- {"id":"end_both","name":"双凶归案","text":"一人动手，一人布局，两栏俱录。"},
- {"id":"end_alone","name":"一人独揽","text":"动手与布局，俱是一人。两栏同名。"},
- {"id":"end_one","name":"漏网","text":"两栏之中，只录其一。"},
- {"id":"end_wrong","name":"错案","text":"名字写错了，人也已经带走。三天后，观星祠又死了一个。"},
- {"id":"end_open","name":"悬案","text":"天亮了，卷上的两栏还空着。真凶未变，已得的真证留在卷中，下一局接着查。"},
- {"id":"end_lost","name":"失魂","text":"天平最后一次倾过去，你没能拉住它。更夫路过时，祠里多了一具没有魂核的躯壳。"}
-]
+"ends": {
+ "end_wrong":"名字写错了，人也已经带走。三天后，观星祠又死了一个。",
+ "end_lost":"天平最后一次倾过去，你没能拉住它。更夫路过时，祠里多了一具没有魂核的躯壳。"
+},
+"stage": "observatory",
+"boss": {"foe_id":"wuchang","word":"无常"},
+"route_ids": ["leg_enter","leg_first","leg_night","leg_again","leg_gate"]
 }

@@ -275,3 +275,159 @@ func test_quirks() -> void:
 	_put(d, ["jadewall"])
 	d.settle()
 	expect_eq(d.carry, -1, "滑音")
+
+
+# ---------- 当铺案的证物牌 ----------
+
+## 木箱：没出的牌留到下回合，另外照常抽满 5 张
+func test_chest_keeps_the_hand() -> void:
+	var d = _duel(["ev_chest", "stele", "jadewall", "abacus", "redline", "redline", "redline", "redline", "redline", "redline"])
+	d.hand = ["ev_chest", "stele", "jadewall", "abacus", "silvernet"]
+	_put(d, ["ev_chest"])
+	d.settle()
+	expect_eq(d.hand.size(), 9)
+	expect_eq(d.hand.slice(0, 4), ["stele", "jadewall", "abacus", "silvernet"])
+	d.settle()
+	expect_eq(d.hand.size(), 5, "只管这一次")
+
+
+## 三把钥匙：本回合敌方特性失效，到下回合开场为止
+func test_keys_switch_the_quirk_off() -> void:
+	var d = _duel(["ev_keys", "abacus", "abacus"], {"quirk": "guard"})
+	_put(d, ["ev_keys", "abacus", "abacus"])
+	d.settle()
+	expect_eq(d.seals, 9 - 3, "伞撑不起来，倾覆照破 3 印")
+	d = _duel(["ev_keys", "abacus", "abacus"], {"quirk": "swap"})
+	_put(d, ["ev_keys", "abacus", "abacus"])
+	d.settle()
+	expect_eq(d.pol, 1, "无常被定住，施压方向不反转")
+	d = _duel(["ev_keys"], {"quirk": "jam"})
+	_force(d, ["ev_keys"])
+	d.settle()
+	expect_eq(d.jammed, -1)
+	d.settle()
+	expect_true(d.jammed >= 0, "再下一回合，特性恢复")
+	d = _duel(["ev_keys", "abacus", "abacus"], {"quirk": "weight"})
+	_put(d, ["ev_keys", "abacus", "abacus"])
+	d.settle()
+	expect_eq(d.push, 2, "千斤的反击也失效")
+
+
+## 被乱码封住一格时，挑空着的格子放
+func _force(d, ids: Array) -> void:
+	for id in ids: expect_true(d.place(d.hand.find(id), range(3).filter(func(i): return d.slots[i] == null and i != d.jammed)[0]))
+
+
+func test_ticket_is_paid_back() -> void:
+	var d = _duel(["ev_ticket"], {"push": [1]})
+	_put(d, ["ev_ticket"])
+	expect_eq(d.preview().tilt, 5)
+	d.settle()
+	expect_eq(d.push, 3, "下回合多压 2")
+	d = _duel(["ev_ticket"], {"pol": -1, "push": [1]}, 5)
+	_put(d, ["ev_ticket"])
+	d.settle()
+	expect_eq(d.push, -3)
+
+
+func test_ledger_weighs_the_push() -> void:
+	for n in [1, 3]:
+		var d = _duel(["ev_ledger", "ev_wire"], {"push": [n]})
+		_put(d, ["ev_ledger"])
+		expect_eq(d.preview().tilt, 0, "敌方压 %d，它就重 %d" % [n, n])
+
+
+# ---------- 判决牌 ----------
+
+## 活当：最重的牌翻倍，押 1 神识；赢了这一场才赎回
+func test_pledge_doubles_the_heaviest() -> void:
+	var d = _duel(["abacus", "pn_pawnbroker", "redline"], {"push": [1]})
+	_put(d, ["abacus", "pn_pawnbroker"])
+	expect_eq(d.preview().tilt, 1 - 6)
+	var f: Dictionary = d.forecast()
+	expect_eq([f.spirit, f.pledged], [2, 1])
+	d.settle()
+	expect_eq([d.spirit, d.seals], [2, 6], "还没赢，神识押着")
+	d = _duel(["abacus", "pn_pawnbroker"], {"push": [1], "seals": 3})
+	_put(d, ["abacus", "pn_pawnbroker"])
+	d.settle()
+	expect_eq([d.over, d.spirit], ["win", 3], "获胜即赎回")
+	d = _duel(["abacus", "pn_pawnbroker"], {}, 0, 0)
+	expect_true(not d.can_place("pn_pawnbroker"), "神识空了，没有可押的")
+
+
+func test_needle_lowers_the_line() -> void:
+	var d = _duel(["pn_coroner", "burnseal"], {"pol": -1, "push": [0]})
+	_put(d, ["pn_coroner", "burnseal"])
+	expect_eq([d.limit(), d.preview().tilt, d.preview().result], [3, 2, "carry"])
+	d.take_back(0)
+	expect_eq(d.limit(), 5, "收回就恢复")
+	d = _duel(["abacus", "pn_coroner"], {"push": [1]})
+	_put(d, ["abacus", "pn_coroner"])
+	expect_eq(d.preview().result, "overturn", "线降到 3，阴 3 便越线")
+	d.settle()
+	expect_eq([d.seals, d.limit()], [6, 5], "只管这一回合")
+
+
+## 铜钱卦：此后三回合里挑一回合，敌方不施压。点击切换挑哪一回合
+func test_coins_cancel_one_push() -> void:
+	for k in 3:
+		var d = _duel(["pn_diviner"], {"push": [2, 1, 2, 1], "pol": -1})
+		_put(d, ["pn_diviner"])
+		for i in k: expect_true(d.flip(0))
+		if k == 2: expect_true(not d.flip(0), "只有三回合可挑")
+		d.settle()
+		var got: Array = [d.push]
+		for i in 2:
+			d.settle()
+			got.append(d.push)
+		var want: Array = [-1, -2, -1]
+		want[k] = 0
+		expect_eq(got, want, "挑后面第 %d 回合" % (k + 1))
+
+
+func test_reverse_turns_the_left_card() -> void:
+	var d = _duel(["abacus", "pn_songstress"])
+	_put(d, ["abacus", "pn_songstress"])
+	expect_eq(d.preview().chips, [{"p": 1, "w": 3}, {"p": 1, "w": 1}, null])
+	expect_eq(d.preview().result, "struck")
+	d = _duel(["pn_songstress", "abacus"])
+	_put(d, ["pn_songstress", "abacus"])
+	expect_eq(d.preview().tilt, 2 + 1 - 3, "左边没有牌就不起作用")
+	expect_eq(d.preview().result, "taiji")
+
+
+## 数珠：每打出一次重 1 点，最高到 5，整局保留
+func test_beads_grow_all_run() -> void:
+	var r = Tables.new_run(1)
+	r.take("pn_monk")
+	var d = r.start_duel("cauldron")
+	for i in 6:
+		d.hand = ["pn_monk"]
+		d.heart = 0
+		d.carry = 0
+		_put(d, ["pn_monk"])
+		expect_eq(d.preview().chips[0].w, mini(1 + i, 5))
+		d.forecast()
+		expect_eq(d.weight("pn_monk"), mini(1 + i, 5), "推演不会让它长大")
+		d.settle()
+		if d.over != "": break
+	r.end_duel()
+	expect_eq(r.grown.pn_monk, 4)
+	expect_eq(r.start_duel("hound").weight("pn_monk"), 5, "带到下一场")
+
+
+func test_still_heart_does_not_move() -> void:
+	var d = _duel(["burnseal", "pn_judge", "redline"], {"pol": -1, "push": [0]}, 5)
+	_put(d, ["burnseal", "pn_judge"])
+	expect_eq(d.preview().result, "overturn")
+	d.settle()
+	expect_eq([d.heart, d.form, d.seals], [5, 0, 6], "倾覆照破，心劫不动，不失控")
+
+
+func test_swarm_thins_out() -> void:
+	var d = _duel(["abacus", "abacus", "abacus"], {"quirk": "swarm", "push": [4]})
+	expect_eq(d.push, 4)
+	_put(d, ["abacus", "abacus", "abacus"])
+	d.settle()
+	expect_eq([d.seals, d.push], [6, 3], "破了 3 枚，少压 1 点")

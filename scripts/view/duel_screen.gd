@@ -34,6 +34,7 @@ var hand_box := Control.new()
 var cards: Array = []
 var slot_cards: Array = [null, null, null]
 var slot_pics: Array = []
+var slot_notes: Array = []         ## 槽底下的小字：这张牌眼下是哪种用法
 var heart_bar := HeartBar.new()
 var spirit_row: SpiritRow
 var form_note: Label
@@ -56,8 +57,9 @@ var _mark_tw: Tween
 
 
 func build() -> void:
-	var boss := foe_id == "wuchang"
-	backdrop(load("res://assets/03_Stages_and_Scenes/%s.webp" % ("observatory" if boss else "stage_bridge")), 0.55 if boss else 0.18, true)
+	var boss: bool = lesson.is_empty() and foe_id == run.boss()
+	var place: String = run.file.doc.stage if boss else "stage_bridge"
+	backdrop(load("res://assets/03_Stages_and_Scenes/%s.webp" % place), 0.55 if boss else 0.18, place != "shop")
 	bands(230.0, 330.0)
 	cursor = run.log.size()
 	d = run.start_duel(foe_id) if lesson.is_empty() else run.start_lesson(lesson)
@@ -139,7 +141,6 @@ func _build_table() -> void:
 	beam.position = PIVOT
 	beam.scale = Vector2.ONE * 1.12
 	stage.add_child(beam)
-	gauge.limit = d.limit()
 	gauge.position = Vector2(500, 14)
 	stage.add_child(gauge)
 	Term.over(self, Rect2(500, 14, TiltGauge.W, TiltGauge.H), "term_gauge")
@@ -160,6 +161,9 @@ func _build_table() -> void:
 			if e is InputEventMouseButton and e.pressed: _slot_click(i))
 		slot_pics.append(s)
 	stage.add_child(hand_box)
+	for i in 3:
+		slot_notes.append(Pal.label(stage, "", SLOT_POS[i] + Vector2(-110, 42), 22, Pal.BOLD, Pal.YIN, 220, HORIZONTAL_ALIGNMENT_CENTER))
+		Pal.rim(slot_notes[i], 14).z_index = 6      # 压在槽里那张牌的下沿
 	mark.position = Vector2(478, 640)
 	mark.mouse_filter = Control.MOUSE_FILTER_STOP
 	mark.mouse_entered.connect(_open_chart)
@@ -298,19 +302,17 @@ func _place(v: CardView, slot: int) -> bool:
 	return true
 
 
-## 点槽里的牌：面具先翻面，再点收回；别的直接收回。
+## 点槽里的牌：有几种用法的先换用法，都看过一遍再点才收回；别的直接收回。
 func _slot_click(i: int) -> void:
 	if busy or slot_cards[i] == null: return
-	if d.cards[slot_cards[i].id].effect == "flip": _seat(i)
-	if not d.slots[i].flip and d.flip(i):
-		var v: CardView = slot_cards[i]
-		var tw := create_tween()
-		tw.tween_property(v, "scale:x", 0.0, 0.08)
-		tw.tween_callback(func(): v.modulate = Color(1.3, 0.75, 0.75))
-		tw.tween_property(v, "scale:x", v.rest_scale, 0.08)
-		_update()
-		return
-	_take_back(i)
+	if not d.flip(i): return _take_back(i)
+	_seat(i)
+	var v: CardView = slot_cards[i]
+	var tw := create_tween()
+	tw.tween_property(v, "scale:x", 0.0, 0.08)
+	if d.cards[v.id].effect == "flip": tw.tween_callback(func(): v.modulate = Color(1.3, 0.75, 0.75))
+	tw.tween_property(v, "scale:x", v.rest_scale, 0.08)
+	_update()
 
 
 func _take_back(i: int) -> void:
@@ -340,9 +342,14 @@ func _update() -> void:
 	mark.show_duel(d)
 	dial.show_gua(v.gua)
 	beam.lean_to(v.tilt / float(d.limit()))
+	gauge.limit = d.limit()
 	tilt_num.text = TiltGauge.amount(v.tilt)
 	tilt_num.add_theme_color_override("font_color", Pal.side(signi(v.tilt)))
-	for i in 3: slot_pics[i].modulate = Color(0.35, 0.35, 0.4) if i == d.jammed else Color.WHITE
+	for i in 3:
+		slot_pics[i].modulate = Color(0.35, 0.35, 0.4) if i == d.jammed else Color.WHITE
+		slot_notes[i].text = _use(i)
+	_weigh()
+	quirk.modulate.a = 0.35 if d.slots.any(func(x): return x != null and d.cards[x.id].effect == "unlock") else 1.0
 	gauge.pol = d.pol
 	gauge.form = d.form
 	gauge.show_tilt(d.carry + d.push, v.tilt, v.result)
@@ -356,6 +363,20 @@ func _update() -> void:
 	if coach: coach.refresh()
 
 
+## 牌面上的数照眼下的写：有的越打越重，有的跟着敌方的施压走
+func _weigh() -> void:
+	for c in cards + slot_cards:
+		if c == null or d.cards[c.id].effect == "echo": continue
+		c.num.text = str(absi(d.push) if d.cards[c.id].effect == "mirror" else d.weight(c.id))
+
+
+## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少
+func _use(i: int) -> String:
+	if d.slots[i] == null or d.cards[d.slots[i].id].effect != "void": return ""
+	var k: int = d.slots[i].turn
+	return "%s　施压 %d" % [["下一回合", "第二回合", "第三回合"][k], int(d.foe.push[(d.turn + k) % d.foe.push.size()])]
+
+
 ## 标尺下面那行字：照现在的布局落定，会怎样。
 func _outcome(f: Dictionary) -> String:
 	if f.over == "lose": return "[y]神识已尽，此时落定即告落败[/y]"
@@ -364,6 +385,7 @@ func _outcome(f: Dictionary) -> String:
 	elif d.form != 0 and f.form == 0: heart = "　失控解除"
 	elif f.heart != d.heart and heart_bar.visible: heart = "　心劫至 " + Words.amount(f.heart)
 	var gain := "　破 %d 印" % f.broken if f.broken > 0 else ""
+	if f.pledged > d.pledged: heart += "　押下 %d 点神识" % (f.pledged - d.pledged)
 	if f.over == "win":
 		gain = "　破尽定印，获胜"
 		heart = "　返还 %d 点神识" % (f.spirit - d.spirit) if f.spirit > d.spirit else ""
@@ -537,7 +559,7 @@ func _play() -> void:
 				await wait(0.35)
 			"spirit":
 				_sync_status(p.left)
-				if p.has("back"): await _show_back()
+				if p.has("back"): await _show_back(p.back)
 			"form":
 				main.set_heart(p.form * 6)
 				heart_bar.show_value(p.form * 6)
@@ -568,7 +590,7 @@ func _play() -> void:
 
 ## 见首领时，本局的真证先兑现成破印
 func _show_truths(broken: int) -> void:
-	banner("真证", Pal.YANG, 0.7, "%d 条真证，先破 %d 枚定印" % [run.truths.size(), broken])
+	banner("真证", Pal.YANG, 0.7, "%d 条真证，先破 %d 枚定印" % [run.file.truths.size(), broken])
 	await wait(0.2)
 	foe.hit(0.8)
 	_seals(d.seals)
@@ -620,9 +642,9 @@ func _show_gua(word: String) -> void:
 	tw.tween_callback(l.queue_free)
 
 
-## 失控时一击制胜，丢掉的神识回来了
-func _show_back() -> void:
-	banner("神识返还", Pal.FROST, 0.6, "失控之中，以倾覆制胜")
+## 神识回来了：失控时一击制胜，或者赢下对决，赎回活当
+func _show_back(why: String) -> void:
+	banner("神识返还" if why == "form" else "赎回", Pal.FROST, 0.6, "失控之中，以倾覆制胜" if why == "form" else "活当押下的神识，如数奉还")
 	create_tween().tween_property(spirit_row, "modulate", Color.WHITE, 0.8).from(Color(2.4, 2.4, 2.4))
 	await wait(0.9)
 

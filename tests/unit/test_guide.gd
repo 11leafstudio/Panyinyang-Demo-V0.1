@@ -115,6 +115,24 @@ func test_trigram_hints_fit_on_one_line() -> void:
 		expect_eq(Words.rows(text, 21, GuaMark.BOX.x + 16), 1, "卦槽左边的提示写长了：" + text)
 
 
+## 牌面的字最多三行，再多就压出牌框；用法最多两行，末行不剩孤零零一两个字
+func test_card_texts_fit() -> void:
+	for c in Tables.table("res://data/cards/cards.json").values():
+		expect_true(_wrap(Words.plain(c.text), 226).size() <= 3, "牌面写长了：" + c.name)
+		var hint := _wrap(c.get("hint", ""), 320)
+		expect_true(hint.size() <= 2 and (hint.size() < 2 or hint[1].length() > 2), "用法写长了：%s %s" % [c.name, hint])
+
+
+func _wrap(text: String, width: float) -> Array:
+	var out: Array = []
+	for l in text.split("\n"):
+		var p := TextParagraph.new()
+		p.width = width
+		p.add_string(l, Pal.UI, 22)
+		for i in p.get_line_count(): out.append(l.substr(p.get_line_range(i).x, p.get_line_range(i).y - p.get_line_range(i).x))
+	return out
+
+
 func _texts(v) -> Array:
 	if v is String: return [v]
 	var out: Array = []

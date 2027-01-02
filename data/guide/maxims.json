@@ -10,5 +10,7 @@
 {"id":"maxim_sort","name":"先分两问","part":"探案要诀","text":"先认出哪件证物关乎[y]死因[/y]，哪件用来[n]作伪[/n]，再比对痕迹。"},
 {"id":"maxim_sure","name":"宁缺毋滥","part":"探案要诀","text":"没有把握的一问可以不连。连错一条，心劫加剧 {wrong_heart}。"},
 {"id":"maxim_cross","name":"两处都查","part":"探案要诀","text":"同色的两条真证交于一人，他便是真凶。只查一处，须凭口供分辨。"},
-{"id":"maxim_truth","name":"真证破印","part":"探案要诀","text":"每条真证，都会在首领战开场先破 {truth_seals} 枚定印。"}
+{"id":"maxim_truth","name":"真证破印","part":"探案要诀","text":"每条真证，都会在首领战开场先破 {truth_seals} 枚定印。"},
+{"id":"maxim_due","name":"当期先查","part":"探案要诀","text":"双扉上的当票写明下一件被赎走的证物。它在哪处，先查哪处。"},
+{"id":"maxim_front","name":"以前案引后案","part":"探案要诀","text":"前案拿不准，不妨空着。漏掉的人必在后案，两案真证可互参。"}
 ]}

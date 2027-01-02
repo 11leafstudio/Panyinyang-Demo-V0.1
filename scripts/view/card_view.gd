@@ -3,13 +3,14 @@ extends Control
 ## 一张牌。设计尺寸 270×382，手牌按 0.7 显示，悬停放大。
 
 const BOX := Vector2(270, 382)
+const STAMP := {"evidence": "seal_proof", "person": "seal_verdict"}      ## 右上角的小印：证物盖“证”，判决得来的盖“判”
 
 signal picked(card: CardView)
 signal dropped(card: CardView, at: Vector2)
 
 var id := ""
 var pol := 0
-var proof := false
+var proof := false                  ## 写在一页纸上的：证物，还有冤案
 var line := 0.0                     ## 名字底下那道线的高度
 var words: Array = []
 var num: Label
@@ -35,26 +36,28 @@ static func make(card: Dictionary, can_drag := true) -> CardView:
 	v.size = BOX
 	v.pivot_offset = BOX / 2
 	v.pol = int(card.pol)
-	v.proof = card.kind == "evidence"
+	v.proof = card.kind in ["evidence", "wrong"]
 	var fg := Pal.PAPER_INK if v.proof else Pal.FROST
-	# 招式是一整幅画，证物是一页纸。画和纸都垫在本节点的细线底下
+	# 招式和判决是一整幅画，证物是一页纸。画和纸都垫在本节点的细线底下
 	if v.proof:
 		Pal.paper(v, Rect2(Vector2.ZERO, BOX), 7.0).show_behind_parent = true
-		v.relic = Pal.pic(v, Pal.tex(card.art), Rect2(44, 40, 182, 176))
+		if card.kind == "wrong": v.relic = Pal.ink(v, card.art, Rect2(44, 40, 176, 176), Pal.SEAL)
+		else: v.relic = Pal.pic(v, Pal.tex(card.art), Rect2(44, 40, 182, 176))
 		v.relic.show_behind_parent = true
-		Pal.ink(v, "seal_proof", Rect2(214, 18, 38, 38), Pal.SEAL)
 	else:
 		var art := Pal.pic(v, Pal.tex(card.art), Rect2(Vector2.ZERO, BOX), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 		art.show_behind_parent = true
 		art.material = Pal.shader("res://shaders/card.gdshader", {"noise": Pal.NOISE, "size": BOX, "ink_from": 0.48 if card.text != "" else 0.62, "seed": fposmod(card.id.hash() * 0.013, 1.0)})
+	if STAMP.has(card.kind): Pal.ink(v, STAMP[card.kind], Rect2(214, 18, 38, 38), Pal.SEAL)
 	v.drop = Pal.ink(v, "blot", Rect2(-12, -12, 104, 104), Color(Pal.INK, 0.94))
 	v.drop.show_behind_parent = true
-	v.num = Pal.label(v, "=" if card.effect == "echo" else str(int(card.weight)), Vector2(0, 2), 58, Pal.BOLD, Color.WHITE, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	v.num = Pal.label(v, "=" if card.effect in ["echo", "mirror"] else str(int(card.weight)), Vector2(0, 2), 58, Pal.BOLD, Color.WHITE, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	for c in [v.drop, v.num]: c.visible = card.effect != "dead"
 	var low: bool = card.text == ""
 	v.line = 322.0 if low else 272.0
 	v.words.append(Pal.label(v, card.name, Vector2(24, v.line - 56), 48 if card.name.length() < 5 else 44, Pal.DISPLAY, fg))
 	if not low:
-		var l := Pal.label(v, card.text, Vector2(24, v.line + 8), 22, Pal.UI, fg, 226)
+		var l := Pal.label(v, Words.plain(card.text), Vector2(24, v.line + 8), 22, Pal.UI, fg, 226)
 		l.add_theme_constant_override("line_spacing", -3)
 		v.words.append(l)
 	if v.pol == 0: v.words.append(Pal.pic(v, Pal.tex("orb_taiji"), Rect2(BOX.x - 57, v.line - 20, 40, 40)))

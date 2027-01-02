@@ -1,0 +1,206 @@
+extends RefCounted
+## 一桩案子的卷宗：真相、现场、真证、口供、定案。不管牌和心劫，那些在 case_run.gd。不碰画面。
+## 一局办两桩。前案怎么判，决定后案的真凶可能是谁，见 caught 和 loose。
+
+const SeededRng := preload("res://core/seeded_rng.gd")
+const Truth := preload("res://core/truth.gd")
+
+var doc: Dictionary                 ## 案件表
+var people: Dictionary              ## 人物表
+var marks: Dictionary               ## 痕迹表
+var endings: Dictionary             ## 各种结局的名字和通用的写法
+var case_seed: int                  ## 真凶是谁，由它定
+var truth: Dictionary               ## 见 core/truth.gd
+var caught: Array = []              ## 前案判中、已经入狱的人
+var loose: Array = []               ## 前案漏掉的人
+
+var truths: Array = []              ## 本局连对的线，也就是真证
+var known: Array = []               ## 这桩案子以前几局得到的真证
+var tries := {}                     ## 每处现场盖过几次印
+var been: Array = []                ## 去过的现场
+var due: Array = []                 ## 当期：每过一道门，依次被人赎走的证物
+var gone: Array = []                ## 已经赎走的
+var picks: Array = ["", ""]         ## 定案写下的名字：[阳凶, 阴凶]，空着就是没写
+var over := ""                      ## 这桩案子的结局
+var later: Array = []               ## 前案漏掉、到后案才判中的人
+var _desks := {}                    ## 每处现场。证物的次序每局重排
+
+
+## order 是本局的种子，只管证物怎么排、哪几件有当期。past 是前案的卷宗，没有就是 null
+func _init(tables: Dictionary, p_doc: Dictionary, p_seed: int, order: int, p_known: Array = [], past = null) -> void:
+	doc = p_doc
+	people = tables.people
+	marks = tables.marks
+	endings = tables.endings
+	case_seed = p_seed
+	known = p_known.duplicate()
+	if past != null:
+		caught = past.jailed()
+		loose = past.escaped()
+	truth = Truth.draw(case_seed, doc, marks, caught, loose)
+	# 证物的次序若是固定的，答案总在同一行。另起一串随机数来排，不搅动别处
+	var q := SeededRng.new(order * 31 + 7)
+	for s in doc.scenes: _desks[s.id] = _desk(s, q.shuffled(s.items))
+	if doc.get("redeem", false): due = _terms(q)
+
+
+## 一处现场：真凶在哪件证物上留了痕，这道痕迹左右各是谁留得下
+func _desk(s: Dictionary, items: Array) -> Dictionary:
+	var desk := {"id": s.id, "name": s.name, "evidence": [], "answers": []}
+	for e in items:
+		var out: Dictionary = e.duplicate()
+		out.trace = ""
+		if int(e.pol) != 0:
+			var m: Dictionary = marks[truth.marks[s.id][0 if int(e.pol) > 0 else 1]]
+			out.trace = "%s%s。" % [e.spot, m.trace]
+			desk.answers.append({"id": "%s_%s" % [s.id, "yang" if int(e.pol) > 0 else "yin"], "pol": int(e.pol), "from_id": e.id, "card_id": e.card_id, "mark_id": m.id, "to_ids": [m.left_id, m.right_id]})
+		desk.evidence.append(out)
+	desk.answers.sort_custom(func(a, b): return a.pol > b.pol)
+	return desk
+
+
+## 当期：先走一件与案情无关的，再走一处的一件，最后走另一处、另一种颜色的一件。
+## 所以不管先查哪一处，都还凑得齐三条真证：一种颜色交汇，另一种凭口供分辨。
+func _terms(q) -> Array:
+	var s: Array = q.shuffled(doc.scenes)
+	var pol: int = q.next_int(0, 1) * 2 - 1
+	return [_item(s[q.next_int(0, 1)], 0), _item(s[0], pol), _item(s[1], -pol)]
+
+
+func _item(s: Dictionary, pol: int) -> String:
+	return s.items.filter(func(e): return int(e.pol) == pol)[0].id
+
+
+## 又走完一程：到今天为止，当期已满的都被赎走了
+func redeem(legs: int) -> void:
+	gone = due.slice(0, legs)
+
+
+## 这桩案子怎么开场。前案判中的人若就是这一桩的死者，另有一种说法
+func tell(key: String):
+	for v in doc.get("variants", []): if caught.has(v.who_id): return v[key]
+	return doc.case[key]
+
+
+# ---------- 勘案 ----------
+
+## 一处现场眼下的样子：赎走的证物标着 gone，它那一问也就没有了
+func desk(id: String) -> Dictionary:
+	var d: Dictionary = _desks[id].duplicate()
+	d.evidence = d.evidence.map(func(e): return e.merged({"gone": gone.has(e.id)}))
+	d.answers = d.answers.filter(func(a): return not gone.has(a.from_id))
+	return d
+
+
+## 还没得出真证的那几问，返回线的颜色
+func unsolved(scene: String) -> Array:
+	return desk(scene).answers.filter(func(a): return not truths.has(a.id)).map(func(a): return a.pol)
+
+
+func can_retry(scene: String, most: int) -> bool:
+	return tries.get(scene, 0) < most and not unsolved(scene).is_empty()
+
+
+## 盖印。links = [{"pol", "from": 证物, "to": [左列的人, 右列的人]}]，返回每条线的结果：
+## {"ok", "fresh" 头一回连对, "answer", "item" 证物对不对, "who" 对了几个人}
+func check(scene: String, links: Array) -> Array:
+	tries[scene] = tries.get(scene, 0) + 1
+	var out: Array = []
+	for l in links:
+		var a: Dictionary = desk(scene).answers.filter(func(x): return x.pol == int(l.pol))[0]
+		var who: int = l.to.filter(func(x): return a.to_ids.has(x)).size()
+		var ok: bool = a.from_id == l.from and who == 2
+		var fresh := ok and not truths.has(a.id)
+		if fresh: truths.append(a.id)
+		out.append({"ok": ok, "fresh": fresh, "answer": a, "item": a.from_id == l.from, "who": who})
+	return out
+
+
+func has_truth(id: String) -> bool:
+	return truths.has(id) or known.has(id)
+
+
+## 整桩案子的真证，照案卷的次序排；got 只要已经到手的
+func truth_list(got: bool) -> Array:
+	var out: Array = []
+	for s in doc.scenes: out.append_array(_desks[s.id].answers.filter(func(a): return not got or has_truth(a.id)))
+	return out
+
+
+# ---------- 口供 ----------
+
+## 真凶必说谎，旁人说的都是实话
+func say(who: String) -> String:
+	return part(who)["lie" if lies(who) else "truth"]
+
+
+func lies(who: String) -> bool:
+	return who in [truth.yang_id, truth.yin_id]
+
+
+func part(who: String) -> Dictionary:
+	return doc.parts.filter(func(x): return x.who_id == who)[0]
+
+
+## 真证牵出来的人，都已经录过口供
+func heard() -> Array:
+	var out: Array = []
+	for a in truth_list(true):
+		for who in a.to_ids: if not out.has(who): out.append(who)
+	return out
+
+
+# ---------- 定案 ----------
+
+## 这个名字能不能写进这一栏：同色的真证里要有他，而且不在狱中
+func backed(pol: int, who: String) -> bool:
+	return not caught.has(who) and truth_list(true).any(func(a): return a.pol == pol and a.to_ids.has(who))
+
+
+## 写下两个名字，盖印。空着的一栏传空字符串。两栏都空是悬案，不算结案。
+func accuse(yang: String, yin: String) -> String:
+	picks = [yang, yin]
+	over = "end_open" if yang + yin == "" else ["end_wrong", "end_one", "end_alone" if yang == yin else "end_both"][int(named(1)) + int(named(-1))]
+	return over
+
+
+## 这一栏写对了没有
+func named(pol: int) -> bool:
+	var who: String = picks[0 if pol > 0 else 1]
+	return who != "" and who == culprit(pol) and backed(pol, who)
+
+
+func culprit(pol: int) -> String:
+	return truth.yang_id if pol > 0 else truth.yin_id
+
+
+## 这一名是不是已经归案：当时就写对了，或者到后案才判中
+func solved(pol: int) -> bool:
+	return named(pol) or later.has(culprit(pol))
+
+
+## 判中的人，已经带走
+func jailed() -> Array:
+	return _each(func(pol): return named(pol))
+
+
+## 漏掉的真凶
+func escaped() -> Array:
+	return _each(func(pol): return not jailed().has(culprit(pol)))
+
+
+func _each(ok: Callable) -> Array:
+	var out: Array = []
+	for pol in [1, -1]: if ok.call(pol) and not out.has(culprit(pol)): out.append(culprit(pol))
+	return out
+
+
+## 结了案，下一桩才换真凶。倒在半路和悬案都不算。
+func closed() -> bool:
+	return over in ["end_both", "end_alone", "end_one", "end_wrong"]
+
+
+func ending() -> Dictionary:
+	var e: Dictionary = endings[over].duplicate()
+	e.text = doc.get("ends", {}).get(over, e.text)
+	return e

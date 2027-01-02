@@ -20,12 +20,16 @@ var shown := false                 ## 结果已经摆出来了
 
 
 func build() -> void:
-	p = run.desk(scene_id)
 	table("勘案")
+	p = file.desk(scene_id)
 	Pal.label(stage, p.name, Vector2(310, 26), 38, Pal.HEAD)
 	facts()
+	history(Vector2(350 + p.name.length() * 39, 40), 1212)
 	persons()
-	for i in p.evidence.size(): paper(p.evidence[i], Rect2(PAPER.position + Vector2(0, i * ROW), PAPER.size))
+	for i in p.evidence.size():
+		var r := Rect2(PAPER.position + Vector2(0, i * ROW), PAPER.size)
+		if p.evidence[i].gone: vacant(p.evidence[i], r)
+		else: paper(p.evidence[i], r)
 	stage.add_child(wires)
 	rubber = strand(1)
 	rubber.visible = false
@@ -33,9 +37,14 @@ func build() -> void:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stage.add_child(c)
 	hint.z_index = 5
-	for k in [1, -1]: brush_btn[k] = Pal.button(tools, ASK[k], Rect2(90 if k > 0 else 560, 934, 400, 66), _press.bind(k))
+	for k in [1, -1]:
+		var r := Rect2(90 if k > 0 else 560, 934, 400, 66)
+		brush_btn[k] = Pal.button(tools, ASK[k], r, _press.bind(k))
+		if p.answers.any(func(a): return a.pol == k): continue
+		brush_btn[k].visible = false
+		Pal.label(tools, "%s一问，证物已被赎走" % WORD[k], r.position + Vector2(0, 16), 24, Pal.SERIF, Color(Pal.DIM, 0.8), 400, HORIZONTAL_ALIGNMENT_CENTER)
 	_seal_button()
-	_brush(1)
+	_brush(p.answers[0].pol)
 	speak()
 	tally()
 	if not steps.is_empty():
@@ -46,16 +55,17 @@ func build() -> void:
 		return
 	# 这桩案子以前几局查实的线，替玩家先连好，盖印即可
 	for a in p.answers:
-		if run.known.has(a.id):
+		if file.known.has(a.id):
 			_brush(a.pol)
 			for who in a.to_ids: link(a.from_id, who)
-	Pal.button(stage, "痕迹谱", Rect2(1352, 40, 150, 56), open_rules.bind("marks"))
-	Pal.button(stage, "规则", Rect2(1534, 40, 130, 56), open_rules)
-	Pal.button(stage, "指点", Rect2(1696, 40, 130, 56), advise)
+	Pal.button(stage, "痕迹谱", Rect2(1374, 24, 150, 56), open_rules.bind("marks"))
+	Pal.button(stage, "规则", Rect2(1556, 24, 130, 56), open_rules)
+	Pal.button(stage, "指点", Rect2(1718, 24, 130, 56), advise)
 	Pal.button(tools, "离开", Rect2(1260, 938, 130, 58), func(): done.emit(null))
 	await teach("tip_trace")
 	await teach("tip_scene")
-	if run.truth_list(true).any(func(a): return not p.answers.has(a)): await teach("tip_cross")
+	if run.past: await teach("tip_past")
+	if file.truth_list(true).any(func(a): return not p.answers.has(a)): await teach("tip_cross")
 
 
 func _seal_button() -> void:
@@ -78,7 +88,7 @@ func _spots() -> Dictionary:
 	var h: float = ROW * p.evidence.size() - 24
 	return {"evidence": Rect2(684, TOP - 10, 552, h), "left": Rect2(38, TOP - 10, 456, h), "right": Rect2(1426, TOP - 10, 458, h),
 		"facts": Rect2(300, 76, 1040, 46), "brushes": Rect2(66, 922, 1080, 90), "brush_yang": Rect2(66, 922, 460, 90), "brush_yin": Rect2(536, 922, 460, 90),
-		"stamp": Rect2(1594, 872, 156, 204), "result": Rect2(66, 890, 1440, 180), "help": Rect2(1336, 26, 506, 84)}
+		"stamp": Rect2(1594, 872, 156, 204), "result": Rect2(66, 890, 1440, 180), "help": Rect2(1358, 10, 506, 84), "past": Rect2(330 + p.name.length() * 39, 10, 1030 - p.name.length() * 39, 84)}
 
 
 # ---------- 连线 ----------
@@ -210,7 +220,7 @@ func submit() -> void:
 	shown = true
 	if coach: return coach.refresh()
 	if run.can_retry(scene_id):
-		_line("%s未解，可重连一次；再度有误，心劫仍会加剧。" % ("尚有一问" if run.unsolved(scene_id).size() == 1 else "两问皆"), y)
+		_line("%s未解，可重连一次；再度有误，心劫仍会加剧。" % ("尚有一问" if file.unsolved(scene_id).size() == 1 else "两问皆"), y)
 		Pal.button(result, "重新连线", Rect2(1330, 938, 200, 64), _retry)
 	Pal.button(result, "收卷", Rect2(1610, 938, 170, 64), func(): done.emit(null))
 	if gain != "": await teach("tip_say")
@@ -273,7 +283,7 @@ func _settle_wire(node: Line2D, ok: bool) -> void:
 
 func _retry() -> void:
 	for c in result.get_children(): c.queue_free()
-	var left: Array = run.unsolved(scene_id)
+	var left: Array = file.unsolved(scene_id)
 	for k in brush_btn: brush_btn[k].visible = left.has(k)
 	tools.visible = true
 	sealed = false
@@ -299,7 +309,7 @@ func advise() -> void:
 func _tell(text: String, y: float, c: Color) -> void:
 	# 说明牌借用旁边那张纸的位置，那张纸先退到后面去
 	for e in p.evidence:
-		if boxes[e.id].has_point(Vector2(960, y + 80)): nodes[e.id].modulate.a = 0.0
+		if nodes[e.id].get_rect().has_point(Vector2(960, y + 80)): nodes[e.id].modulate.a = 0.0
 	Pal.slab(hint, Rect2(742, y + 20, 436, 158))
 	Pal.label(hint, "指点", Vector2(766, y + 26), 36, Pal.DISPLAY, c)
 	Hairline.rule(hint, Vector2(846, y + 54), 300)

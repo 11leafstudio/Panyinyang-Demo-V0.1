@@ -11,6 +11,7 @@ const ASK := {1: "红线查死因：谁动的手", -1: "银线查作伪：谁布
 const TINT := {1: Pal.SEAL, -1: Color("3f7f9c")}
 
 var run
+var file                           ## 桌上摊开的是哪桩案子的卷宗。不写就是正在办的这一桩
 var steps: Array = []              ## 序章旧卷的步骤，由 CaseLesson 一步步带着做
 var coach: CaseLesson
 var wires := Node2D.new()
@@ -24,6 +25,7 @@ var _note_tw: Tween
 
 
 func table(word: String) -> void:
+	if file == null: file = run.file
 	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.94)
 	Hairline.corners(stage, Rect2(30, 124, 1860, 752), 40.0)
 	Pal.label(stage, word, Vector2(84, 4), 104, Pal.DISPLAY)
@@ -32,12 +34,19 @@ func table(word: String) -> void:
 ## 这桩案子已经坐实的事。真凶的口供一定和其中一条对不上
 func facts(y := 84.0) -> void:
 	Pal.label(stage, "已知", Vector2(312, y), 24, Pal.UI, Pal.DIM)
-	Pal.label(stage, "　·　".join(run.doc.facts), Vector2(384, y), 24, Pal.BOLD)
+	Pal.label(stage, "　·　".join(file.doc.facts), Vector2(384, y), 24, Pal.BOLD)
+
+
+## 后案的桌上，写着前案判得怎样；前案的卷宗也随时能翻
+func history(at: Vector2, button: float) -> void:
+	if run.past == null or file == run.past: return
+	Pal.label(stage, Words.past(run), at, 24, Pal.UI, Pal.DIM)
+	Pal.button(stage, "前卷", Rect2(button, 24, 130, 56), open_past)
 
 
 func persons() -> void:
 	for wing in ["left", "right"]:
-		var ids: Array = run.doc.cast_ids.filter(func(id): return run.people[id].wing == wing)
+		var ids: Array = file.doc.cast_ids.filter(func(id): return run.people[id].wing == wing)
 		for i in ids.size(): _person(run.people[ids[i]], wing == "left", TOP + i * ROW)
 
 
@@ -54,14 +63,18 @@ func _person(s: Dictionary, left: bool, y: float) -> void:
 	faces[s.id] = Pal.pic(box, Pal.tex(s.face), Rect2(FACE if left else 0.0, 0, FACE, FACE))
 	_zoom(box, faces[s.id], 0.0 if left else 1.0)
 	_pin(s.id, Vector2(486 if left else 1434, y + FACE / 2))
+	if not file.caught.has(s.id): return
+	# 前案判中的人还在牢里：画像暗下去，盖一方囚印
+	faces[s.id].self_modulate = Color(0.42, 0.42, 0.48)
+	Pal.ink(faces[s.id], "seal_jailed", Rect2(30, 22, 156, 156), Color(Pal.SEAL, 0.92))
 
 
 ## 口供：真证牵出来的人才会开口
 func speak() -> void:
-	for id in run.heard():
+	for id in file.heard():
 		if _talk.has(id) or not _cols.has(id): continue
 		_talk.append(id)
-		var say: String = run.say(id)
+		var say: String = file.say(id)
 		var l := Pal.label(_cols[id], say if say.begins_with("（") else "「%s」" % say, Vector2(0, 120), 24, Pal.SERIF, Pal.FROST, 206)
 		l.modulate.a = 0.0
 		create_tween().tween_property(l, "modulate:a", 1.0, 0.5)
@@ -71,7 +84,7 @@ func speak() -> void:
 func tally() -> void:
 	for n in get_tree().get_nodes_in_group("tally"): n.queue_free()
 	var count := {}
-	for a in run.truth_list(true):
+	for a in file.truth_list(true):
 		for who in a.to_ids:
 			if not faces.has(who): continue
 			var s := Pal.ink(faces[who], "seal_proof", Rect2(FACE - 46 - count.get(who, 0) * 44, FACE - 48, 42, 42), Pal.SEAL if a.pol > 0 else TINT[-1])
@@ -83,7 +96,7 @@ func tally() -> void:
 func paper(e: Dictionary, r: Rect2, full := true) -> Control:
 	var box := _box(e.id, r)
 	Pal.paper(box, Rect2(Vector2.ZERO, r.size))
-	_zoom(box, Pal.pic(box, Pal.tex(run.cards[e.card_id].art), Rect2(12, 12, 156, r.size.y - 24)), 0.5)
+	_zoom(box, Pal.pic(box, Pal.tex(e.art if e.has("art") else run.cards[e.card_id].art), Rect2(12, 12, 156, r.size.y - 24)), 0.5)
 	Pal.label(box, e.name, Vector2(184, 16), 30, Pal.HEAD, Pal.PAPER_INK)
 	var y := 62.0
 	if full: y += Pal.label(box, e.note, Vector2(184, y), 24, Pal.SERIF, Pal.PAPER_INK, r.size.x - 208).get_minimum_size().y + 6
@@ -95,6 +108,19 @@ func paper(e: Dictionary, r: Rect2, full := true) -> Control:
 		pins[e.id][wing] = Vector2(r.position.x - 6 if wing == "left" else r.end.x + 6, r.get_center().y)
 		Hairline.pin(stage, pins[e.id][wing]).z_index = 3
 	return box
+
+
+## 被人赎走的证物，只剩一个空位
+func vacant(e: Dictionary, r: Rect2) -> void:
+	var c := Control.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(c)
+	nodes[e.id] = c
+	Hairline.corners(c, Rect2(Vector2(6, 6), r.size - Vector2(12, 12)), 26.0, Color(Pal.DIM, 0.4))
+	Pal.label(c, "「%s」已被赎走" % e.name, Vector2(60, r.size.y / 2 - 20), 26, Pal.SERIF, Color(Pal.DIM, 0.85), r.size.x - 220)
+	Pal.ink(c, "seal_redeemed", Rect2(r.size.x - 164, r.size.y / 2 - 62, 124, 124), Color(Pal.SEAL, 0.7)).rotation = 0.06
 
 
 func _box(id: String, r: Rect2) -> Control:
@@ -174,6 +200,18 @@ func note(text: String) -> void:
 ## 引导要照亮的地方：除了页面自己报的名字，也可以直接写证物或人物的 id
 func spots(names: Array) -> Array:
 	return names.map(func(n): return boxes[n].grow(10) if boxes.has(n) else _spots()[n])
+
+
+## 翻开前案的卷宗，只看不改
+func open_past() -> void:
+	var v := VerdictScreen.new()
+	v.main = main
+	v.run = run
+	v.file = run.past
+	v.z_index = 80
+	add_child(v)
+	await v.done
+	v.queue_free()
 
 
 func open_rules(page := "case") -> void:
