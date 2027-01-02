@@ -21,7 +21,7 @@ var closed := 0                     ## 结过几桩
 var fronts := {}                    ## 每桩旧案各结过几次
 var marks: Array = []               ## 痕迹谱里已经认出的痕迹
 var done: Array = []                ## 序章里打过或跳过的课。以后添了新课，旧存档开卷时只补新的
-var seen: Array = []                ## 讲过的首次提示
+var seen: Array = []                ## 讲过的首次提示、看过的短片、见过的专属嫌疑人
 var watch := 0                      ## 开到第几更。后案两名俱判中，便开下一更
 var night := 0                      ## 上一回挑的是第几更
 var news: Array = []                ## 刚刚新开启的东西，判录底下说一声
@@ -30,6 +30,7 @@ var solved: Array = []              ## 两名真凶俱已归案的案子。四�
 var falls: Array = []               ## 玩家最近失控过的回合，见 CaseRun.falls。终卷的证物就是它们
 var loud := 8                       ## 音量，零到十
 var peek := false                   ## 动作台里点了「全部开启」：更次和终卷都可以选。给制作人验收用，只在这一次打开时有效，不写进存档
+var aside := false                  ## 正在试案：存档一个字也不写，试完放回原样
 var auto: Callable                  ## 自动测试：每换一页叫一次
 var fixed_seed := 0
 var _was := 8                       ## 静音之前的音量
@@ -156,7 +157,7 @@ func old_case() -> bool:
 	return true
 
 
-## 动作台：看动作；挑一张牌单独试手感，试完一张换下一张；挑一段演出单独放映；或者把声音一样样听过去
+## 动作台：看动作；挑一张牌单独试手感，试完一张换下一张；挑一名专属嫌疑人另开一卷；挑一段演出单独放映；或者把声音一样样听过去
 func _lab() -> void:
 	while true:
 		match await show_screen(LabScreen.new()):
@@ -170,8 +171,30 @@ func _lab() -> void:
 					var pick: String = await show_screen(ReelScreen.new())
 					if pick == "": break
 					await _reel(pick.get_slice(":", 0), pick.get_slice(":", 1))
+			"guests":
+				while true:
+					var of: String = await show_screen(GuestScreen.new())
+					if of == "": break
+					await _try_case(of)
 			"sound": await show_screen(SoundScreen.new())
 			_: return
+
+
+## 试案：从这桩案子起另开一卷。旁人的段落都算读过，抽到的真相便多半牵着这位专属嫌疑人
+func _try_case(id: String) -> void:
+	var own := {}
+	for k in SAVED: own[k] = get(k).duplicate(true) if get(k) is Array or get(k) is Dictionary else get(k)
+	aside = true
+	var doc := Tables.doc(CASE % id)
+	seen.erase(doc.guest_id)
+	read = []
+	for d in Tables.cases().values(): read += Record.shelf(d).filter(func(x): return not x.contains(doc.guest_id))
+	open = {"case": id, "seed": _deal(doc, []), "known": [], "book": {}, "watch": 0}
+	while await play_run() == "again" and not open.is_empty(): pass
+	own.loud = loud
+	for k in own: set(k, own[k])
+	aside = false
+	_save()
 
 
 func _reel(kind: String, of: String) -> void:
@@ -189,7 +212,7 @@ func play_run() -> String:
 	if open.is_empty():
 		var id: String = await show_screen(ChooseScreen.new())
 		if id == "": return "title"
-		open = {"case": id, "seed": _deal(Tables.doc(CASE % id), [], [], last), "known": [], "book": {}, "watch": 0 if id == Tables.LAST else night}
+		open = {"case": id, "seed": _deal(Tables.doc(CASE % id), last), "known": [], "book": {}, "watch": 0 if id == Tables.LAST else night}
 	run = Tables.new_run(fixed_seed if fixed_seed != 0 else randi() % 1000000 + 1, open.known, CASE % open.case, int(open.seed), open.book, int(open.get("watch", 0)), falls)
 	Words.tune(run.t)
 	news = []
@@ -201,7 +224,7 @@ func play_run() -> String:
 		if run.file.closed():
 			closed += 1
 			fronts[open.case] = int(fronts.get(open.case, 0)) + 1
-		run.next(_deal(run.tables.cases[run.file.doc.then_id], run.file.jailed(), run.file.escaped(), []))
+		run.next(_deal(run.tables.cases[run.file.doc.then_id], [], run.file))
 		_keep()
 	if run.file.closed():
 		closed += 1
@@ -249,6 +272,7 @@ func _duel(foe: String) -> bool:
 func _case() -> bool:
 	await film("open")
 	await show_screen(IntroScreen.new(), {"run": run})
+	if run.file.guest() != "" and not seen.has(run.file.guest()): learn(run.file.guest())
 	while run.over == "" and not run.doors().is_empty():
 		set_heart(run.heart)
 		var side: int = await show_screen(DoorScreen.new(), {"run": run})
@@ -269,15 +293,19 @@ func _case() -> bool:
 	return true
 
 
-## 抽一桩案子的真相，返回它的种子。比过几种，挑没读过的段落最多的那一种；bar 是上一卷的两名真凶，不重样
-func _deal(doc: Dictionary, caught: Array, loose: Array, bar: Array) -> int:
+## 抽一桩案子的真相，返回它的种子。比过几种，挑没读过的段落最多的那一种；bar 是上一卷的两名真凶，不重样；past 是前案的卷宗。
+## 专属嫌疑人有一半的机会到场；还没见过的，这一回一定来
+func _deal(doc: Dictionary, bar: Array, past = null) -> int:
 	if fixed_seed != 0 or doc.has("truth"): return 0
-	var all := Tables.rows(Tables.doc("res://data/case/people.json").marks)
+	var tables := {"people": Tables.people(), "marks": Tables.rows(Tables.doc("res://data/case/people.json").marks)}
+	var caught: Array = past.jailed() if past else []
+	var loose: Array = past.escaped() if past else []
 	var best := 0
 	var most := -1
 	for i in DRAWS:
-		var n := randi() % 1000000 + 1
-		var t: Dictionary = Truth.draw(n, doc, all, caught, loose)
+		var n := randi() % Truth.GUEST + 1
+		if doc.has("guest_id") and (not seen.has(doc.guest_id) or randi() % 2 == 0): n += Truth.GUEST
+		var t: Dictionary = Truth.open(n, doc, tables, caught, loose, past.seats if past else {}).truth
 		if [t.yang_id, t.yin_id] == bar or Record.worth(doc, t, read) <= most: continue
 		best = n
 		most = Record.worth(doc, t, read)
@@ -338,6 +366,7 @@ func file_away(parts: Array) -> int:
 
 
 func _save() -> void:
+	if aside: return
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	var doc := {}
 	for k in SAVED: doc[k] = get(k)

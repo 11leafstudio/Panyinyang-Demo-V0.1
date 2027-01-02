@@ -44,7 +44,7 @@ func build() -> void:
 	if not main.news.is_empty() and file == run.file:
 		for i in main.news.size(): Pal.label(stage, main.news[i], Vector2(LEFT, 932 - (main.news.size() - 1 - i) * 36), 26, Pal.HEAD, Pal.YANG_TEXT, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
 	else: Pal.label(stage, _trail(), Vector2(LEFT, 936), 22, Pal.UI, Pal.DIM, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
-	var list: Array = [["再开一卷" if file.closed() else "续查此案", "again"], ["回到封面", "title"]]
+	var list: Array = [["再开一卷" if file.closed() else "续查此案", "again"], ["返回试案" if main.aside else "回到封面", "title"]]
 	if file == run.past: list = [["再看后案", ""]]
 	elif run.over == "": list = [["续办后案", ""]]       # 前案刚判完，后案接着就来
 	for i in list.size(): Pal.button(stage, list[i][0], Rect2(LEFT + WIDE / 2 + (i - list.size() / 2.0) * 360.0 + 30, 984, 300, 64), func(): done.emit(list[i][1]))

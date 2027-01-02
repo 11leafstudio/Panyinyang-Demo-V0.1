@@ -5,7 +5,7 @@ extends SceneTree
 ## 参数：yang / yin / mix / both（两处现场都查，旁的门走阳门），seed=数字，step=从第几道门开始，dumb（乱打），shots=目录，
 ##       skip（序章开头就跳过），prologue（只打序章），miss（前案故意漏掉一名），wrong（前案写错名字），
 ##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩），watch=5（挑第几更），last（四桩案子都破了，直接翻开终卷），
-##       reel（不打牌，去动作台把每一段演出放一遍，一段放完，一段开场就跳过；再把每一样声音点一遍）
+##       reel（不打牌，去动作台把每一段演出放一遍，一段放完，一段开场就跳过；再把每一样声音点一遍；再把每位专属嫌疑人试一案，自己的存档不许动）
 const Bot := preload("res://tests/bot.gd")
 const Rng := preload("res://core/seeded_rng.gd")
 const RunBot := preload("res://tests/runbot.gd")
@@ -38,6 +38,8 @@ var filed := false                   # 翻过案卷
 var reel := false
 var reels := 0                       # 放过几段演出
 var heard := false                   # 听过声音了
+var tried := 0                       # 试过几位专属嫌疑人
+var own := ""                        # 试案之前的存档
 var drawing := 0                     # 有几张截图正等着画面
 
 
@@ -168,7 +170,7 @@ func _on_screen(s) -> void:
 		if s is TitleScreen:
 			if reels == 0: s.done.emit("lab")
 			else: _end()
-		elif s is LabScreen: s.done.emit("reel" if reels == 0 else ("title" if heard else "sound"))
+		elif s is LabScreen: s.done.emit("reel" if reels == 0 else ("sound" if not heard else ("guests" if tried == 0 else "title")))
 		elif s is SoundScreen:
 			for id in Sound.all(): s.hear(id)
 			heard = true
@@ -177,6 +179,20 @@ func _on_screen(s) -> void:
 			main.mute()
 			if main.loud != 8: return _end("放开静音，音量没有回到原处")
 			s.done.emit(null)
+		elif s is GuestScreen:
+			var now := JSON.stringify(main.SAVED.map(func(k): return main.get(k))) + FileAccess.get_file_as_string(main.SAVE)
+			if tried > 0 and now != own: return _end("试过一案，自己的存档变了")
+			own = now
+			main.fixed_seed = 0                      # 真的去抽，抽到哪一种都要有他
+			var docs: Array = Tables.cases().values().filter(func(d): return d.has("guest_id"))
+			s.done.emit(docs[tried].case.id if tried < docs.size() else "")
+			tried += 1
+		elif s is IntroScreen:
+			if s.run.file.guest() == "": return _end("试案的时候，专属嫌疑人没有来")
+			main.learn_mark(s.run.file.marks.keys()[0])
+			s.run.over = "end_lost"                  # 不往下打，直接收场
+			s.done.emit(null)
+		elif s is EndingScreen: s.done.emit("title")
 		elif s is ReelScreen and s.place + s.sign == "":
 			var all: Array = []
 			for row in ReelScreen.list(): all.append_array(row[1].map(func(x): return x[0]))

@@ -5,9 +5,10 @@ extends RefCounted
 const SeededRng := preload("res://core/seeded_rng.gd")
 const Truth := preload("res://core/truth.gd")
 
-var doc: Dictionary                 ## 案件表
+var doc: Dictionary                 ## 案件表。六席的名单已经照 seats 换好
 var people: Dictionary              ## 人物表
-var marks: Dictionary               ## 痕迹表
+var marks: Dictionary               ## 痕迹表。左右两列写的是眼下坐着的人
+var seats: Dictionary               ## 换了人的席位，见 core/truth.gd
 var endings: Dictionary             ## 各种结局的名字和通用的写法
 var case_seed: int                  ## 真凶是谁，由它定
 var truth: Dictionary               ## 见 core/truth.gd
@@ -32,16 +33,18 @@ var _desks := {}                    ## 每处现场。证物的次序每局重�
 
 ## order 是本局的种子，只管证物怎么排、哪几件有当期。past 是前案的卷宗，没有就是 null。t 是调参表，入了更才有栽赃和缄口
 func _init(tables: Dictionary, p_doc: Dictionary, p_seed: int, order: int, p_known: Array = [], past = null, t := {}) -> void:
-	doc = p_doc
 	people = tables.people
-	marks = tables.marks
 	endings = tables.endings
 	case_seed = p_seed
 	known = p_known.duplicate()
 	if past != null:
 		caught = past.jailed()
 		loose = past.escaped()
-	truth = Truth.draw(case_seed, doc, marks, caught, loose)
+	var o := Truth.open(case_seed, p_doc, tables, caught, loose, past.seats if past != null else {})
+	doc = o.doc
+	marks = o.marks
+	seats = o.seats
+	truth = o.truth
 	# 证物的次序若是固定的，答案总在同一行。另起一串随机数来排，不搅动别处
 	var q := SeededRng.new(order * 31 + 7)
 	for s in doc.scenes: _desks[s.id] = _desk(s, q.shuffled(s.items))
@@ -108,10 +111,17 @@ func redeem(legs: int) -> void:
 	gone = due.slice(0, legs)
 
 
-## 这桩案子怎么开场。前案判中的人若就是这一桩的死者，另有一种说法
+## 这桩案子怎么开场。前案判中的人若就是这一桩的死者，另有一种说法；专属嫌疑人到场，开头一句报明换了谁
 func tell(key: String):
-	for v in doc.get("variants", []): if caught.has(v.who_id): return v[key]
-	return doc.case[key]
+	var out = doc.case[key]
+	for v in doc.get("variants", []): if caught.has(v.who_id): out = v[key]
+	if key == "intro" and guest() != "": return [out[0] + doc.guest_line] + out.slice(1)
+	return out
+
+
+## 这桩案子的专属嫌疑人。没有来，就是空的
+func guest() -> String:
+	return doc.get("guest_id", "") if doc.cast_ids.has(doc.get("guest_id", "")) else ""
 
 
 # ---------- 勘案 ----------

@@ -36,6 +36,12 @@ static func watches() -> Array:
 	return doc("res://data/tuning/watches.json").watches
 
 
+## 人物表：原来六人，加上各桩案子的专属嫌疑人
+static func people() -> Dictionary:
+	var who := doc("res://data/case/people.json")
+	return rows(who.people + who.guests)
+
+
 static func start_deck(cards: Dictionary) -> Array:
 	var out: Array = []
 	for id in cards:
@@ -61,7 +67,7 @@ static func new_run(seed_value: int, known: Array = [], case_path := CASE, case_
 	var who := doc("res://data/case/people.json")
 	var d := doc(case_path)
 	var tables := {"cards": table("res://data/cards/cards.json"), "trigrams": table("res://data/cards/trigrams.json"), "foes": table("res://data/foes/foes.json"),
-		"people": rows(who.people + d.get("people", [])), "marks": rows(who.marks), "endings": table("res://data/case/endings.json"), "route": table("res://data/case/route.json"), "cases": cases()}
+		"people": people().merged(rows(d.get("people", []))), "marks": rows(who.marks), "endings": table("res://data/case/endings.json"), "route": table("res://data/case/route.json"), "cases": cases()}
 	var deck := start_deck(tables.cards)
 	if d.has("self"):
 		tables.marks = rows(d.marks)

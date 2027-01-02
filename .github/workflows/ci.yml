@@ -56,10 +56,10 @@ jobs:
       - name: 跑测试
         run: GODOT=~/godot/godot bash tools/run_godot_tests.sh
 
-      - name: 从封面自动玩到结局（打序章走阳线，跳过序章走阴线，前案故意漏一名，换听雨亭案、换长桥案作前案，长桥案抽的是四人同谋，第五更，终卷），再把每一段演出放一遍
+      - name: 从封面自动玩到结局（打序章走阳线，跳过序章走阴线、专属嫌疑人在场，前案故意漏一名，换听雨亭案、换长桥案作前案，长桥案抽的是四人同谋，第五更，终卷），再把每一段演出放一遍
         run: |
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yang | tee yang.log
-          timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yin skip seed=9 | tee yin.log
+          timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yin skip seed=1000003 | tee yin.log
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- yang skip miss seed=12 | tee miss.log
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- mix skip seed=12 case=tingyu | tee tingyu.log
           timeout 400 ~/godot/godot --headless --path . -s tests/play/play.gd -- both skip seed=3 case=changqiao | tee changqiao.log

@@ -1,20 +1,44 @@
 extends "res://tests/test_case.gd"
-## 判录：每桩案子 36 种真相（长桥案另有 54 种四人同谋），判中两名、一名、一名不中，写出来的都要成篇，而且不许泄底。
+## 判录：原来六人，每桩案子 36 种真相（长桥案另有 54 种四人同谋）；每名专属嫌疑人到场，再多 11 种（长桥案 50 种）。
+## 判中两名、一名、一名不中，写出来的都要成篇，而且不许泄底。
 const Tables := preload("res://scripts/tables.gd")
 const Record := preload("res://scripts/record.gd")
+const Truth := preload("res://core/truth.gd")
+const CaseFile := preload("res://core/case_file.gd")
 
 
-## 每种真相各开一卷，真证齐全
+## 前案的样子：只换了一席，没有人入狱，也没有人漏网
+class Past:
+	var seats := {}
+	func jailed() -> Array: return []
+	func escaped() -> Array: return []
+
+
+## 这桩案子里坐得到的专属嫌疑人：自己的那一名；后案还有前案留下来的
+func _guests(path: String) -> Array:
+	return ([path] + (Tables.CASES.slice(0, 3) if path == Tables.CASE else [])).map(func(x): return Tables.doc(x).get("guest_id", "")).filter(func(x): return x != "")
+
+
+## 每种真相各开一卷，真证齐全。换了人的，只收新人涉案的那几种
 func _files(path: String) -> Array:
-	var got := {}
-	var s := 0
-	while got.size() < (36 if path != Tables.CROWD else 90):
-		s += 1
-		var f = Tables.new_run(1, [], path, s).file
-		f.known = f.truth_list(false).map(func(a): return a.id)
-		var key: String = str(f.culprits(1)) + f.truth.yin_id
-		if not got.has(key): got[key] = f
-	return got.values()
+	var r = Tables.new_run(1, [], path)
+	var raw := Tables.doc(path)
+	var out: Array = []
+	for who in [""] + _guests(path):
+		var own: bool = who != "" and who == raw.get("guest_id", "")
+		var past := Past.new()
+		if who != "" and not own: past.seats = {r.people[who].seat_id: who}
+		var got := {}
+		var s := 0
+		while got.size() < ((50 if path == Tables.CROWD else 11) if who != "" else (90 if path == Tables.CROWD else 36)):
+			s += 1
+			var f := CaseFile.new(r.tables, raw, s + (Truth.GUEST if own else 0), 1, [], past, r.t)
+			if who != "" and not f.lies(who): continue
+			f.known = f.truth_list(false).map(func(a): return a.id)
+			var key: String = str(f.culprits(1)) + f.truth.yin_id
+			if not got.has(key): got[key] = f
+		out.append_array(got.values())
+	return out
 
 
 func test_every_record_reads_whole() -> void:
@@ -100,12 +124,12 @@ func test_open_cases_tell_nothing() -> void:
 			expect_eq(Record.compose(f).map(func(p): return p.head), ["案由", "判词"], over)
 
 
-## 案卷：每桩 12 格加 3 篇特别真相。每种真相判中之后读到的，正是抽案子时算的那几格，合起来一格不缺
+## 案卷：每人两格，加 3 篇特别真相。每种真相判中之后读到的，正是抽案子时算的那几格，合起来一格不缺
 func test_the_archive_fills_up() -> void:
 	var seen := {}
 	for path in Tables.CASES:
 		var all: Array = Record.shelf(Tables.doc(path))
-		expect_eq(all.size(), 15, path)
+		expect_eq(all.size(), 15 + 2 * _guests(path).size(), path)
 		for c in all:
 			expect_true(not seen.has(c), "两格重了名：" + c)
 			seen[c] = true
@@ -130,7 +154,7 @@ func test_the_archive_fills_up() -> void:
 				expect_eq(Record.fresh(Record.compose(f), []), [f.part(f.truth.yin_id).id + "/plot"])
 			f.accuse("", "")
 			expect_eq(Record.fresh(Record.compose(f), []), [])
-		expect_eq(got.size(), 15, "%s 有读不到的格子" % path)
+		expect_eq(got.size(), all.size(), "%s 有读不到的格子" % path)
 
 
 ## 终卷的判录只有一种写法：六段，不盖墨，不进案卷；没有写完，就只有案由和判词

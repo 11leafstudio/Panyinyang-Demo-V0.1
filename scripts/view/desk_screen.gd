@@ -281,8 +281,8 @@ func _verdict(o: Dictionary) -> String:
 	var a: Dictionary = o.answer
 	var head := Words.tone(a.pol, "[k]%s[/k]" % WORD[a.pol]) + "　"
 	var which := "至少一人" if a.pol > 0 and file.doc.get("crowd", false) else "其中一人"
-	if o.ok and file.same(): return head + "真证：[k]%s[/k]。左右六个位置，人人都留得下它。" % run.marks[a.mark_id].name
-	if o.ok: return head + "真证：[k]%s[/k]。%s与%s，%s%s。" % [run.marks[a.mark_id].name, run.people[a.to_ids[0]].name, run.people[a.to_ids[1]].name, which, "动的手" if a.pol > 0 else "布的局"]
+	if o.ok and file.same(): return head + "真证：[k]%s[/k]。左右六个位置，人人都留得下它。" % file.marks[a.mark_id].name
+	if o.ok: return head + "真证：[k]%s[/k]。%s与%s，%s%s。" % [file.marks[a.mark_id].name, run.people[a.to_ids[0]].name, run.people[a.to_ids[1]].name, which, "动的手" if a.pol > 0 else "布的局"]
 	var why: String = "此物与%s无关" % says("off", a.pol) if not o.item else "证物无误，%s" % ("人物有一人不符" if o.who == 1 else "两名人物均不符")
 	return head + "%s，%s。" % [why, "心劫向%s加剧 %d" % [Words.tone(signi(o.move), Pal.side_name(signi(o.move))), absi(o.move)] if o.move != 0 else "心劫已临失控，不再加剧"]
 
@@ -341,7 +341,7 @@ func advise() -> void:
 	if was or (sealed and not shown): return
 	if shown: return _tell("逐句比对口供与上方的「已知」。\n对不上的那一句，便是谎话。", TOP + ROW, Pal.FROST)
 	var a: Dictionary = p.answers.filter(func(x): return x.pol == brush)[0]
-	var m: Dictionary = run.marks[a.mark_id]
+	var m: Dictionary = file.marks[a.mark_id]
 	var at: Rect2 = boxes[a.from_id]
 	_tell("这道痕迹是[k]%s[/k]。左右各找一人，\n%s。" % [m.name, m.hint], at.position.y + (ROW if at.end.y + 180 < 880 else -ROW), Pal.side(brush))
 	Hairline.corners(hint, at.grow(6), 30.0, Color(Pal.side(brush), 0.95))
