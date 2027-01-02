@@ -19,6 +19,7 @@ static func of(duel: DuelScreen) -> Entrance:
 	e.page = duel
 	e.id = duel.foe_id
 	e.art = duel.foe_art()
+	e.cue = "enter_" + e.id
 	return e
 
 

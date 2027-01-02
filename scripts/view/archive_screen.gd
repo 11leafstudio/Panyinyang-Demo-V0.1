@@ -26,6 +26,7 @@ func build() -> void:
 	for id in docs:
 		var wide: float = 120.0 + docs[id].case.name.length() * 23
 		tabs[id] = Pal.button(stage, docs[id].case.name, Rect2(x, 36, wide, 60), open.bind(id), 24)
+		tabs[id].cue = "page"
 		x += wide + 24.0
 	Pal.button(stage, "返回封面", Rect2(790, 986, 340, 64), func(): done.emit(null))
 	# 不归哪一桩案子的短片，看过以后在这里重看
@@ -71,6 +72,7 @@ func _cell(id: String, word: String, r: Rect2) -> void:
 	var had: bool = main.read.has(id)
 	btn[id] = Pal.button(body, word if had else "未录", r, show_page.bind(id), 26)
 	btn[id].disabled = not had
+	btn[id].cue = "page"
 
 
 ## 右边的纸上写着翻开的那一段

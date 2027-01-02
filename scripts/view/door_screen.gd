@@ -20,6 +20,8 @@ var swirls := {}                    ## 哪一侧 -> 门里那层漩涡
 
 func build() -> void:
 	backdrop(load("res://assets/04_Detective_and_Tabletop/gates.webp"))
+	air = ["wind"]
+	leave = ""                    # 推门进去，不是翻页
 	var doors: Dictionary = run.doors()
 	for side in SPOT: _door(side, doors[side])
 	# 心劫徽记
@@ -143,6 +145,8 @@ var _gone := false
 func choose(side: int) -> void:
 	if _gone: return
 	_gone = true
+	Sound.play("door")
+	Sound.play("swap", 0.85, 0.0, 0.1)
 	var c := SPOT[side].get_center() as Vector2
 	plate.pivot_offset = c
 	_peer(side, 1.0, 0.2)

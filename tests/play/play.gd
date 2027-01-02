@@ -5,7 +5,7 @@ extends SceneTree
 ## 参数：yang / yin / mix / both（两处现场都查，旁的门走阳门），seed=数字，step=从第几道门开始，dumb（乱打），shots=目录，
 ##       skip（序章开头就跳过），prologue（只打序章），miss（前案故意漏掉一名），wrong（前案写错名字），
 ##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩），watch=5（挑第几更），last（四桩案子都破了，直接翻开终卷），
-##       reel（不打牌，去动作台把每一段演出放一遍，一段放完，一段开场就跳过）
+##       reel（不打牌，去动作台把每一段演出放一遍，一段放完，一段开场就跳过；再把每一样声音点一遍）
 const Bot := preload("res://tests/bot.gd")
 const Rng := preload("res://core/seeded_rng.gd")
 const RunBot := preload("res://tests/runbot.gd")
@@ -37,6 +37,7 @@ var last := false                    # 玩的是终卷
 var filed := false                   # 翻过案卷
 var reel := false
 var reels := 0                       # 放过几段演出
+var heard := false                   # 听过声音了
 var drawing := 0                     # 有几张截图正等着画面
 
 
@@ -153,7 +154,7 @@ func _watch(s: Screen) -> void:
 	if reels % 2 == 0:
 		await create_timer(0.3).timeout
 		c.skip()
-		await create_timer(0.1).timeout
+		for i in 4: await process_frame              # 刚搬上台的头两帧还没开演，跳过要等它一等
 		if end.is_empty(): return _end("第 %d 段跳不过去" % reels)
 	while end.is_empty(): await process_frame
 	if absf(end.table - (0.0 if kind == "fall" else 1.0)) > 0.02: _end("%s 收场时，桌面的样子不对" % kind)      # 首领倒下以后，桌上的东西不再回来
@@ -167,7 +168,15 @@ func _on_screen(s) -> void:
 		if s is TitleScreen:
 			if reels == 0: s.done.emit("lab")
 			else: _end()
-		elif s is LabScreen: s.done.emit("reel" if reels == 0 else "title")
+		elif s is LabScreen: s.done.emit("reel" if reels == 0 else ("title" if heard else "sound"))
+		elif s is SoundScreen:
+			for id in Sound.all(): s.hear(id)
+			heard = true
+			main.mute()
+			if main.loud != 0 or not AudioServer.get_bus_volume_db(0) < -60.0: return _end("静音以后还有声音")
+			main.mute()
+			if main.loud != 8: return _end("放开静音，音量没有回到原处")
+			s.done.emit(null)
 		elif s is ReelScreen and s.place + s.sign == "":
 			var all: Array = []
 			for row in ReelScreen.list(): all.append_array(row[1].map(func(x): return x[0]))

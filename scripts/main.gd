@@ -6,7 +6,7 @@ const Tables := preload("res://scripts/tables.gd")
 const Truth := preload("res://core/truth.gd")
 const Record := preload("res://scripts/record.gd")
 const SAVE := "user://case.json"
-const SAVED := ["open", "last", "closed", "fronts", "marks", "done", "seen", "watch", "night", "read", "solved", "falls"]
+const SAVED := ["open", "last", "closed", "fronts", "marks", "done", "seen", "watch", "night", "read", "solved", "falls", "loud"]
 const CASE := "res://data/case/%s.json"
 const OLD_CASE := "old_ferry"
 const DRAWS := 8                    ## 抽案子时比几种真相，挑没读过的段落最多的
@@ -28,9 +28,12 @@ var news: Array = []                ## 刚刚新开启的东西，判录底下�
 var read: Array = []                ## 案卷：判录里读过的段落
 var solved: Array = []              ## 两名真凶俱已归案的案子。四桩都在，终卷便开
 var falls: Array = []               ## 玩家最近失控过的回合，见 CaseRun.falls。终卷的证物就是它们
+var loud := 8                       ## 音量，零到十
 var peek := false                   ## 动作台里点了「全部开启」：更次和终卷都可以选。给制作人验收用，只在这一次打开时有效，不写进存档
 var auto: Callable                  ## 自动测试：每换一页叫一次
 var fixed_seed := 0
+var _was := 8                       ## 静音之前的音量
+var _bar: Control                   ## 按 M 时亮一下的音量
 
 @onready var holder: Control = $Holder
 @onready var edge := Pal.shader("res://shaders/heart_edge.gdshader", {"noise": Pal.NOISE, "lean": 0.0})
@@ -45,8 +48,10 @@ func _ready() -> void:
 			for k in SAVED: set(k, doc.get(k, get(k)))
 			for k in WAS: if doc.get(k, false): done.append_array(WAS[k])
 			if not open.is_empty(): open = {"case": "yuansheng", "book": {}}.merged(open, true)      # 早先一局只有这一桩
-			for k in ["closed", "watch", "night"]: set(k, int(get(k)))
+			for k in ["closed", "watch", "night", "loud"]: set(k, int(get(k)))
 			if closed > 0 and not doc.has("fronts"): fronts = {Tables.FRONTS[0]: 1}      # 早先开卷只有这一桩旧案
+	add_child(Sound.new())
+	Sound.volume(loud)
 	_flow.call_deferred()
 
 
@@ -56,12 +61,14 @@ func set_heart(v: int) -> void:
 
 func show_screen(s: Screen, props := {}):
 	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	if screen: Sound.play(screen.leave)
 	await _veil(1.0, 0.28).finished
 	if screen: screen.queue_free()
 	screen = s
 	s.main = self
 	for k in props: s.set(k, props[k])
 	holder.add_child(s)
+	Sound.air(s.air)
 	_veil(0.0, 0.34)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if auto.is_valid(): auto.call_deferred(s)
@@ -81,7 +88,9 @@ func film(when: String) -> void:
 func show_film(f: Dictionary, whole := true, stay := false) -> void:
 	var e := Film.make(f, whole)
 	$Front.add_child(e)
+	Sound.room(0.0)
 	await e.play()
+	Sound.room()
 	veil.material.set_shader_parameter("fill", 1.0)
 	e.queue_free()
 	if stay: _veil(0.0, 0.34)
@@ -147,7 +156,7 @@ func old_case() -> bool:
 	return true
 
 
-## 动作台：看动作；挑一张牌单独试手感，试完一张换下一张；或者挑一段演出单独放映
+## 动作台：看动作；挑一张牌单独试手感，试完一张换下一张；挑一段演出单独放映；或者把声音一样样听过去
 func _lab() -> void:
 	while true:
 		match await show_screen(LabScreen.new()):
@@ -161,6 +170,7 @@ func _lab() -> void:
 					var pick: String = await show_screen(ReelScreen.new())
 					if pick == "": break
 					await _reel(pick.get_slice(":", 0), pick.get_slice(":", 1))
+			"sound": await show_screen(SoundScreen.new())
 			_: return
 
 
@@ -278,6 +288,33 @@ func _deal(doc: Dictionary, caught: Array, loose: Array, bar: Array) -> int:
 func _keep() -> void:
 	open = {"case": run.file.doc.case.id, "seed": run.file.case_seed, "known": run.file.truth_list(true).map(func(a): return a.id), "book": run.book() if run.past else {}, "watch": run.t.watch}
 	_save()
+
+
+func set_loud(n: int) -> void:
+	loud = n
+	Sound.volume(n)
+	_save()
+
+
+## 静音；已经静音的，放回原来那么响
+func mute() -> void:
+	if loud > 0: _was = loud
+	set_loud(0 if loud > 0 else _was)
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not e.is_pressed() or e.is_echo() or e.physical_keycode != KEY_M: return
+	mute()
+	if is_instance_valid(_bar): _bar.queue_free()
+	_bar = Control.new()
+	_bar.position = Vector2(size.x / 2 - 130, 22)
+	$Front.add_child(_bar)
+	Pal.slab(_bar, Rect2(0, 0, 264, 56))
+	VolumeBar.make(_bar, self, Vector2(8, 6))
+	var tw := _bar.create_tween()
+	tw.tween_interval(1.2)
+	tw.tween_property(_bar, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(_bar.queue_free)
 
 
 func learn(tip: String) -> void:

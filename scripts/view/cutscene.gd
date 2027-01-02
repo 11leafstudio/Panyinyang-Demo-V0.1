@@ -6,10 +6,13 @@ extends Control
 
 var long := 4.0
 var now := 0.0
+var cue := ""                      ## 配的那一段声音，从第 0 秒放起，和画面一样长
+var cues: Array = []               ## 中途另响的几声：[[第几秒, 编号], …]
 var plate := Control.new()
 var stage := Control.new()
 var _tw: Tween
 var _tip: Label
+var _cut := false                  ## 还没开演就点了跳过
 
 
 func _init() -> void:
@@ -34,17 +37,25 @@ func _fit() -> void:
 	stage.position = ((size - stage.size) / 2).floor()
 
 
-## 从头放到尾，放完把自己收走
+## 从头放到尾，放完把自己收走。有配音的，环境声先让一让
 func play() -> void:
 	if long > 2.0: _tip = Pal.label(stage, "点击跳过", Vector2(1640, 1024), 24, Pal.UI, Pal.DIM, 240, HORIZONTAL_ALIGNMENT_RIGHT)
 	_go(0.0)
-	_tw = create_tween()
-	_tw.tween_method(_go, 0.0, long, long)
-	await _tw.finished
+	for i in 2: await get_tree().process_frame      # 刚把几幅大图搬上来，这一两帧拖得长。等它过去再开演，声音和画面才对得上
+	if _cut: _go(long)
+	else:
+		if cue != "": Sound.room(Sound.LOW)
+		Sound.play(cue)
+		_tw = create_tween()
+		_tw.tween_method(_go, 0.0, long, long)
+		await _tw.finished
+		Sound.fade(cue)
+		Sound.room()
 	queue_free()
 
 
 func _go(t: float) -> void:
+	for c in cues: if now < c[0] and c[0] <= t and t - now < 0.5: Sound.play(c[1])      # 点了跳过，中间的就不响了
 	now = t
 	pose(t)
 	if _tip: _tip.modulate.a = window(t, 0.3, long - 0.4)
@@ -56,7 +67,8 @@ func pose(_t: float) -> void:
 
 ## 直接到末尾
 func skip() -> void:
-	if _tw and _tw.is_running(): _tw.custom_step(long)
+	if _tw == null: _cut = true
+	elif _tw.is_running(): _tw.custom_step(long)
 
 
 ## 点一下，或者按回车、空格、退出键。刚开演的一瞬不算，免得上一页点的那一下顺手跳过了

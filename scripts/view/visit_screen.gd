@@ -28,8 +28,8 @@ func build() -> void:
 	for i in ASKS.size():
 		ask_btn[ASKS[i][0]] = Pal.button(stage, ASKS[i][1], Rect2(90 + i * 470, 950, 400, 66), put.bind(ASKS[i][0]))
 	Pal.button(stage, "告辞", Rect2(1420, 950, 320, 66), func(): done.emit(null))
-	Pal.button(stage, "痕迹谱", Rect2(1556, 24, 150, 56), open_rules.bind("marks"))
-	Pal.button(stage, "规则", Rect2(1738, 24, 130, 56), open_rules.bind("night"))
+	Pal.button(stage, "痕迹谱", Rect2(1556, 24, 150, 56), open_rules.bind("marks")).cue = "page"
+	Pal.button(stage, "规则", Rect2(1738, 24, 130, 56), open_rules.bind("night")).cue = "page"
 	_tell()
 	await teach("tip_visit")
 
@@ -65,6 +65,7 @@ func knock(id: String) -> void:
 	if file.caught.has(id): return note("%s已在狱中，问不到他。" % run.people[id].name)
 	if not run.can_visit(id): return note("一趟只登一家的门。")
 	who = id
+	Sound.play("knock")
 	for x in faces: faces[x].modulate = Color.WHITE if x == id else Color(0.5, 0.5, 0.55)
 	for c in house.get_children(): c.queue_free()
 	var art := _art(Pal.tex("hd_" + id), 0.84)
@@ -81,6 +82,7 @@ func put(what: String) -> void:
 	var said: String = run.ask(who, what)
 	if said == "": return
 	main.set_heart(run.heart)
+	Sound.heart(run.heart)
 	var y := 610.0 + words.size() * 130.0
 	words.append(said)
 	var head := Pal.label(house, ASKS.filter(func(x): return x[0] == what)[0][1].substr(1), Vector2(730, y), 22, Pal.HEAD, Color(Pal.PAPER_INK, 0.62))

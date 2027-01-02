@@ -22,6 +22,7 @@ var specks: Array = []
 ## names 是两栏写下的名字：{1: [...], -1: [...]}
 static func of(names: Dictionary) -> Signing:
 	var e := Signing.new()
+	e.cue = "sign"
 	Pal.dark(e.plate, 0.88)
 	e.stage.add_child(e.sheet)
 	e.sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE

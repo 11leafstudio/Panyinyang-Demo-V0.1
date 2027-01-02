@@ -16,6 +16,7 @@ static func of(duel: DuelScreen, p_form: int) -> Turning:
 	e.form = p_form
 	e.art = duel.FORM_ART[p_form]
 	e.long = 1.5
+	e.cue = "turn_yang" if p_form > 0 else "turn_yin"
 	return e
 
 

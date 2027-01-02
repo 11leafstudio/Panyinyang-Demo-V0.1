@@ -6,6 +6,7 @@ var base: TextureRect
 var sweep: TextureRect
 var on := false                     ## 选中的页签、画笔：那一笔留着
 var tone := Pal.SEAL
+var cue := "tap"                   ## 按下响哪一声。翻页的钮换成 page
 
 var _tw: Tween
 
@@ -33,6 +34,7 @@ func _ready() -> void:
 	mouse_exited.connect(_flow.bind(0.0))
 	button_down.connect(func(): sweep.modulate = Pal.YIN)
 	button_up.connect(func(): sweep.modulate = tone)
+	pressed.connect(func(): Sound.play(cue))
 	mark(on)
 
 

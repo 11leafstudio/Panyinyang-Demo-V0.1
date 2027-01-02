@@ -82,6 +82,7 @@ func _write(text: String, at: Vector2, px: int, time: float) -> void:
 	var w := BrushWord.make(text, px, Pal.PAPER_INK)
 	w.position = at
 	sheet.add_child(w)
+	Sound.brush(time)
 	var tw := create_tween()
 	tw.tween_method(w.write.bind(0.12), 0.0, 1.0, time)
 	await tw.finished
@@ -143,6 +144,7 @@ func _seal(both: bool, at: Vector2) -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.add_child(box)
 	Pal.ink(box, "seal_case", Rect2(0, 0, 176, 176), Color(Pal.SEAL, 0.92))
+	Sound.play("stamp")
 	shake(10.0)
 	vfx("burst", sheet.position + box.position + Vector2(88, 88), 420, 0.0, Pal.YANG * 1.3, 0.5)
 

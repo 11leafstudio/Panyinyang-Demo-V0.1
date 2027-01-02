@@ -102,6 +102,7 @@ func build() -> void:
 		return
 	if boss: await _entrance()
 	else:
+		Sound.play("swap", 0.8)
 		hero.enter()
 		await foe.enter()
 	if coach: await banner(lesson.name, Pal.FROST, 0.5, "序章")
@@ -239,7 +240,7 @@ func _build_table() -> void:
 	Term.tie(self, settle_btn, "term_settle")
 
 	stage.add_child(tools)
-	Pal.button(tools, "规则", Rect2(48, 988, 160, 60), _open_rules)
+	Pal.button(tools, "规则", Rect2(48, 988, 160, 60), _open_rules).cue = "page"
 	tip_btn = Pal.button(tools, "指点", Rect2(222, 988, 160, 60), advise)
 	stage.add_child(advice)
 	idle.one_shot = true
@@ -264,6 +265,7 @@ func _deal() -> void:
 	cards = []
 	for id in d.hand:
 		cards.append(_new_card(id, Vector2(1500, 1100)))
+	Sound.play("deal", 1.0, 0.0, 0.12)
 	_fan()
 	_update()
 
@@ -325,6 +327,7 @@ func _swap(a: int, b: int) -> void:
 		var v = slot_cards[a]
 		slot_cards[a] = slot_cards[b]
 		slot_cards[b] = v
+		Sound.play("place", 1.1, -3.0)
 		_update()
 	for i in [a, b]: if slot_cards[i] != null: _seat(i)
 
@@ -347,8 +350,9 @@ func _place(v: CardView, slot: int) -> bool:
 	_seat(slot)
 	_fan()
 	_update()
-	var p: int = d.preview().chips[slot].p
-	if p != 0: beam.drop(p)
+	var c: Dictionary = d.preview().chips[slot]
+	if c.p != 0: beam.drop(c.p)
+	Sound.play("place", maxf(1.14 - 0.05 * c.w, 0.8))      # 越重的牌，落得越沉
 	return true
 
 
@@ -583,6 +587,7 @@ func settle() -> void:
 	if busy: return
 	if coach and not coach.ready: return coach.nudge()
 	busy = true
+	Sound.play("settle")
 	_clear_advice()
 	if coach: coach.settled()
 	settle_btn.scale = Vector2.ONE * 1.3
@@ -605,13 +610,16 @@ func _play() -> void:
 				side = signi(p.tilt)
 				var guas: Array = [p.again, p.gua].filter(func(g): return g != "")
 				for i in guas.size(): _show_gua(d.trigrams[guas[i]].name, (i * 2 + 1 - guas.size()) * 120.0)
+				if not guas.is_empty(): Sound.gua(d.trigrams[guas[-1]].lines)
 				if p.result in ["overturn", "struck"]:
+					Sound.play("slam")
 					await beam.slam(side)
 					shake(10)
 				else: await wait(0.18)
 			"break": await _show_break(p, side)
 			"struck": await _show_struck(p.pol)
 			"heart":
+				Sound.heart(p.now)
 				heart_bar.show_value(p.now)
 				main.set_heart(p.now)
 				await wait(0.22)
@@ -619,6 +627,7 @@ func _play() -> void:
 				shown_pol = p.pol
 				_sync_status(d.spirit)
 				if foe.pol == p.pol: continue            # 一开场就站在那一侧
+				Sound.play("swap")
 				vfx("array", foe.position + Vector2(0, -400), 620, 0.0, Color(1.1, 1.1, 1.1), 0.7)
 				if d.foe.quirk == "self": await foe.transform_to(load("res://assets/02_Characters_and_Enemies/%s.webp" % FORM_ART[p.pol]), p.pol)
 				else:
@@ -636,10 +645,12 @@ func _play() -> void:
 				heart_bar.show_value(0 if p.saved else p.form * 2)
 				main.set_heart(0 if p.saved else p.form * 2)
 				_sync_status(d.spirit)
+				Sound.play("taiji", 1.0, -3.0)
 				await hero.transform_to(load("res://assets/02_Characters_and_Enemies/hero_calm.webp"), 1, true)
 			"turn":
 				_sync_status(d.spirit)
 				if p.push != 0:
+					Sound.play("press")
 					foe.press()
 					beam.drop(signi(p.push))
 				_deal()
@@ -658,6 +669,7 @@ func _show_truths(broken: int) -> void:
 	banner("真证", Pal.YANG, 0.7, "%d 条真证，先破 %d 枚定印" % [run.file.truths.size(), broken])
 	await wait(0.2)
 	foe.hit(0.8)
+	Sound.shatter(broken)
 	_seals(d.seals)
 	await wait(1.0)
 
@@ -666,6 +678,7 @@ func _show_break(p: Dictionary, side: int) -> void:
 	var at := foe.position + Vector2(0, -foe.tall * 0.5 - foe.lift)
 	hero.pol = side if p.by == "overturn" else 1
 	if p.by == "overturn":
+		Sound.play("slash")
 		hero.attack(560.0)
 		await hero.struck
 		vfx("slash" if side > 0 else "crescent", at + Vector2(-30, 0), 760, 0.1 if side > 0 else -0.25)
@@ -678,6 +691,7 @@ func _show_break(p: Dictionary, side: int) -> void:
 		banner("兑" if p.by == "trade" else "断念", Pal.FROST, 0.4, "心劫回落，击破 %d 枚定印" % p.count)
 		foe.hit(0.8)
 	else:
+		Sound.play("taiji")
 		hero.cast()
 		await hero.struck
 		vfx("array", PIVOT + Vector2(0, 170), 900, 0.0, Color(1.4, 1.4, 1.4), 0.8)
@@ -687,6 +701,7 @@ func _show_break(p: Dictionary, side: int) -> void:
 		vfx("slash", at, 560, 0.2)
 		foe.hit(0.8)
 	var was := shown_seals
+	Sound.shatter(p.count)
 	_seals(p.left)
 	await wait(0.75)
 	if p.left > 0: await _speak(was, p.left)
@@ -731,14 +746,17 @@ func _show_gua(word: String, off: float) -> void:
 
 ## 神识回来了：失控时一击制胜，或者赢下对决，赎回活当
 func _show_back(why: String) -> void:
+	Sound.play("truth")
 	banner("神识返还" if why == "form" else "赎回", Pal.FROST, 0.6, "失控之中，以倾覆制胜" if why == "form" else "活当押下的神识，如数奉还")
 	create_tween().tween_property(spirit_row, "modulate", Color.WHITE, 0.8).from(Color(2.4, 2.4, 2.4))
 	await wait(0.9)
 
 
 func _show_struck(pol: int) -> void:
+	Sound.play("slash", 0.85)
 	foe.attack(520.0)
 	await foe.struck
+	Sound.play("hurt")
 	var at := hero.position + Vector2(0, -hero.tall * 0.5)
 	vfx("slash" if pol > 0 else "crescent", at, 700, PI)
 	hero.hit(1.2)
@@ -768,10 +786,12 @@ func _finish(win: bool) -> void:
 	if win and lesson.is_empty() and trial == "" and foe_id == run.boss():
 		await _downfall()
 	elif win:
+		Sound.play("win")
 		banner("定印尽破", Pal.YANG, 0.6)
 		await foe.die()
 	else:
 		main.set_heart(d.heart)
+		Sound.play("lose")
 		banner("失魂", Pal.side(signi(d.heart)), 0.8)
 		await hero.die()
 	await wait(0.5)
