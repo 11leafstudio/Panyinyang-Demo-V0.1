@@ -83,3 +83,8 @@ static func ramp(t: float, a: float, b: float) -> float:
 ## 第 a 秒亮起，第 b 秒收走，各用 edge 秒
 static func window(t: float, a: float, b: float, edge := 0.25) -> float:
 	return smoothstep(a, a + edge, t) * (1.0 - smoothstep(b - edge, b, t))
+
+
+## 第 i 粒的第 k 个零到一之间的数，每次问都一样
+static func dice(i: int, k: float) -> float:
+	return fposmod(sin(i * 12.9898 + k * 78.233) * 43758.5453, 1.0)

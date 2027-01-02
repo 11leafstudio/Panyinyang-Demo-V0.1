@@ -841,3 +841,29 @@ func test_places() -> void:
 	expect_eq(seen.size(), spots.size(), "有两处现场用了同一张画")
 	for id in places: expect_true(ResourceLoader.exists("res://assets/03_Stages_and_Scenes/%s.webp" % id), id + " 没有画")
 	for id in ["shop", "stage_vault"]: expect_true(not places[id].rain, id + " 在室内，不该下雨")
+
+
+## 定案落笔要写的每个字都有笔顺：人名，终卷的署名和日期。添了人没有重跑 tools/art/strokes.py，就会在这里报出来
+func test_names_can_be_written() -> void:
+	var chars: Dictionary = BrushWord.table().chars
+	var end: Dictionary = Tables.doc(Tables.LAST_CASE).case
+	for word in Tables.doc("res://data/case/people.json").people.map(func(p): return p.name) + [end.sign, end.title]:
+		for c in word:
+			if not chars.has(c):
+				expect_true(false, "「%s」的「%s」没有笔顺" % [word, c])
+				continue
+			var when: Array = chars[c].path.map(func(p): return p[0])
+			expect_true(when[0] == 0.0 and when[-1] == 1.0, c + " 没有从头写到尾")
+			expect_true(range(1, when.size()).all(func(i): return when[i] >= when[i - 1]), c + " 的笔往回走了")
+
+
+## 每桩案子都留着开场短片的位置；片子没到时，到处都当没有这回事
+func test_films() -> void:
+	var films: Array = Tables.doc("res://data/film/films.json").films
+	for path in Tables.CASES + [Tables.LAST_CASE]:
+		var id: String = Tables.doc(path).case.id
+		expect_eq(films.filter(func(f): return f.at == "open" and f.get("case_id", "") == id).size(), 1, id + " 的开场短片")
+	for f in films:
+		expect_true(f.at in ["open", "closed", "signed"], f.name + " 没有写明什么时候放")
+		expect_true(f.tail <= 0 or f.long == 0 or f.tail < f.long, f.name + " 的末段比整支还长")
+		if f.long == 0: expect_true(not Film.there(f), f.name + " 还没到，却当成到了")

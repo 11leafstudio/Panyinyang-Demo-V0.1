@@ -1,0 +1,11 @@
+{
+"films": [
+{"id": "film_yuansheng", "name": "观星祠案·开场", "at": "open", "case_id": "yuansheng", "long": 0, "tail": 6},
+{"id": "film_seal", "name": "盖印", "at": "closed", "long": 0, "tail": 0},
+{"id": "film_changsheng", "name": "当铺案·开场", "at": "open", "case_id": "changsheng", "long": 0, "tail": 6},
+{"id": "film_tingyu", "name": "听雨亭案·开场", "at": "open", "case_id": "tingyu", "long": 0, "tail": 6},
+{"id": "film_changqiao", "name": "长桥案·开场", "at": "open", "case_id": "changqiao", "long": 0, "tail": 6},
+{"id": "film_letters", "name": "四封信", "at": "open", "case_id": "zishen", "long": 0, "tail": 6},
+{"id": "film_today", "name": "今日", "at": "signed", "case_id": "zishen", "long": 0, "tail": 0}
+]
+}
