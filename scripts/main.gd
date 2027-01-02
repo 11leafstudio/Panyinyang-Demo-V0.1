@@ -229,7 +229,7 @@ func play_run() -> String:
 	if run.file.closed():
 		closed += 1
 		open = {}
-		_solve()
+		if not aside: _solve()
 		_save()
 	else: _keep()
 	set_heart(0)
