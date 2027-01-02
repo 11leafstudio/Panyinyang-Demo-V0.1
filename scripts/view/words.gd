@@ -47,8 +47,9 @@ static func gua(g: Dictionary, n: int, key := "text") -> String:
 	return g[key].replace("{n}", str(n))
 
 
-## 一列名字：只有一个写全名，几个人就写短名
+## 一列名字：只有一个写全名，几个人就写短名。终卷里点了哪个位置，写上去的都是同一个名字
 static func names(run, who: Array) -> String:
+	if run.file.same(): return run.file.doc.case.sign
 	return "、".join(who.map(func(id): return run.people[id].name if who.size() == 1 else run.people[id].short))
 
 

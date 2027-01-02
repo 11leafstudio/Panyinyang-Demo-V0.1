@@ -438,6 +438,11 @@ func _begin_turn() -> void:
 			discard = []
 		hand.append(draw_pile.pop_back())
 	var w := int(foe.push[(turn - 1) % foe.push.size()])
+	if quirk() == "self" and form == 0:
+		w += absi(heart)
+		if heart != 0 and signi(heart) != pol:
+			pol = -pol
+			log.push("swap", {"pol": pol})
 	if quirk() == "chase" and signi(carry) == pol: w += 1
 	if quirk() == "weight" and _fury: w += 2
 	if quirk() == "swarm": w = maxi(0, w - (int(foe.seals) - seals) / 3)

@@ -24,17 +24,29 @@ func build() -> void:
 	for i in n:
 		var id: String = Tables.FRONTS[i]
 		_case(docs[id], foes[docs[id].boss.foe_id].name, Vector2(960 + (i - (n - 1) / 2.0) * 600 - BOX.x / 2, 168), not fresh.is_empty() and fresh[0] == id)
-	Pal.button(stage, "返回封面", Rect2(790 if main.watch == 0 else 1500, 978, 340, 64), func(): done.emit(""))
-	if main.watch == 0: return
+	var top: int = main.top_watch()
+	Pal.button(stage, "返回封面", Rect2(790 if top == 0 else 1500, 978, 340, 64), func(): done.emit(""))
+	_last()
+	if top == 0: return
 	Pal.label(stage, "更次", Vector2(84, 948), 64, Pal.DISPLAY)
 	var all := Tables.watches()
 	for i in all.size() + 1:
 		var b := Pal.button(stage, all[i - 1].name if i > 0 else "入夜", Rect2(230 + i * 142, 956, 126, 52), pick_night.bind(i), 26)
-		b.disabled = i > main.watch
+		b.disabled = i > top
 		nights.append(b)
 	rule = Pal.rich(stage, "", Vector2(232, 1026), 24, 1220)
-	pick_night(mini(main.night, main.watch))
+	pick_night(mini(main.night, top))
 	await teach("tip_watch")
+
+
+## 右上角：终卷。四桩案子都破了才翻得开，没破全时写明还差几桩
+func _last() -> void:
+	var n: int = Tables.cases().keys().filter(func(id): return main.solved.has(id)).size()
+	if n == 0 and not main.peek: return
+	var b := Pal.button(stage, "终卷·自审", Rect2(1480, 30, 330, 64), choose.bind(Tables.LAST), 30)
+	b.disabled = not main.last_open()
+	b.mark(main.last_open())
+	Pal.label(stage, "四桩案子的真凶俱归案，方可翻开　%d / 4" % n if n < 4 else "四桩案子的真凶俱已归案", Vector2(1240, 104), 22, Pal.UI, Pal.DIM, 590, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _spots() -> Dictionary:
@@ -43,7 +55,7 @@ func _spots() -> Dictionary:
 
 ## 挑一更。底下写明这一更添的规矩
 func pick_night(i: int) -> void:
-	if i > main.watch: return
+	if i > main.top_watch(): return
 	level = i
 	for k in nights.size(): nights[k].mark(k == i)
 	var w: Dictionary = Tables.watches()[i - 1] if i > 0 else {}
@@ -71,6 +83,7 @@ func _case(doc: Dictionary, boss: String, at: Vector2, first: bool) -> void:
 	var times := int(main.fronts.get(doc.case.id, 0))
 	Pal.label(box, "已结 %d 次" % times if times > 0 else "尚未办过", Vector2(300, 546), 24, Pal.UI, Pal.DIM, BOX.x - 328, HORIZONTAL_ALIGNMENT_RIGHT)
 	if first: Pal.ink(box, "seal_first", Rect2(BOX.x - 118, 20, 92, 92), Pal.SEAL * 1.1)
+	elif main.solved.has(doc.case.id): Pal.ink(box, "seal_case", Rect2(BOX.x - 118, 20, 92, 92), Pal.SEAL * 1.1)
 	Pal.button(box, "翻开此卷", Rect2(28, 628, BOX.x - 56, 66), choose.bind(doc.case.id))
 	box.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: choose(doc.case.id))
 	for x in [[box.mouse_entered, 1.0], [box.mouse_exited, 0.82]]: x[0].connect(func(): create_tween().tween_property(art, "modulate", Color(x[1], x[1], x[1]), 0.2))

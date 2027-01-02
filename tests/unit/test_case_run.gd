@@ -2,6 +2,8 @@ extends "res://tests/test_case.gd"
 const Tables := preload("res://scripts/tables.gd")
 const Truth := preload("res://core/truth.gd")
 const RunBot := preload("res://tests/runbot.gd")
+const Bot := preload("res://tests/bot.gd")
+const Rng := preload("res://core/seeded_rng.gd")
 const OLD := "res://data/guide/casebook.json"
 
 
@@ -738,3 +740,81 @@ func test_judge_died_in_his_cell() -> void:
 		expect_eq(r.file.tell("premise").contains("大牢"), jailed, "判官入狱之后，案由要换一种说法")
 		if seen.size() == 2: return
 	expect_true(false, "两种案由都应当见到")
+
+
+# ---------- 终卷·自审 ----------
+
+## 六个位置上都是玩家自己：人人说谎；证物连对了，连到谁身上都是真证；两栏写哪两个名字都对，空了一栏就不算写完
+func test_the_last_case_is_yourself() -> void:
+	var r = Tables.new_run(3, [], Tables.LAST_CASE)
+	var f = r.file
+	var six: Array = f.doc.cast_ids
+	expect_eq(r.deck.size(), Tables.start_deck(r.cards).size() + 6, "六名嫌疑人各留下一张牌")
+	expect_true(six.all(func(who): return f.lies(who) and f.say(who) == f.part(who).lie))
+	expect_eq(r.doors()[1], r.doors()[-1], "两扇门后是同一处")
+	for side in [1, -1]:
+		for x in six.slice(0, 3):
+			for y in six.slice(3):
+				var g = Tables.new_run(3, [], Tables.LAST_CASE)
+				var to: Dictionary = g.enter(side)
+				var out: Array = g.submit(to.scene, [{"pol": 1, "from": "z_walk", "to": [x, y]}, {"pol": -1, "from": "z_write", "to": [y, x]}])
+				expect_eq(out.map(func(o): return [o.ok, o.took, o.move]), [[true, "", 0], [true, "", 0]])
+				expect_eq([g.doors(), g.boss(), g.file.heard(), g.deck.size()], [{}, "self", six, r.deck.size()])
+	var bad: Array = r.submit("mirror", [{"pol": 1, "from": "z_write", "to": six.slice(2, 4)}, {"pol": -1, "from": "z_mask", "to": six.slice(2, 4)}])
+	expect_true(bad.all(func(o): return not o.ok), "证物连错了不算")
+	expect_eq(f.accuse(six[0], six[0]), "end_open", "没有真证，名字写了也不算")
+	f.known = _all(f)
+	for x in six:
+		for y in six:
+			expect_eq(f.accuse(x, y), "end_alone")
+			expect_true(f.closed() and f.solved(1) and f.solved(-1))
+	for x in [["", ""], [six[0], ""], ["", six[5]]]:
+		expect_eq(f.accuse(x[0], x[1]), "end_open")
+		expect_true(not f.closed(), "没有写完")
+
+
+## 失控过的回合就是终卷的证物，破绽里也写着；没有失控过，就照原文写
+func test_falls_become_the_evidence() -> void:
+	var r = Tables.new_run(1, [], Tables.LAST_CASE)
+	expect_eq(["z_walk", "z_write"].map(func(id): return r.file.item(id).name), ["空白的一页", "另一张空白"])
+	expect_eq(r.file.doc.case.flaw, r.file.doc.case.calm)
+	var all: Array = []
+	for s in range(1, 30):
+		r = Tables.new_run(s, [], Tables.CASES[s % 4])
+		var d = r.start_duel(["hound", "cauldron", "froststring"][s % 3])
+		var q := Rng.new(s)
+		var want: Array = []
+		while d.over == "" and d.turn < 20:
+			var turn: int = d.turn
+			var was: int = d.form
+			Bot.turn(d, 0, q)
+			if was == 0 and d.form != 0: want.append({"case": r.file.doc.case.id, "foe": d.foe.id, "turn": turn, "pol": d.form})
+		expect_eq(r.falls(), want, "种子 %d" % s)
+		all += want
+	all = JSON.parse_string(JSON.stringify(all))                      # 存档里取出来的数带小数点
+	expect_true([1, -1].all(func(p): return all.any(func(x): return int(x.pol) == p)), "两种失控都遇得到")
+	for n in [1, 3, all.size()]:
+		r = Tables.new_run(1, [], Tables.LAST_CASE, 0, {}, 0, all.slice(-n))
+		for e in [["z_walk", 1], ["z_write", -1]]:
+			var it: Dictionary = r.file.item(e[0])
+			var had: Array = all.slice(-n).filter(func(x): return int(x.pol) == e[1])
+			if had.is_empty():
+				expect_true(it.name.contains("空白"))
+				continue
+			var x: Dictionary = had[-1]
+			expect_eq(it.name, "第%s回合" % Tables.count(int(x.turn)))
+			expect_true(it.note.begins_with("%s，对%s。" % [r.tables.cases[x.case].case.short, r.foes[x.foe].name]), it.note)
+		for x in all.slice(-mini(n, 3)): expect_true(r.file.doc.case.flaw.contains("%s第%s回合" % [r.tables.cases[x.case].case.short, Tables.count(int(x.turn))]), r.file.doc.case.flaw)
+		expect_true(not (r.file.doc.case.flaw + r.file.item("z_walk").note + r.file.item("z_write").note).contains("{"), "占位没有填上")
+	expect_eq([1, 9, 10, 11, 20, 35].map(Tables.count), ["一", "九", "十", "十一", "二十", "三十五"])
+
+
+## 照着指点打，终卷也赢得下来
+func test_the_last_duel_can_be_won() -> void:
+	var won := 0
+	for s in range(1, 9):
+		var r = Tables.new_run(s, [], Tables.LAST_CASE)
+		r.submit(r.enter(1).scene, _links(r, "mirror"))
+		Bot.play(r.start_duel(r.boss()), 3, Rng.new(s))
+		won += int(r.end_duel())
+	expect_true(won >= 7, "8 场只赢了 %d 场" % won)

@@ -7,7 +7,8 @@ const TOP := 140.0
 const FACE := 216.0
 const PAPER := Rect2(700, TOP, 520, FACE)
 const WORD := {1: "红线", -1: "银线"}
-const ASK := {1: "红线查死因：谁动的手", -1: "银线查作伪：谁布的局"}
+## 两问怎么问，证物不对时怎么说，定案那一页的题目。案件表里可以另写一套（终卷）
+const SAYS := {"ask": ["红线查死因：谁动的手", "银线查作伪：谁布的局"], "off": ["死因", "作伪"], "write": "写下名字：谁动的手，谁布的局"}
 const HOUR := {1: "子时之前", -1: "子时之后"}       ## 听雨亭案：阳门、阴门各通向哪个时辰
 const TINT := {1: Pal.SEAL, -1: Color("3f7f9c")}
 
@@ -31,6 +32,11 @@ func table(word: String, place: Texture2D = null, shade := 0.94, rain := false) 
 	backdrop(place if place else load("res://assets/04_Detective_and_Tabletop/desk.webp"), shade, rain)
 	Hairline.corners(stage, Rect2(30, 124, 1860, 752), 40.0)
 	Pal.label(stage, word, Vector2(84, 4), 104, Pal.DISPLAY)
+
+
+func says(key: String, pol := 0) -> String:
+	var x = file.doc.get("words", SAYS)[key]
+	return x if pol == 0 else x[0 if pol > 0 else 1]
 
 
 ## 这桩案子已经坐实的事。真凶的口供一定和其中一条对不上
@@ -63,6 +69,7 @@ func _person(s: Dictionary, left: bool, y: float) -> void:
 	Pal.label(col, s.name, Vector2(0, -4), 30, Pal.HEAD)
 	Pal.label(col, s.look, Vector2(0, 42), 21, Pal.UI, Pal.DIM, 202)
 	faces[s.id] = Pal.pic(box, Pal.tex(s.face), Rect2(FACE if left else 0.0, 0, FACE, FACE))
+	faces[s.id].flip_h = file.same() and not left             # 终卷：左右两列照镜子一样对着
 	_zoom(box, faces[s.id], 0.0 if left else 1.0)
 	_pin(s.id, Vector2(486 if left else 1434, y + FACE / 2))
 	if file.asked.has(s.id): _visited(s.id)
@@ -139,7 +146,13 @@ func tally() -> void:
 func paper(e: Dictionary, r: Rect2, full := true) -> Control:
 	var box := _box(e.id, r)
 	Pal.paper(box, Rect2(Vector2.ZERO, r.size))
-	_zoom(box, Pal.pic(box, Pal.tex(e.art if e.has("art") else run.cards[e.card_id].art), Rect2(12, 12, 156, r.size.y - 24)), 0.5)
+	var art := Pal.pic(box, Pal.tex(e.art if e.has("art") else run.cards[e.card_id].art), Rect2(12, 12, 156, r.size.y - 24))
+	if file.same() and e.trace != "":            # 终卷的证物是两张半身像，四边撕毛，才像贴在纸上
+		var k := minf(150.0, r.size.y - 32)
+		art.position = Vector2(92 - k / 2, (r.size.y - k) / 2)
+		art.size = Vector2(k, k)
+		art.material = Pal.shader("res://shaders/card.gdshader", {"noise": Pal.NOISE, "size": art.size, "ink_from": 1.2, "seed": 0.3 + e.pol * 0.1})
+	_zoom(box, art, 0.5)
 	Pal.label(box, e.name, Vector2(184, 16), 30, Pal.HEAD, Pal.PAPER_INK)
 	var y := 62.0
 	if full: y += Pal.label(box, e.note, Vector2(184, y), 24, Pal.SERIF, Pal.PAPER_INK, r.size.x - 208).get_minimum_size().y + 6

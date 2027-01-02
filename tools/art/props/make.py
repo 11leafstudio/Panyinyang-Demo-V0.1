@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""后加的美术件：证物、判决牌的人物特写、夜访的半身像、墨蛉群、当铺和听雨亭的背景、桥头戏台。全部出自原有图版或本目录的底稿，画风才对得上。
+"""后加的美术件：证物、判决牌的人物特写、夜访的半身像、主角的半身像、墨蛉群、当铺和听雨亭的背景、桥头戏台、终卷的镜中长街。全部出自原有图版或本目录的底稿，画风才对得上。
 
 用法：make.py <能 import bpy 的 python> <放大模型目录> <行书字体> <思源宋体> <临时目录> [只做这几样…]
 放大模型用 Real-ESRGAN 发布的 realesrgan-x4plus-anime（ncnn 版），不进仓库。
@@ -98,6 +98,47 @@ def visitors():
         sheet.paste(upscale(src.crop((x + 12, y + 12, x + 279, y + 279))).resize((n, n), Image.LANCZOS), to)
         atlas(f"hd_{who}", name, *to, n, n)
     sheet.save(ART / name, quality=84, method=6)
+
+
+def selves():
+    """主角的半身像：取自四张立绘的上半身，底色照六人画像调成一片灰墨。终卷里六个位置上坐的都是他"""
+    name, n = "02_Characters_and_Enemies/selves.webp", 480
+    at = {"calm": (82, 2, 348, 268), "guard": (206, 0, 620, 414), "yang": (160, 22, 440, 302), "yin": (64, 12, 350, 298)}
+    sheet = Image.new("RGB", (n * 2, n * 2))
+    for i, (who, box) in enumerate(at.items()):
+        m = 267
+        y, x = np.mgrid[0:m, 0:m] / m
+        smoke = 0.55 * noise(m, m, 64, 21 + i) + 0.30 * noise(m, m, 24, 31 + i) + 0.15 * noise(m, m, 8, 41 + i)
+        low = np.clip((y - 0.28) / 0.72, 0, 1)                         # 上暗下亮，两边暗角
+        v = 32 + 185 * np.clip((smoke - 0.50 + 0.42 * low) / 0.5, 0, 1) * (0.28 + 0.72 * low) * (1 - 0.55 * np.clip(np.hypot(x - .5, y - .62) * 1.5 - .35, 0, 1))
+        back = Image.fromarray(np.repeat(v[..., None], 3, -1).clip(0, 255).astype(np.uint8)).convert("RGBA")
+        body = Image.open(ART / f"02_Characters_and_Enemies/hero_{who}.webp").convert("RGBA")
+        if who == "guard": ImageDraw.Draw(body).polygon([(0, 0), (300, 0), (300, 100), (235, 226), (0, 226)], fill=(0, 0, 0, 0))  # 悬在一旁的折扇会被切掉半边，不要它
+        body = body.crop(box).resize((m, m), Image.LANCZOS)
+        ink = Image.new("RGBA", (m, m), (12, 13, 16, 0))               # 人身后垫一圈淡墨，和底色分开
+        ink.putalpha(body.getchannel("A").filter(ImageFilter.GaussianBlur(7)).point(lambda a: a * 7 // 10))
+        back.alpha_composite(ink)
+        back.alpha_composite(body)
+        to = n * (i % 2), n * (i // 2)
+        sheet.paste(upscale(back).resize((n, n), Image.LANCZOS), to)
+        atlas(f"self_{who}", name, *to, n, n)
+    sheet.save(ART / name, quality=86, method=6)
+
+
+def mirror():
+    """终卷的长街：桥头那条街沿着月亮对折，左边照旧是朱灯，右边的灯一律换成寒银"""
+    src = Image.open(ART / "03_Stages_and_Scenes/stage_bridge.webp").convert("RGB")
+    mid = 853                                                          # 月亮的正中，当作镜面
+    w = 1344 - 2 * (1344 - mid) if mid < 672 else 672
+    left = src.crop((mid - w, 0, mid, src.height))
+    a = np.asarray(ImageOps.mirror(left)).astype(float)
+    red = np.clip((a[..., 0] - np.maximum(a[..., 1], a[..., 2]) - 14) / 46, 0, 1)[..., None]
+    cold = np.stack([a[..., 0] * .46 + a[..., 1] * .2, a[..., 0] * .80 + a[..., 1] * .2, a[..., 0] * .93 + a[..., 2] * .2], -1)
+    right = Image.fromarray((a * (1 - red) + cold * red).clip(0, 255).astype(np.uint8))
+    both = Image.new("RGB", (w * 2, src.height))
+    both.paste(left, (0, 0))
+    both.paste(right, (w, 0))
+    ImageOps.fit(upscale(both), (1600, 900), Image.LANCZOS).save(ART / "03_Stages_and_Scenes/stage_mirror.webp", quality=84, method=6)
 
 
 def swarm():
@@ -243,5 +284,5 @@ def puppet():
 
 if __name__ == "__main__":
     TMP.mkdir(parents=True, exist_ok=True)
-    for job in [props, persons, visitors, swarm, places, theatre, puppet]:
+    for job in [props, persons, visitors, selves, mirror, swarm, places, theatre, puppet]:
         if len(sys.argv) < 7 or job.__name__ in sys.argv[6:]: job()

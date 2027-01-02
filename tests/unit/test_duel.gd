@@ -278,6 +278,22 @@ func test_quirks() -> void:
 	expect_eq(d.carry, -1, "滑音")
 
 
+## 照影：站在玩家心劫的一侧，偏几格就多压几点；居中时不换边。开场就照着站，钥匙能让它停一回合
+func test_the_mirror_stands_where_you_lean() -> void:
+	for x in [[-3, -1, -4], [0, 1, 1], [2, 1, 3]]:
+		var d = _duel([], {"quirk": "self", "push": [1]}, x[0])
+		expect_eq([d.pol, d.push], [x[1], x[2]], "心劫 %d" % x[0])
+	var d = _duel(["abacus", "abacus", "jadewall"], {"quirk": "self", "push": [1]})
+	_put(d, ["abacus", "abacus", "jadewall"])
+	var f: Dictionary = d.forecast()
+	d.settle()
+	expect_eq([d.heart, d.pol, d.push, f.push], [-2, -1, -3, -3], "倾覆把心劫带到阴 2，它跟着站过来")
+	d = _duel(["ev_keys", "abacus", "abacus"], {"quirk": "self", "push": [1]})
+	_put(d, ["ev_keys", "abacus", "abacus"])
+	d.settle()
+	expect_eq([signi(d.heart), d.pol, d.push], [-1, 1, 1], "钥匙在场，这一回合照不见")
+
+
 ## 借面：下回合施压等于这回合打出的最重一张牌，加重过的照加重之后算；一张没出，也压 1。预告和实际一致
 func test_mimic_pushes_with_your_heaviest_card() -> void:
 	var d = _duel(["stele", "jadewall", "ev_fan", "redline"], {"quirk": "mimic", "pol": -1, "limit": 30, "push": [2]})

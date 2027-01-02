@@ -6,7 +6,7 @@ const Tables := preload("res://scripts/tables.gd")
 const Truth := preload("res://core/truth.gd")
 const Record := preload("res://scripts/record.gd")
 const SAVE := "user://case.json"
-const SAVED := ["open", "last", "closed", "fronts", "marks", "done", "seen", "watch", "night", "read"]
+const SAVED := ["open", "last", "closed", "fronts", "marks", "done", "seen", "watch", "night", "read", "solved", "falls"]
 const CASE := "res://data/case/%s.json"
 const OLD_CASE := "old_ferry"
 const DRAWS := 8                    ## 抽案子时比几种真相，挑没读过的段落最多的
@@ -24,8 +24,11 @@ var done: Array = []                ## 序章里打过或跳过的课。以后�
 var seen: Array = []                ## 讲过的首次提示
 var watch := 0                      ## 开到第几更。后案两名俱判中，便开下一更
 var night := 0                      ## 上一回挑的是第几更
-var opened := false                 ## 刚刚又开了一更，判录底下说一声
+var news: Array = []                ## 刚刚新开启的东西，判录底下说一声
 var read: Array = []                ## 案卷：判录里读过的段落
+var solved: Array = []              ## 两名真凶俱已归案的案子。四桩都在，终卷便开
+var falls: Array = []               ## 玩家最近失控过的回合，见 CaseRun.falls。终卷的证物就是它们
+var peek := false                   ## 动作台里点了「全部开启」：更次和终卷都可以选。给制作人验收用，只在这一次打开时有效，不写进存档
 var auto: Callable                  ## 自动测试：每换一页叫一次
 var fixed_seed := 0
 
@@ -138,10 +141,10 @@ func play_run() -> String:
 	if open.is_empty():
 		var id: String = await show_screen(ChooseScreen.new())
 		if id == "": return "title"
-		open = {"case": id, "seed": _deal(Tables.doc(CASE % id), [], [], last), "known": [], "book": {}, "watch": night}
-	run = Tables.new_run(fixed_seed if fixed_seed != 0 else randi() % 1000000 + 1, open.known, CASE % open.case, int(open.seed), open.book, int(open.get("watch", 0)))
+		open = {"case": id, "seed": _deal(Tables.doc(CASE % id), [], [], last), "known": [], "book": {}, "watch": 0 if id == Tables.LAST else night}
+	run = Tables.new_run(fixed_seed if fixed_seed != 0 else randi() % 1000000 + 1, open.known, CASE % open.case, int(open.seed), open.book, int(open.get("watch", 0)), falls)
 	Words.tune(run.t)
-	opened = false
+	news = []
 	while await _case() and run.has_next():
 		# 前案定了：读判录，收判决，随即翻开后案
 		await show_screen(EndingScreen.new(), {"run": run})
@@ -155,10 +158,7 @@ func play_run() -> String:
 	if run.file.closed():
 		closed += 1
 		open = {}
-		if run.file.solved(1) and run.file.solved(-1) and run.t.watch == watch and watch < Tables.watches().size():
-			watch += 1
-			night = watch
-			opened = true
+		_solve()
 		_save()
 	else: _keep()
 	set_heart(0)
@@ -166,6 +166,35 @@ func play_run() -> String:
 	# 前案漏掉的人在后案落网：先把前案的判录补全
 	if run.past and not run.past.later.is_empty(): await show_screen(EndingScreen.new(), {"run": run, "file": run.past})
 	return await show_screen(EndingScreen.new(), {"run": run})
+
+
+## 后案结了：记下哪几桩已经破了，看看有没有新开的东西
+func _solve() -> void:
+	var was := last_open()
+	for f in [run.past, run.file]: if f and f.solved(1) and f.solved(-1) and not solved.has(f.doc.case.id): solved.append(f.doc.case.id)
+	if last_open() and not was: news.append("「终卷·自审」已开启：四桩案子的真凶俱已归案，开卷时可以翻开。")
+	if run.past and run.file.solved(1) and run.file.solved(-1) and run.t.watch == watch and watch < Tables.watches().size():
+		var w: Dictionary = Tables.watches()[watch]
+		watch += 1
+		night = watch
+		news.append("「%s·%s」已开启：%s开卷时可以选定。" % [w.name, w.word, w.text])
+
+
+## 开卷时最高能选到第几更
+func top_watch() -> int:
+	return Tables.watches().size() if peek else watch
+
+
+## 四桩案子都破了，终卷才开
+func last_open() -> bool:
+	return peek or Tables.cases().keys().all(func(id): return solved.has(id))
+
+
+## 对决。失控过的回合记下来，留到终卷
+func _duel(foe: String) -> bool:
+	var won: bool = await show_screen(DuelScreen.new(), {"run": run, "foe_id": foe})
+	if not run.file.same(): falls = (falls + run.falls()).slice(-20)
+	return won
 
 
 ## 办一桩案子：过门、会首领、定案。倒在半路，返回 false
@@ -178,21 +207,21 @@ func _case() -> bool:
 		set_heart(run.heart)
 		match to.kind:
 			"duel":
-				if await show_screen(DuelScreen.new(), {"run": run, "foe_id": to.foe}):
+				if await _duel(to.foe):
 					await show_screen(PickScreen.new(), {"run": run, "kind": "reward", "side": side})
 			"desk":
 				await show_screen(DeskScreen.new(), {"run": run, "scene_id": to.scene})
 				_keep()
 			"visit": await show_screen(VisitScreen.new(), {"run": run})
 			_: await show_screen(PickScreen.new(), {"run": run, "kind": to.kind, "side": side})
-	if run.over != "" or not await show_screen(DuelScreen.new(), {"run": run, "foe_id": run.boss()}): return false
+	if run.over != "" or not await _duel(run.boss()): return false
 	await show_screen(VerdictScreen.new(), {"run": run})
 	return true
 
 
 ## 抽一桩案子的真相，返回它的种子。比过几种，挑没读过的段落最多的那一种；bar 是上一卷的两名真凶，不重样
 func _deal(doc: Dictionary, caught: Array, loose: Array, bar: Array) -> int:
-	if fixed_seed != 0: return 0
+	if fixed_seed != 0 or doc.has("truth"): return 0
 	var all := Tables.rows(Tables.doc("res://data/case/people.json").marks)
 	var best := 0
 	var most := -1
