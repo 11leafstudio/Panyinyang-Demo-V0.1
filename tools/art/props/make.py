@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""后加的美术件：证物、判决牌的人物特写、墨蛉群、当铺和听雨亭的背景、桥头戏台。全部出自原有图版或本目录的底稿，画风才对得上。
+"""后加的美术件：证物、判决牌的人物特写、夜访的半身像、墨蛉群、当铺和听雨亭的背景、桥头戏台。全部出自原有图版或本目录的底稿，画风才对得上。
 
 用法：make.py <能 import bpy 的 python> <放大模型目录> <行书字体> <思源宋体> <临时目录> [只做这几样…]
 放大模型用 Real-ESRGAN 发布的 realesrgan-x4plus-anime（ncnn 版），不进仓库。
@@ -85,6 +85,19 @@ def persons():
         sheet.paste(ImageOps.fit(upscale(src.crop(box)), (w, h), Image.LANCZOS), (x, y))
         atlas(f"pn_{n}", name, x, y, w, h)
     sheet.save(ART / name, quality=86, method=6)
+
+
+def visitors():
+    """夜访时的半身像：画像去掉画框，放大。桌面上的小画像仍用原图版"""
+    src = Image.open(ART / "02_Characters_and_Enemies/portraits.webp").convert("RGB")
+    name, n = "02_Characters_and_Enemies/visitors.webp", 480
+    at = {"pawnbroker": (527, 408), "coroner": (916, 57), "diviner": (138, 57), "songstress": (527, 57), "monk": (916, 408), "judge": (138, 408)}
+    sheet = Image.new("RGB", (n * 3, n * 2))
+    for i, (who, (x, y)) in enumerate(at.items()):
+        to = n * (i % 3), n * (i // 3)
+        sheet.paste(upscale(src.crop((x + 12, y + 12, x + 279, y + 279))).resize((n, n), Image.LANCZOS), to)
+        atlas(f"hd_{who}", name, *to, n, n)
+    sheet.save(ART / name, quality=84, method=6)
 
 
 def swarm():
@@ -230,5 +243,5 @@ def puppet():
 
 if __name__ == "__main__":
     TMP.mkdir(parents=True, exist_ok=True)
-    for job in [props, persons, swarm, places, theatre, puppet]:
+    for job in [props, persons, visitors, swarm, places, theatre, puppet]:
         if len(sys.argv) < 7 or job.__name__ in sys.argv[6:]: job()
