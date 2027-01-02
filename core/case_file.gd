@@ -24,11 +24,14 @@ var gone: Array = []                ## 已经赎走的
 var picks: Array = [[], []]         ## 定案写下的名字：[阳凶, 阴凶]，空着就是没写。长桥案的阳凶可以写几个
 var over := ""                      ## 这桩案子的结局
 var later: Array = []               ## 前案漏掉、到后案才判中的人
+var planted := ""                   ## 栽赃的那件证物。没有就是空的，下同
+var mute := ""                      ## 不肯开口的那个人
+var asked := {}                     ## 夜访问过谁、问了什么：人 -> ["self" 随身之物, "yin" 布局之人]
 var _desks := {}                    ## 每处现场。证物的次序每局重排
 
 
-## order 是本局的种子，只管证物怎么排、哪几件有当期。past 是前案的卷宗，没有就是 null
-func _init(tables: Dictionary, p_doc: Dictionary, p_seed: int, order: int, p_known: Array = [], past = null) -> void:
+## order 是本局的种子，只管证物怎么排、哪几件有当期。past 是前案的卷宗，没有就是 null。t 是调参表，入了更才有栽赃和缄口
+func _init(tables: Dictionary, p_doc: Dictionary, p_seed: int, order: int, p_known: Array = [], past = null, t := {}) -> void:
 	doc = p_doc
 	people = tables.people
 	marks = tables.marks
@@ -43,6 +46,8 @@ func _init(tables: Dictionary, p_doc: Dictionary, p_seed: int, order: int, p_kno
 	var q := SeededRng.new(order * 31 + 7)
 	for s in doc.scenes: _desks[s.id] = _desk(s, q.shuffled(s.items))
 	if doc.get("redeem", false): due = _terms(q)
+	if int(t.get("plant", 0)) > 0: _plant(SeededRng.new(case_seed * 53 + 29))
+	if int(t.get("mute", 0)) > 0: _hush(SeededRng.new(case_seed * 59 + 31))
 
 
 ## 一处现场：真凶在哪件证物上留了痕，这道痕迹左右各是谁留得下
@@ -70,6 +75,32 @@ func _terms(q) -> Array:
 
 func _item(s: Dictionary, pol: int) -> String:
 	return s.items.filter(func(e): return int(e.pol) == pol)[0].id
+
+
+## 栽赃：一件与案情无关的证物，也留了一道痕迹，尽量指着两个清白、又不在狱中的人。
+## 它的记录照旧写着许久没有人动过，破绽就在这里。当期最先到的那一件不用，免得还没看见就被赎走。
+func _plant(q) -> void:
+	var s: Dictionary = q.shuffled(doc.scenes.filter(func(x): return not due.has(_item(x, 0))))[0]
+	planted = _item(s, 0)
+	var least := 9
+	var pick: Array = []
+	for m in marks:
+		if truth.marks[s.id].has(m): continue
+		var n: int = [marks[m].left_id, marks[m].right_id].filter(func(who): return lies(who) or caught.has(who)).size()
+		if n < least:
+			least = n
+			pick = []
+		if n == least: pick.append(m)
+	var e: Dictionary = _desks[s.id].evidence.filter(func(x): return x.id == planted)[0]
+	e.trace = "%s%s。" % [e.spot, marks[pick[q.next_int(0, pick.size() - 1)]].trace]
+
+
+## 缄口：真证牵得出来的人里，有一个不肯开口。狱中的人、已经成了画像的死者不算
+func _hush(q) -> void:
+	var from: Array = []
+	for a in truth_list(false): for who in a.to_ids:
+		if not from.has(who) and not caught.has(who) and not doc.get("visits", {}).has(who): from.append(who)
+	if not from.is_empty(): mute = from[q.next_int(0, from.size() - 1)]
 
 
 ## 又走完一程：到今天为止，当期已满的都被赎走了
@@ -137,8 +168,9 @@ func truth_list(got: bool) -> Array:
 
 # ---------- 口供 ----------
 
-## 真凶必说谎，旁人说的都是实话
+## 真凶必说谎，旁人说的都是实话。不肯开口的人，登门问过才有话
 func say(who: String) -> String:
+	if who == mute: return reply(who, "self") if "self" in asked.get(who, []) else "（闭口不答。）"
 	return part(who)["lie" if lies(who) else "truth"]
 
 
@@ -156,6 +188,26 @@ func heard() -> Array:
 	for a in truth_list(true):
 		for who in a.to_ids: if not out.has(who): out.append(who)
 	return out
+
+
+## 听过他说话的人：录过口供的，加上夜访时问过随身之物的。是不是真凶，凭这句话就看得出
+func told() -> Array:
+	var out: Array = heard().filter(func(who): return who != mute)
+	return out + asked.keys().filter(func(who): return "self" in asked[who] and not out.has(who))
+
+
+## 夜访时的回答。问随身之物，说谎的人所答与画像不符；问布局之人，说谎的人指反的一列
+func reply(who: String, what: String) -> String:
+	var l: Dictionary = doc.get("visits", {}).get(who, people[who].visit)
+	if what == "self": return l["lie" if lies(who) else "truth"]
+	return l.point.format({"side": "左边" if points(who) == "left" else "右边"}) if points(who) != "" else l.truth
+
+
+## 问他布局的人在哪一列，他指的是 left 还是 right。画像不会作答，就是空的
+func points(who: String) -> String:
+	var at: String = people[truth.yin_id].wing
+	if lies(who): return "right" if at == "left" else "left"
+	return "" if doc.get("visits", {}).has(who) else at
 
 
 # ---------- 定案 ----------

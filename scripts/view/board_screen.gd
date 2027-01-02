@@ -1,6 +1,6 @@
 class_name BoardScreen
 extends Screen
-## 勘案和定案共用的桌面：左右两列人物，中间是证物，红线和银线把它们连起来。
+## 勘案、夜访和定案共用的桌面：左右两列人物，中间是证物，红线和银线把它们连起来。
 
 const ROW := 250.0                 ## 人物一行的高
 const TOP := 140.0
@@ -22,12 +22,13 @@ var nodes := {}                    ## id -> 那一块画面
 var faces := {}                    ## 人物 -> 画像
 var _cols := {}                    ## 人物 -> 画像旁边那一栏字
 var _talk: Array = []              ## 已经摆出口供的人
+var _memo: Control                 ## 翻出来的夜访答话
 var _note_tw: Tween
 
 
-func table(word: String) -> void:
+func table(word: String, place: Texture2D = null, shade := 0.94, rain := false) -> void:
 	if file == null: file = run.file
-	backdrop(load("res://assets/04_Detective_and_Tabletop/desk.webp"), 0.94)
+	backdrop(place if place else load("res://assets/04_Detective_and_Tabletop/desk.webp"), shade, rain)
 	Hairline.corners(stage, Rect2(30, 124, 1860, 752), 40.0)
 	Pal.label(stage, word, Vector2(84, 4), 104, Pal.DISPLAY)
 
@@ -64,21 +65,62 @@ func _person(s: Dictionary, left: bool, y: float) -> void:
 	faces[s.id] = Pal.pic(box, Pal.tex(s.face), Rect2(FACE if left else 0.0, 0, FACE, FACE))
 	_zoom(box, faces[s.id], 0.0 if left else 1.0)
 	_pin(s.id, Vector2(486 if left else 1434, y + FACE / 2))
+	if file.asked.has(s.id): _visited(s.id)
 	if not file.caught.has(s.id): return
 	# 前案判中的人还在牢里：画像暗下去，盖一方囚印
 	faces[s.id].self_modulate = Color(0.42, 0.42, 0.48)
 	Pal.ink(faces[s.id], "seal_jailed", Rect2(30, 22, 156, 156), Color(Pal.SEAL, 0.92))
 
 
-## 口供：真证牵出来的人才会开口
+## 口供：真证牵出来的人才会开口。不肯开口的那一个，一开始就标明
 func speak() -> void:
-	for id in file.heard():
+	for id in file.heard() + ([file.mute] if file.mute != "" else []):
 		if _talk.has(id) or not _cols.has(id): continue
 		_talk.append(id)
-		var say: String = file.say(id)
-		var l := Pal.label(_cols[id], say if say.begins_with("（") else "「%s」" % say, Vector2(0, 120), 24, Pal.SERIF, Pal.FROST, 206)
+		var l := Pal.label(_cols[id], quote(file.say(id)), Vector2(0, 120), 24, Pal.SERIF, Pal.FROST, 206)
 		l.modulate.a = 0.0
 		create_tween().tween_property(l, "modulate:a", 1.0, 0.5)
+
+
+## 说出口的话加引号；画像不语之类的旁白不加
+static func quote(say: String) -> String:
+	return say if say.begins_with("（") else "「%s」" % say
+
+
+## 夜访问过的人，画像上盖一方「访」字印。点开它，再看一遍当时的答话
+func _visited(id: String) -> void:
+	var b := TextureButton.new()
+	b.texture_normal = Pal.kit("seal_visit")
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	b.self_modulate = Color("d3d8de")
+	b.position = Vector2(8, 8)
+	b.size = Vector2(50, 50)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.pressed.connect(recall.bind(id))
+	faces[id].add_child(b)
+
+
+func recall(id: String) -> void:
+	var was := _memo != null and is_instance_valid(_memo)
+	if was: _memo.queue_free()
+	_memo = null
+	if was: return
+	_memo = Control.new()
+	_memo.z_index = 6
+	_memo.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: recall(id))
+	stage.add_child(_memo)
+	var text := Control.new()
+	Pal.label(text, "夜访", Vector2(30, 6), 44, Pal.DISPLAY, Pal.PAPER_INK)
+	Pal.label(text, run.people[id].name, Vector2(124, 20), 26, Pal.HEAD, Color(Pal.PAPER_INK, 0.62))
+	var y := 74.0
+	for what in file.asked[id]: y += Pal.label(text, quote(file.reply(id, what)), Vector2(30, y), 24, Pal.SERIF, Pal.PAPER_INK, 462).get_minimum_size().y + 8.0
+	_memo.size = Vector2(520, y + 20.0)
+	_memo.position = Vector2(700, clampf(boxes[id].position.y - 20.0, TOP, 860.0 - _memo.size.y))
+	Pal.slab(_memo, Rect2(Vector2(-10, -14), _memo.size + Vector2(20, 28)))      # 底下垫一层墨，和桌上的证物分开
+	Pal.paper(_memo, Rect2(Vector2.ZERO, _memo.size), 9.0)
+	_memo.add_child(text)
 
 
 ## 每条真证在它牵出的两个人身上各留一方小印。同一个人身上有两方同色的，就是真凶

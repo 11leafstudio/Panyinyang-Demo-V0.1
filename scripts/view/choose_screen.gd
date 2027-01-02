@@ -1,11 +1,15 @@
 class_name ChooseScreen
 extends Screen
 ## 开卷：几桩旧案里挑一桩先办，判完随即接办判官失魂案。每桩写明案情、自己的规矩和守在最后的首领。
+## 办成过一卷之后，底下多一排更次，越往后越难。
 
 const Tables := preload("res://scripts/tables.gd")
 const BOX := Vector2(540, 770)
 const PIC := Vector2(540, 304)
 
+var level := 0                     ## 挑了第几更
+var nights: Array = []             ## 更次的几颗钮
+var rule: RichTextLabel
 var _gone := false
 
 
@@ -20,7 +24,30 @@ func build() -> void:
 	for i in n:
 		var id: String = Tables.FRONTS[i]
 		_case(docs[id], foes[docs[id].boss.foe_id].name, Vector2(960 + (i - (n - 1) / 2.0) * 600 - BOX.x / 2, 168), not fresh.is_empty() and fresh[0] == id)
-	Pal.button(stage, "返回封面", Rect2(790, 986, 340, 64), func(): done.emit(""))
+	Pal.button(stage, "返回封面", Rect2(790 if main.watch == 0 else 1500, 978, 340, 64), func(): done.emit(""))
+	if main.watch == 0: return
+	Pal.label(stage, "更次", Vector2(84, 948), 64, Pal.DISPLAY)
+	var all := Tables.watches()
+	for i in all.size() + 1:
+		var b := Pal.button(stage, all[i - 1].name if i > 0 else "入夜", Rect2(230 + i * 142, 956, 126, 52), pick_night.bind(i), 26)
+		b.disabled = i > main.watch
+		nights.append(b)
+	rule = Pal.rich(stage, "", Vector2(232, 1026), 24, 1220)
+	pick_night(mini(main.night, main.watch))
+	await teach("tip_watch")
+
+
+func _spots() -> Dictionary:
+	return {"nights": Rect2(70, 940, 1400, 128)}
+
+
+## 挑一更。底下写明这一更添的规矩
+func pick_night(i: int) -> void:
+	if i > main.watch: return
+	level = i
+	for k in nights.size(): nights[k].mark(k == i)
+	var w: Dictionary = Tables.watches()[i - 1] if i > 0 else {}
+	rule.text = Words.fill("平常的夜里，不添别的规矩。" if i == 0 else "[k]%s[/k]　%s" % [w.word, w.text] + ("" if i == 1 else "前面几更的规矩照旧。"))
 
 
 func _case(doc: Dictionary, boss: String, at: Vector2, first: bool) -> void:
@@ -52,4 +79,5 @@ func _case(doc: Dictionary, boss: String, at: Vector2, first: bool) -> void:
 func choose(id: String) -> void:
 	if _gone: return
 	_gone = true
+	main.night = level
 	done.emit(id)

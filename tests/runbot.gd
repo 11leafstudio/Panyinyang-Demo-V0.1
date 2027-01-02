@@ -5,6 +5,8 @@ const Tables := preload("res://scripts/tables.gd")
 const Rng := preload("res://core/seeded_rng.gd")
 const Bot := preload("res://tests/bot.gd")
 
+static var night := 0               ## 粗测难度时用：1 逢夜访必去，-1 从不去，0 照 door 走
+
 static func play(seed_value: int, level: int, door := 0, path := Tables.FRONT, book := {}):
 	var r = Tables.new_run(seed_value, [], path, 0, book)
 	var q := Rng.new(seed_value + 99)
@@ -24,6 +26,7 @@ static func _case(r, level: int, door: int, q) -> void:
 		var side: int = door if absi(door) == 1 else q.next_int(0, 1) * 2 - 1
 		if door == 2 and doors[1].kind == "desk" and doors[-1].kind != "desk": side = 1
 		if door == 2 and doors[-1].kind == "desk" and doors[1].kind != "desk": side = -1
+		if night != 0 and doors[r.lamp].kind == "visit": side = r.lamp * night
 		var to: Dictionary = r.enter(side)
 		match to.kind:
 			"duel":
@@ -35,6 +38,9 @@ static func _case(r, level: int, door: int, q) -> void:
 				for a in r.file.desk(to.scene).answers:
 					links.append({"pol": a.pol, "from": a.from_id, "to": a.to_ids if level > 0 else [["pawnbroker", "coroner", "diviner"][q.next_int(0, 2)], ["songstress", "monk", "judge"][q.next_int(0, 2)]]})
 				r.submit(to.scene, links)
+			"visit":
+				var who: String = _call_on(r, level, q)
+				for what in ["self", "yin"]: r.ask(who, what)
 			"pawnshop":
 				r.pawn(r.offers(side, "pawnshop")[0])
 				if r.deck.has("wronged"): r.remove("wronged")
@@ -46,17 +52,30 @@ static func _case(r, level: int, door: int, q) -> void:
 		r.accuse(who[0], who[1])
 
 
+## 登谁的门。会推的人去问问过之后剩得最少的那一个，乱打的随便敲一家
+static func _call_on(r, level: int, q) -> String:
+	var open: Array = r.file.doc.cast_ids.filter(r.can_visit)
+	if level == 0: return open[q.next_int(0, open.size() - 1)]
+	var left := {}
+	for who in open:
+		r.file.asked = {who: ["self", "yin"]}
+		left[who] = suspects(r.file).size()
+	r.file.asked = {}
+	open.sort_custom(func(a, b): return left[a] < left[b])
+	return open[0]
+
+
 static func _duel(r, foe: String, level: int, q) -> bool:
 	Bot.play(r.start_duel(foe), level, q)
 	return r.end_duel()
 
 
 ## 照桌上摆着的东西，还说得通的真凶组合：[[阳凶几个人, 阴凶一个人]…]。f 是一桩案子的卷宗。
-## 只用玩家看得到的：同色真证都要经过他；开过口的人里，说谎的恰好就是真凶；已经入狱的不会是。
+## 只用玩家看得到的：同色真证都要经过他；开过口的人里，说谎的恰好就是真凶；夜访时指的那一列，说谎的人指反了；已经入狱的不会是。
 ## 动手的可能是四个人的案子，还要试四人同谋：两条红线各牵着其中两个，没有重样的。
 static func suspects(f) -> Array:
 	var out: Array = []
-	var liars: Array = f.heard().filter(f.lies)
+	var liars: Array = f.told().filter(f.lies)
 	var red: Array = f.truth_list(true).filter(func(a): return a.pol > 0)
 	var hands: Array = f.doc.cast_ids.map(func(x): return [x])
 	if f.doc.get("crowd", false): hands += fours(f)
@@ -65,7 +84,10 @@ static func suspects(f) -> Array:
 			var ok: bool = not f.caught.has(y) and not x.any(func(w): return f.caught.has(w))
 			for a in f.truth_list(true): ok = ok and (a.to_ids.has(y) if a.pol < 0 else (a.to_ids.has(x[0]) if x.size() == 1 else a.to_ids.all(func(w): return x.has(w))))
 			if x.size() == 4 and red.size() == 2: ok = ok and red[0].to_ids.all(func(w): return not red[1].to_ids.has(w))
-			for who in f.heard(): ok = ok and liars.has(who) == (who == y or x.has(who))
+			for who in f.told(): ok = ok and liars.has(who) == (who == y or x.has(who))
+			for who in f.asked:
+				var side: String = f.points(who) if "yin" in f.asked[who] else ""
+				if side != "": ok = ok and (f.people[y].wing == side) != (who == y or x.has(who))
 			if ok: out.append([x, [y]])
 	return out
 

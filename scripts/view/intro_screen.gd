@@ -20,8 +20,15 @@ func build() -> void:
 		l.modulate.a = 0.0
 		create_tween().tween_property(l, "modulate:a", 1.0, 0.5).set_delay(0.5 + (y - 786) / 60.0)
 		y += 46
-	Pal.rim(Pal.label(stage, _foot(), Vector2(0, 936), 24, Pal.UI, Pal.DIM, 1920, HORIZONTAL_ALIGNMENT_CENTER))
+	Pal.rim(Pal.label(stage, _foot() + _rules(), Vector2(0, 936), 24, Pal.UI, Pal.DIM, 1920, HORIZONTAL_ALIGNMENT_CENTER))
 	Pal.button(stage, "接案", Rect2(790, 986, 340, 64), func(): done.emit(null))
+
+
+## 入了更的一卷，把添上的几条规矩报一遍名字
+func _rules() -> String:
+	if run.t.watch == 0: return ""
+	var all: Array = Words.Tables.watches().slice(0, run.t.watch)
+	return "　　%s：%s。" % [all[-1].name, "、".join(all.map(func(w): return w.word))]
 
 
 ## 底下那行小字：这一桩和另一桩怎么相连

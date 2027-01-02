@@ -1,7 +1,7 @@
 {"steps": [
 {"id":"leg_enter","name":"入局","yang":{"kind":"duel","pool_ids":["inkmite"]},"yin":{"kind":"vault"}},
 {"id":"leg_first","name":"初勘","yang":{"kind":"desk","scene":0},"yin":{"kind":"desk","scene":1}},
-{"id":"leg_night","name":"夜行","yang":{"kind":"duel","pool_ids":["hound","censer"],"spare_ids":["swarm","cauldron"]},"yin":{"kind":"duel","pool_ids":["umbrella","talisman"],"spare_ids":["froststring","puppet"]}},
+{"id":"leg_night","name":"夜行","yang":{"kind":"duel","pool_ids":["hound","censer"],"spare_ids":["swarm","cauldron"]},"yin":{"kind":"duel","pool_ids":["umbrella","talisman"],"spare_ids":["froststring","puppet"]},"aside":"visit"},
 {"id":"leg_again","name":"复勘","yang":{"kind":"desk","scene":0,"instead":"pawnshop"},"yin":{"kind":"desk","scene":1,"instead":"pavilion"}},
 {"id":"leg_gate","name":"重关","yang":{"kind":"duel","pool_ids":["cauldron","swarm"],"spare_ids":["hound","censer"]},"yin":{"kind":"duel","pool_ids":["froststring","puppet"],"spare_ids":["umbrella","talisman"]}},
 {"id":"leg_bridge","name":"过桥","yang":{"kind":"desk","scene":0},"yin":{"kind":"desk","scene":0}},

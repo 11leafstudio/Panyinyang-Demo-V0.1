@@ -32,7 +32,10 @@ func build() -> void:
 	var tall := maxf(y + 40.0, 420.0)
 	sheet.position = Vector2(LEFT, 486.0 - tall / 2)
 	sheet.move_child(Pal.paper(sheet, Rect2(0, 0, WIDE, tall), 14.0), 0)
-	Pal.label(stage, _trail(), Vector2(LEFT, 936), 22, Pal.UI, Pal.DIM, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
+	if main.opened and file == run.file:
+		var w: Dictionary = Words.Tables.watches()[main.watch - 1]
+		Pal.label(stage, "「%s·%s」已开启：%s开卷时可以选定。" % [w.name, w.word, w.text], Vector2(LEFT, 932), 26, Pal.HEAD, Pal.YANG_TEXT, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
+	else: Pal.label(stage, _trail(), Vector2(LEFT, 936), 22, Pal.UI, Pal.DIM, WIDE, HORIZONTAL_ALIGNMENT_CENTER)
 	var list: Array = [["再开一卷" if file.closed() else "续查此案", "again"], ["回到封面", "title"]]
 	if file == run.past: list = [["再看后案", ""]]
 	elif run.over == "": list = [["续办后案", ""]]       # 前案刚判完，后案接着就来

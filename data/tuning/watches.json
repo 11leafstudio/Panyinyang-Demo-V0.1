@@ -1,0 +1,7 @@
+{"watches": [
+{"id":"watch_1","name":"一更","word":"夜深","set":{"foe_seals":2},"text":"敌方的定印增加 2 枚。"},
+{"id":"watch_2","name":"二更","word":"栽赃","set":{"plant":1},"text":"与案情无关的一件证物，也留着痕迹，指向清白的人。"},
+{"id":"watch_3","name":"三更","word":"风急","set":{"foe_push":1},"text":"敌方每次施压增加 1 点。"},
+{"id":"watch_4","name":"四更","word":"缄口","set":{"mute":1},"text":"每桩案子有一人不肯开口，他的话只有夜访才问得到。"},
+{"id":"watch_5","name":"五更","word":"将明","set":{"long_turn":4},"text":"自第 4 回合起，心劫便每回合向敌方一侧偏移 1。"}
+]}

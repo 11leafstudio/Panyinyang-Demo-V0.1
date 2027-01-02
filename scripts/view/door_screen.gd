@@ -5,6 +5,7 @@ extends Screen
 const WHAT := {
 	"duel": ["对决", "胜出后，三选一获得新牌"],
 	"desk": ["勘案", "每得一条真证，首领的定印减少 {truth_seals} 枚"],
+	"visit": ["夜访", "登门问一名嫌疑人，每问一句，心劫加剧 {ask_heart}"],
 	"vault": ["经脉秘库", "无需交手，直接获得一件证物"],
 	"pawnshop": ["当铺", "以心劫换取新牌，或舍弃一张旧牌"],
 	"pavilion": ["香炉亭", "平复心劫，或恢复 1 点神识"]}
@@ -57,11 +58,12 @@ func _due() -> String:
 ## 门上贴的那张票：案子的名字，和今天到期的证物
 func _slip() -> void:
 	var due := _due()
+	var title: String = run.file.doc.case.name + Words.night(run)
 	if due == "":
-		Pal.rim(Pal.label(stage, run.file.doc.case.name, Vector2(0, 40), 34, Pal.HEAD, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER))
+		Pal.rim(Pal.label(stage, title, Vector2(0, 40), 34, Pal.HEAD, Pal.FROST, 1920, HORIZONTAL_ALIGNMENT_CENTER))
 		return
 	Pal.paper(stage, Rect2(630, 30, 660, 118), 9.0)
-	Pal.label(stage, run.file.doc.case.name, Vector2(630, 44), 26, Pal.HEAD, Pal.PAPER_INK, 560, HORIZONTAL_ALIGNMENT_CENTER)
+	Pal.label(stage, title, Vector2(630, 44), 26, Pal.HEAD, Pal.PAPER_INK, 560, HORIZONTAL_ALIGNMENT_CENTER)
 	Pal.label(stage, "此行之后，%s被赎走。" % due, Vector2(630, 90), 24, Pal.SERIF, Pal.PAPER_INK, 560, HORIZONTAL_ALIGNMENT_CENTER)
 	Pal.ink(stage, "seal_redeemed", Rect2(1186, 44, 88, 88), Color(Pal.SEAL, 0.85))
 

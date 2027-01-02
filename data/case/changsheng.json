@@ -15,12 +15,12 @@
   "items":[
    {"id":"c_chest","name":"木箱","card_id":"ev_chest","pol":1,"note":"当天唯一收下的当品。账房死前，最后碰的就是它。","spot":"箱口"},
    {"id":"c_keys","name":"三把钥匙","card_id":"ev_keys","pol":-1,"note":"三把都在原处，像是没有人动过。有人要你这么想。","spot":"木牌上"},
-   {"id":"c_gourd","name":"封口酒葫芦","art":"relic_gourd","pol":0,"note":"封口的符纸还是旧年贴的，许久没有人动过。"}]},
+   {"id":"c_gourd","name":"封口酒葫芦","art":"relic_gourd","pol":0,"note":"封口的符纸还是旧年贴的，许久没有人动过。","spot":"符纸上"}]},
  {"id":"counter","name":"柜台",
   "items":[
    {"id":"c_ticket","name":"当票","card_id":"ev_ticket","pol":1,"note":"木箱凭它进的库房。写着「活当一件」，没有署名。","spot":"票角"},
    {"id":"c_ledger","name":"缺页账本","card_id":"ev_ledger","pol":-1,"note":"当天那一页被人撕走了。有人不想让你看见。","spot":"书脊上"},
-   {"id":"c_inkstone","name":"旧砚台","art":"relic_inkstone","pol":0,"note":"砚里的朱砂早已干裂。账房记账，用的是墨。"}]}
+   {"id":"c_inkstone","name":"旧砚台","art":"relic_inkstone","pol":0,"note":"砚里的朱砂早已干裂。账房记账，用的是墨。","spot":"砚盒上"}]}
 ],
 "parts": [
  {"id":"cs_pawnbroker","who_id":"pawnbroker",
