@@ -278,6 +278,24 @@ func test_quirks() -> void:
 	expect_eq(d.carry, -1, "滑音")
 
 
+## 借面：下回合施压等于这回合打出的最重一张牌，加重过的照加重之后算；一张没出，也压 1。预告和实际一致
+func test_mimic_pushes_with_your_heaviest_card() -> void:
+	var d = _duel(["stele", "jadewall", "ev_fan", "redline"], {"quirk": "mimic", "pol": -1, "limit": 30, "push": [2]})
+	d.hand = ["stele", "jadewall", "ev_fan", "redline"]
+	expect_eq(d.push, -2, "头一回合照常")
+	_put(d, ["jadewall", "ev_fan"])
+	var told: int = d.forecast().push
+	var heavy: int = int(d.cards["jadewall"].weight) + 2
+	d.settle()
+	expect_eq([d.push, told], [-heavy, -heavy], "折扇加重过的玉屏")
+	d.settle()
+	expect_eq(d.push, -1, "一张没出")
+	d.hand = ["ev_keys"]
+	_put(d, ["ev_keys"])
+	d.settle()
+	expect_eq(d.push, -2, "钥匙在场，照它原来的施压")
+
+
 # ---------- 当铺案的证物牌 ----------
 
 ## 木箱：没出的牌留到下回合，另外照常抽满 5 张
@@ -411,6 +429,57 @@ func test_clock_runs_two_turns() -> void:
 
 
 ## 给建议时不去动留在槽里的牌；乱码也只封空着的槽
+## 半张戏单：上回合成的卦，这回合再生效一次；上回合没有成卦，就只是一张重 1 的阴牌
+func test_bill_plays_the_last_gua_again() -> void:
+	# 上回合 → 这回合打什么，多得什么
+	var d = _duel(["redline", "silvernet", "silvernet", "ev_bill", "burnseal"], {"pol": -1, "push": [0], "limit": 4}, 0, 3, [])
+	_put(d, ["redline", "silvernet", "silvernet"])
+	d.settle()
+	expect_eq(d.last_gua, "gua_zhen")
+	d.hand = ["ev_bill", "burnseal", "fanslash"]
+	d.carry = 2
+	_put(d, ["burnseal", "ev_bill"])
+	expect_eq([d.encore(), d.preview().gua, d.preview().result], ["gua_zhen", "", "overturn"])
+	expect_eq(d.forecast().broken, 5, "倾覆 3，震再加 2")
+	d.take_back(1)
+	expect_eq([d.encore(), d.forecast().broken], ["", 3], "收回戏单，震也跟着没了")
+	_put_at(d, "ev_bill", 2)
+	d.settle()
+	expect_eq(d.last_gua, "", "这回合没有成卦")
+	d.hand = ["ev_bill"]
+	_put(d, ["ev_bill"])
+	expect_eq([d.encore(), d.preview().tilt - d.carry - d.push], ["", -1])
+	# 乾卦再来一次，仍往阳侧压；有卦签照样加倍，与这回合自己的卦一并生效
+	d = _duel(["redline", "redline", "redline"], {"push": [0], "limit": 30}, 0, 3, ["gua_qian"])
+	_put(d, ["redline", "redline", "redline"])
+	d.settle()
+	d.hand = ["silvernet", "silvernet", "ev_bill"]
+	d.carry = 0
+	_put(d, ["silvernet", "silvernet", "ev_bill"])
+	expect_eq([d.preview().gua, d.preview().tilt], ["gua_kun", -3 - 2 + 4])
+
+
+## 一叠画像：手里剩几张牌就有多重，再打出一张，它便轻一点
+func test_faces_weigh_the_cards_left() -> void:
+	var d = _duel(["ev_faces", "redline", "redline", "silvernet", "silvernet"], {"push": [0]})
+	expect_eq([d.hand.size(), d.weight("ev_faces", true)], [5, 4], "还在手里时，写的是打出去会有多重")
+	_put(d, ["ev_faces"])
+	expect_eq([d.weight("ev_faces"), d.preview().tilt], [4, -4])
+	_put_at(d, "silvernet", 1)
+	expect_eq([d.weight("ev_faces"), d.preview().tilt], [3, -4])
+	_put_at(d, "redline", 2)
+	expect_eq([d.weight("ev_faces"), d.forecast().tilt], [2, -2])
+	d.take_back(2)
+	d.take_back(1)
+	expect_eq(d.weight("ev_faces"), 4, "收回来就恢复")
+	d.hand = []
+	expect_eq(d.preview().tilt, 0, "手里空了，它便毫无分量")
+
+
+func _put_at(d, id: String, slot: int) -> void:
+	expect_true(d.place(d.hand.find(id), slot), "放不上 " + id)
+
+
 func test_kept_cards_hold_their_slot() -> void:
 	for s in range(1, 13):
 		var d = Duel.new(Log.new(), Rng.new(s), Tables.tuning(), Tables.table("res://data/cards/cards.json"), {"id": "t", "pol": -1, "seals": 9, "limit": 9, "push": [1], "quirk": "jam"}, ["ev_stone", "redline", "silvernet", "redline", "silvernet"], 0, 3)

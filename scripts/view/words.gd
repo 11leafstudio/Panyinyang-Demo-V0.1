@@ -42,12 +42,18 @@ static func gua(g: Dictionary, n: int, key := "text") -> String:
 	return g[key].replace("{n}", str(n))
 
 
+## 一列名字：只有一个写全名，几个人就写短名
+static func names(run, who: Array) -> String:
+	return "、".join(who.map(func(id): return run.people[id].name if who.size() == 1 else run.people[id].short))
+
+
 ## 后案开头说的那句：前案判得怎样。漏掉的是谁不说，只说他必在此案
 static func past(run) -> String:
 	if run.past == null: return ""
+	var loose: int = run.file.loose.size()
 	var jailed: String = "、".join(run.file.caught.map(func(id): return run.people[id].short))
-	if jailed == "": return "前案真凶俱未归案，必涉此案"
-	return "前案：%s入狱，%s" % [jailed, "另一人必涉此案" if not run.file.loose.is_empty() else "此案另有其人"]
+	if jailed == "": return "前案真凶俱未归案，必涉此案" if run.past.pardoned().is_empty() else "前案有人漏网，必涉此案"
+	return "前案：%s入狱，%s" % [jailed, "此案另有其人" if loose == 0 else ("另一人必涉此案" if loose == 1 else "漏网的人必涉此案")]
 
 
 ## 到手几条真证。听雨亭案一局只查得到其中两条，不写总数，免得以为漏了什么

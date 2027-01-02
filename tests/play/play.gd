@@ -2,7 +2,7 @@ extends SceneTree
 ## 从封面一路点到结局，走的是真界面：先打序章，再把一卷两案玩到底。
 ##   godot --headless --path . -s tests/play/play.gd -- yang        一路阳门
 ##   godot --path . -s tests/play/play.gd -- yin shots=/tmp/shots   顺便截图（要有画面）
-## 参数：yang / yin / mix，seed=数字，step=从第几道门开始，dumb（乱打），shots=目录，
+## 参数：yang / yin / mix / both（两处现场都查，旁的门走阳门），seed=数字，step=从第几道门开始，dumb（乱打），shots=目录，
 ##       skip（序章开头就跳过），prologue（只打序章），miss（前案故意漏掉一名），wrong（前案写错名字），
 ##       case=tingyu（开卷时挑哪一桩旧案，不写就挑头一桩）
 const Bot := preload("res://tests/bot.gd")
@@ -12,6 +12,7 @@ const Tables := preload("res://scripts/tables.gd")
 
 var main
 var door := 1
+var both := false
 var level := 2
 var shots := ""
 var q := Rng.new(5)
@@ -25,6 +26,7 @@ var pasts := 0                       # 翻过几次前卷
 var late := false                    # 见过补全的判录
 var seen: Array = []
 var ended := ""
+var former := ""                     # 前案怎么结的
 var lessons := 0
 var cases := 0                       # 定过几次案，旧卷也算
 var tips := 0
@@ -38,6 +40,7 @@ func _initialize() -> void:
 			"yang": door = 1
 			"yin": door = -1
 			"mix": door = 0
+			"both": both = true
 			"dumb": level = 0
 			"skip": skip = true
 			"prologue": only_prologue = true
@@ -69,7 +72,7 @@ func _end(why := "") -> void:
 	if why == "" and ended != "end_lost" and cases != int(not skip) + 2 * int(not only_prologue): why = "定案只做了 %d 次" % cases
 	if why == "" and cases > 2 and pasts == 0: why = "办后案时没有翻过前卷"
 	if why == "" and front == "miss" and ended in ["end_both", "end_alone"] and not late: why = "漏掉的人在后案归案，前案的判录却没有补全"
-	print("YY_PLAY_RESULT ending=%s screens=%d lessons=%d cases=%d tips=%d late=%s %s" % [ended, seen.size(), lessons, cases, tips, late, "ok" if why == "" else "FAIL " + why])
+	print("YY_PLAY_RESULT ending=%s front=%s screens=%d lessons=%d cases=%d tips=%d late=%s %s" % [ended, former, seen.size(), lessons, cases, tips, late, "ok" if why == "" else "FAIL " + why])
 	quit(0 if why == "" else 1)
 
 
@@ -129,7 +132,7 @@ func _on_screen(s) -> void:
 		s.run.step = first
 		first = 0
 		s.done.emit(null)
-	elif s is DoorScreen: s.choose(door if door != 0 else q.next_int(0, 1) * 2 - 1)
+	elif s is DoorScreen: s.choose(_way(s.run))
 	elif s is DeskScreen: await _desk(s)
 	elif s is PickScreen:
 		if s.kind == "verdict": await _sentence(s)
@@ -146,8 +149,15 @@ func _on_screen(s) -> void:
 			s.done.emit("")
 			return
 		ended = s.run.over
+		if s.run.past: former = s.run.past.over
 		if s.run.file.closed() != main.open.is_empty(): return _end("结案与否，和存下来的对不上")
 		s.done.emit("title")
+
+
+## 走哪一扇门。查过的现场，门后已经换成别的去处，所以门后还是勘案的，就是没查过的
+func _way(run) -> int:
+	if both: return -1 if run.doors()[-1].kind == "desk" and run.doors()[1].kind != "desk" else 1
+	return door if door != 0 else q.next_int(0, 1) * 2 - 1
 
 
 # ---------- 探案 ----------
@@ -159,7 +169,9 @@ func _sentence(s: PickScreen) -> void:
 		await _wait(func(): return main.screen != s or not (is_instance_valid(s.views[0]) and s.views[0].locked))
 		await _shot("favor", 1.2)
 		await _untaught()
-	if main.screen == s and not s.views.is_empty(): s.pick(s.views[q.next_int(0, s.views.size() - 1)])
+	while main.screen == s and s.owed > 0:       # 四个人具结放还时，可以收两份
+		s.pick(s.views[q.next_int(0, s.views.size() - 1)])
+		await create_timer(0.5).timeout
 
 
 ## 先故意连错一个人，再重连。旧卷里连错要被拦下，没连完不许盖印。
@@ -269,25 +281,28 @@ func _verdict(s: VerdictScreen) -> void:
 	else:
 		var who: Array = RunBot.deduce(s.file)
 		if s.run.past and not await _past(s): return
-		if s.run.has_next() and front == "miss": who[1] = ""
-		if s.run.has_next() and front == "wrong": who = [_scapegoat(s.file, 1), ""]
+		if s.run.has_next() and front == "miss": who[1] = []
+		if s.run.has_next() and front == "wrong": who = _scapegoat(s.file)
 		for pol in [1, -1]:
 			s._brush(pol)
 			for x in s.file.doc.cast_ids:
 				if s.file.backed(pol, x): continue
 				s.choose(x)
-				if s.pick[pol] != "": return _end("没有真证经过的人，名字也写得上")
+				if not s.pick[pol].is_empty(): return _end("没有真证经过的人，名字也写得上")
 			await _shot("verdict_short", 0.4)
-			if who[0 if pol > 0 else 1] != "": s.choose(who[0 if pol > 0 else 1])
+			for x in who[0 if pol > 0 else 1]: s.choose(x)
 	await _shot("verdict_enough", 0.4)
 	s.seal()
 	cases += 1
 	await _shot("stamp", 0.7)
 
 
-## 写得上去、却不是真凶的人
-func _scapegoat(file, pol: int) -> String:
-	return file.heard().filter(func(x): return x != file.culprit(pol) and file.backed(pol, x))[0]
+## 写得上去、却不是真凶的人，只写一栏。四人同谋时，红线牵着的全是真凶，只能往阴凶那一栏里写错
+func _scapegoat(file) -> Array:
+	for pol in [1, -1]:
+		var who: Array = file.heard().filter(func(x): return not file.culprits(pol).has(x) and file.backed(pol, x))
+		if not who.is_empty(): return [[who[0]], []] if pol > 0 else [[], [who[0]]]
+	return [[], []]
 
 
 func _wait(ready: Callable) -> bool:

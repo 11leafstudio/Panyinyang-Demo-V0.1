@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## 判录：每桩案子 36 种真相，判中两名、一名、一名不中，写出来的都要成篇，而且不许泄底。
+## 判录：每桩案子 36 种真相（长桥案另有 54 种四人同谋），判中两名、一名、一名不中，写出来的都要成篇，而且不许泄底。
 const Tables := preload("res://scripts/tables.gd")
 const Record := preload("res://scripts/record.gd")
 
@@ -8,11 +8,12 @@ const Record := preload("res://scripts/record.gd")
 func _files(path: String) -> Array:
 	var got := {}
 	var s := 0
-	while got.size() < 36:
+	while got.size() < (36 if path != Tables.CROWD else 90):
 		s += 1
 		var f = Tables.new_run(1, [], path, s).file
 		f.known = f.truth_list(false).map(func(a): return a.id)
-		if not got.has(f.truth.yang_id + f.truth.yin_id): got[f.truth.yang_id + f.truth.yin_id] = f
+		var key: String = str(f.culprits(1)) + f.truth.yin_id
+		if not got.has(key): got[key] = f
 	return got.values()
 
 
@@ -20,7 +21,7 @@ func test_every_record_reads_whole() -> void:
 	for path in Tables.CASES:
 		var specials := 0
 		for f in _files(path):
-			f.accuse(f.truth.yang_id, f.truth.yin_id)
+			f.accuse(f.culprits(1), f.culprits(-1))
 			var parts: Array = Record.compose(f)
 			var one_piece: bool = not Record.special(f).is_empty()
 			specials += int(one_piece)
@@ -39,14 +40,38 @@ func test_a_missed_name_stays_hidden() -> void:
 	for path in Tables.CASES:
 		for f in _files(path):
 			for miss in [1, -1]:
-				if f.truth.yang_id == f.truth.yin_id: continue
-				f.accuse("" if miss == 1 else f.truth.yang_id, "" if miss == -1 else f.truth.yin_id)
+				if f.culprits(1) == f.culprits(-1): continue
+				f.accuse("" if miss == 1 else f.culprits(1), "" if miss == -1 else f.culprits(-1))
 				var parts: Array = Record.compose(f)
 				expect_eq(parts.filter(func(p): return p.hidden).size(), 1, "漏一名，盖一段")
-				var who: String = f.people[f.culprit(miss)].short
-				if who == "判官" and path == Tables.CASE: continue        # 死者就是他，案由里少不了这两个字
-				for p in parts:
-					if not p.hidden: expect_true(not p.text.contains(who), "%s 里漏出了%s" % [p.head, who])
+				for id in f.culprits(miss):
+					var who: String = f.people[id].short
+					if who == "判官" and path == Tables.CASE: continue        # 死者就是他，案由里少不了这两个字
+					if f.culprits(-miss).has(id): continue                    # 他也在判中的那一栏里
+					for p in parts:
+						if not p.hidden: expect_true(not _bare(p.text).contains(who), "%s 里漏出了%s" % [p.head, who])
+
+
+## 长桥案的余墨写着后案的名字，那不是说谁
+func _bare(text: String) -> String:
+	return text.replace("《判官失魂》", "")
+
+
+## 四个人只写出几个：查实的几刀写出来，余下的不说是谁；后来抓到一个，四刀补全
+func test_half_a_crowd_writes_half_the_cuts() -> void:
+	for f in _files(Tables.CROWD).filter(func(x): return x.crowd()):
+		var four: Array = f.truth.crowd_ids
+		for n in [1, 2, 3]:
+			f.accuse(four.slice(0, n), "")
+			var parts: Array = Record.compose(f)
+			expect_eq(parts.map(func(p): return [p.head, p.hidden]), [["案由", false], ["缘起", true], ["始末", false], ["破绽", false], ["判词", false], ["余墨", false]])
+			for id in four.slice(n):
+				var who: String = f.people[id].short
+				for p in parts: if not p.hidden: expect_true(not _bare(p.text).contains(who), "%s 里漏出了%s" % [p.head, who])
+			f.later = [four[3]]
+			parts = Record.compose(f)
+			expect_true(parts[2].late and parts[2].text.contains("第四刀") and parts[4].text.contains("供出了同谋"), str(parts[2]))
+			f.later = []
 
 
 ## 前案漏掉的人后来落网：墨渍褪开，缺的那一段补出来

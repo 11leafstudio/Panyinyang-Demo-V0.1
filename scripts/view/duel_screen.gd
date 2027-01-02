@@ -360,8 +360,8 @@ func _update() -> void:
 	if v.push != 0: chips.append({"p": signi(v.push), "w": absi(v.push), "tag": "敌"})
 	for c in v.chips:
 		if c != null and c.p != 0: chips.append({"p": c.p, "w": c.w, "tag": ""})
-	var lean: int = d.power(v.gua, "lean")
-	if lean > 0: chips.append({"p": v.chips[0].p, "w": lean, "tag": d.trigrams[v.gua].name})
+	for g in [v.gua, d.encore()]:
+		if d.press(g) != 0: chips.append({"p": signi(d.press(g)), "w": absi(d.press(g)), "tag": d.trigrams[g].name})
 	beam.fill(chips)
 	mark.show_duel(d)
 	dial.show_gua(v.gua)
@@ -389,11 +389,11 @@ func _update() -> void:
 	if coach: coach.refresh()
 
 
-## 牌面上的数照眼下的写：有的越打越重，有的跟着敌方的施压走
+## 牌面上的数照眼下的写：有的越打越重，有的跟着敌方的施压、心劫或手牌走
 func _weigh() -> void:
 	for c in cards + slot_cards:
 		if c == null or d.cards[c.id].effect == "echo": continue
-		c.num.text = str(d.weight(c.id))
+		c.num.text = str(d.weight(c.id, c in cards))
 
 
 ## 槽里那张牌眼下是哪种用法，写在槽底下。铜钱卦：挑中第几回合，那时敌方原本压多少；留槽的牌：照现在落定，还留不留
@@ -404,6 +404,7 @@ func _use(i: int, result: String) -> String:
 		"void": return "%s　施压 %d" % [["下一回合", "第二回合", "第三回合"][x.turn], int(d.foe.push[(d.turn + x.turn) % d.foe.push.size()])]
 		"stand": return "留在槽中" if result == "carry" else "落定后离槽"
 		"clock": return "再留一回合" if x.kept == 0 else "下回合不施压"
+		"encore": return "上回合未成卦" if d.last_gua == "" else "再得一次「%s」" % d.trigrams[d.last_gua].name
 	return ""
 
 
@@ -572,7 +573,8 @@ func _play() -> void:
 			"settle":
 				last = p.result
 				side = signi(p.tilt)
-				if p.gua != "": _show_gua(d.trigrams[p.gua].name)
+				var guas: Array = [p.again, p.gua].filter(func(g): return g != "")
+				for i in guas.size(): _show_gua(d.trigrams[guas[i]].name, (i * 2 + 1 - guas.size()) * 120.0)
 				if p.result in ["overturn", "struck"]:
 					await beam.slam(side)
 					shake(10)
@@ -657,10 +659,10 @@ func _show_break(p: Dictionary, side: int) -> void:
 	await wait(0.75)
 
 
-## 成卦那一下：卦名从卦槽里浮起来，不等它散就接着结算
-func _show_gua(word: String) -> void:
+## 成卦那一下：卦名从卦槽里浮起来，不等它散就接着结算。半张戏单唤回来的那一卦，并排在左边
+func _show_gua(word: String, off: float) -> void:
 	mark.pop()
-	var l := Pal.label(stage, word, Vector2(760, 600), 190, Pal.DISPLAY, Color(1.5, 1.5, 1.5), 400, HORIZONTAL_ALIGNMENT_CENTER)
+	var l := Pal.label(stage, word, Vector2(760 + off, 600), 190, Pal.DISPLAY, Color(1.5, 1.5, 1.5), 400, HORIZONTAL_ALIGNMENT_CENTER)
 	l.z_index = 30
 	l.pivot_offset = Vector2(200, 130)
 	Pal.rim(l, 30)

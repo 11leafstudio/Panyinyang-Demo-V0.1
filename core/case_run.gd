@@ -228,9 +228,9 @@ func submit(scene: String, links: Array) -> Array:
 
 
 ## 定案。前案判过，这一局接着办后案；后案判过，这一局就完了。前案漏掉的人在后案落网，前案随之补全
-func accuse(yang: String, yin: String) -> String:
+func accuse(yang, yin) -> String:
 	file.accuse(yang, yin)
-	log.push("verdict", {"yang": yang, "yin": yin, "ending": file.over})
+	log.push("verdict", {"yang": file.written(1), "yin": file.written(-1), "ending": file.over})
 	if past: past.later = past.escaped().filter(func(who): return file.jailed().has(who))
 	if not has_next(): over = file.over
 	return file.over
@@ -250,12 +250,18 @@ func sentence() -> Array:
 	return out
 
 
-## 牵涉前案、又没被写下名字的人，各有一份人情，择一收下。漏掉的真凶也在其中，不会因此露出来
+## 牵涉前案、又没被写下名字的人，各有一份人情。漏掉的真凶也在其中，不会因此露出来。四人同谋判中时，换成具结放还的人来送
 func favors() -> Array:
-	var from: Array = file.heard().filter(func(who): return not file.picks.has(who))
-	var out: Array = rng.shuffled(from).slice(0, 3).map(func(who): return people[who].card_id)
+	var written: Array = file.written(1) + file.written(-1)
+	var from: Array = file.pardoned() if file.over == "end_crowd" else file.heard().filter(func(who): return not written.has(who))
+	var out: Array = rng.shuffled(from).slice(0, 2 + gifts()).map(func(who): return people[who].card_id)
 	log.push("offers", {"cards": out})
 	return out
+
+
+## 人情收几份：四人具结放还，收两份，抵得过少抓的人
+func gifts() -> int:
+	return 2 if file.over == "end_crowd" else 1
 
 
 func accept(id: String) -> void:

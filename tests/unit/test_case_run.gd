@@ -38,12 +38,15 @@ func test_truth_stays_with_the_case() -> void:
 	for path in Tables.CASES:
 		expect_eq(Tables.new_run(1, [], path, 42).file.truth, Tables.new_run(2, [], path, 42).file.truth, "同一桩案子，换一局也是同一个真相")
 		var pairs := {}
+		var fours := {}
 		var doc := Tables.doc(path)
 		var marks := Tables.rows(Tables.doc("res://data/case/people.json").marks)
-		for s in range(1, 401):
+		for s in range(1, 401 if path != Tables.CROWD else 1001):
 			var t: Dictionary = Truth.draw(s, doc, marks)
-			pairs[t.yang_id + t.yin_id] = true
+			if t.has("crowd_ids"): fours[str(t.crowd_ids) + t.yin_id] = true
+			else: pairs[t.yang_id + t.yin_id] = true
 		expect_eq(pairs.size(), 36, "六个人两两搭配，都抽得到")
+		expect_eq(fours.size(), 54 if path == Tables.CROWD else 0, "四人同谋只在长桥案，九种四个人配六个布局的人")
 
 
 ## 每一种真相、每一种留痕的摆法：查两处能只凭交汇认准，查一处加上口供也能认准。
@@ -86,6 +89,48 @@ func test_split_questions_can_be_worked_out() -> void:
 	expect_eq(n, 900, "摆法的总数")
 
 
+## 长桥案：动手的或是一人，或是四人。查过两处，红线有没有交点一看便知，90 种真相各有唯一的答案。
+## 只查一处时，一条红线上的两个人若只有一人说谎，也认得准；两人都说谎，就分不清是一人还是四人
+func test_four_hands_can_be_worked_out() -> void:
+	var f = Tables.new_run(1, [], Tables.CROWD).file
+	var n := 0
+	var sure := [0, 0]
+	for truth in _every_truth(f):
+		n += 1
+		f.truth = truth
+		_lay_out(f)
+		f.known = _all(f)
+		var want: Array = [f.culprits(1), f.culprits(-1)]
+		if RunBot.suspects(f) != [want]: return expect_true(false, "%s 推出了 %s" % [want, RunBot.suspects(f)])
+		for i in [0, 2]:
+			f.known = _all(f).slice(i, i + 2)
+			var all: Array = RunBot.suspects(f)
+			var pair: Array = f.truth_list(true)[0].to_ids
+			if not all.has(want): return expect_true(false, "只查一处，把真相排除掉了")
+			expect_eq(all.size() == 1, pair.filter(f.lies).size() == 1, "%s 只查第 %d 处，还剩 %s" % [want, i / 2 + 1, all])
+			sure[int(all.size() == 1)] += 1
+	expect_eq(n, 1044 + 1008, "摆法的总数")
+	expect_true(sure[1] > sure[0] / 4, "只查一处也常有把握：%s" % [sure])
+
+
+## 一桩案子的每一种真相、每一种摆法
+func _every_truth(f) -> Array:
+	var out: Array = []
+	var scenes: Array = f.doc.scenes.map(func(s): return s.id)
+	for y in f.doc.cast_ids:
+		for x in f.doc.cast_ids:
+			for d in Truth.deals(x, y, 2, f.marks): out.append({"yang_id": x, "yin_id": y, "marks": {scenes[0]: [d[0][0], d[1][0]], scenes[1]: [d[0][1], d[1][1]]}})
+		for d in Truth.crowds(y, f.marks):
+			var four: Array = f.doc.cast_ids.filter(func(w): return d[0].any(func(m): return w in [f.marks[m].left_id, f.marks[m].right_id]))
+			out.append({"yang_id": "", "crowd_ids": four, "yin_id": y, "marks": {scenes[0]: [d[0][0], d[1][0]], scenes[1]: [d[0][1], d[1][1]]}})
+	return out
+
+
+## 真相换过之后，照它重新摆一遍现场
+func _lay_out(f) -> void:
+	for s in f.doc.scenes: f._desks[s.id] = f._desk(s, s.items)
+
+
 ## 从哪扇门进去，就只有哪种颜色的一问；另一种颜色的证物还在桌上，只是看不出痕迹
 func test_each_door_opens_on_one_question() -> void:
 	for s in range(1, 41):
@@ -105,7 +150,7 @@ func test_each_door_opens_on_one_question() -> void:
 					r.submit(scene, _links(r, scene))
 					expect_true(not r.can_retry(scene), "另一种颜色查不到，不算没解开")
 				expect_eq(r.file.truths.size(), 2)
-				var want: Array = [t.yang_id if 1 in [first, second] else "", t.yin_id if -1 in [first, second] else ""]
+				var want: Array = [[t.yang_id] if 1 in [first, second] else [], [t.yin_id] if -1 in [first, second] else []]
 				expect_eq(RunBot.deduce(r.file), want, "种子 %d，%d 然后 %d" % [s, first, second])
 
 
@@ -122,7 +167,7 @@ func test_only_the_guilty_lie() -> void:
 		for s in range(1, 21):
 			var f = Tables.new_run(s, [], path).file
 			for who in f.doc.cast_ids:
-				expect_eq(f.say(who), f.part(who).lie if who in [f.truth.yang_id, f.truth.yin_id] else f.part(who).truth, who)
+				expect_eq(f.say(who), f.part(who).lie if who in f.culprits(1) + f.culprits(-1) else f.part(who).truth, who)
 
 
 func test_marks_link_left_to_right() -> void:
@@ -224,7 +269,10 @@ func test_foes_do_not_come_back() -> void:
 		r.step = 1
 		expect_true(r.enter(1).foe in ["swarm", "cauldron"], "都交过手了，就换备着的")
 		r.step = 3
-		expect_true(r.enter(-1).foe in ["umbrella", "talisman"])
+		expect_eq(r.enter(-1).foe, "puppet", "会过霜弦，重关里换成无面戏傀")
+		r.start_duel("puppet")
+		r.step = 3
+		expect_true(r.enter(-1).foe in ["umbrella", "talisman"], "两个都会过了，也换备着的")
 
 
 # ---------- 当期 ----------
@@ -241,7 +289,7 @@ func test_redeemed_items_never_block_the_case() -> void:
 			var scene: String = r.enter(first).scene
 			expect_eq(r.file.desk(scene).answers.size(), 2, "第一处现场，两问都还查得到")
 			r.submit(scene, _links(r, scene))
-			expect_eq(RunBot.deduce(r.file), [r.file.truth.yang_id, r.file.truth.yin_id], "只查一处，听口供也推得出")
+			expect_eq(RunBot.deduce(r.file), [[r.file.truth.yang_id], [r.file.truth.yin_id]], "只查一处，听口供也推得出")
 			r.enter(1)
 			scene = r.enter(-first).scene
 			expect_eq(r.file.gone.size(), 3)
@@ -250,7 +298,7 @@ func test_redeemed_items_never_block_the_case() -> void:
 			r.submit(scene, _links(r, scene))
 			expect_true(not r.can_retry(scene), "赎走的那一问，不算没解开")
 			expect_eq(r.file.truths.size(), 3)
-			expect_eq(RunBot.deduce(r.file), [r.file.truth.yang_id, r.file.truth.yin_id], "种子 %d 先走 %d" % [s, first])
+			expect_eq(RunBot.deduce(r.file), [[r.file.truth.yang_id], [r.file.truth.yin_id]], "种子 %d 先走 %d" % [s, first])
 	expect_eq(orders.size(), 8, "当期的排法，八种都抽得到")
 
 
@@ -314,19 +362,19 @@ func test_names_need_a_line_of_their_colour() -> void:
 
 
 func test_bot_solves_what_it_has_seen() -> void:
-	# 查过任意一处，机器人照桌上的线和口供就推得出两个名字
-	for path in Tables.CASES:
+	# 查过任意一处，机器人照桌上的线和口供就推得出两个名字。长桥案要两处都查，另有一条测试
+	for path in Tables.CASES.filter(func(p): return p != Tables.CROWD):
 		for s in range(1, 41):
 			for i in [0, 2]:
 				var f = Tables.new_run(s, [], path).file
 				f.known = _all(f).slice(i, i + 2)
-				expect_eq(RunBot.deduce(f), [f.truth.yang_id, f.truth.yin_id], "种子 %d 只查第 %d 处" % [s, i / 2 + 1])
+				expect_eq(RunBot.deduce(f), [[f.truth.yang_id], [f.truth.yin_id]], "种子 %d 只查第 %d 处" % [s, i / 2 + 1])
 
 
 func test_old_case_works_as_told() -> void:
 	var r = Tables.new_run(7, [], OLD)
 	expect_true(r.submit("ferry", _links(r, "ferry")).all(func(o): return o.ok))
-	expect_eq(RunBot.deduce(r.file), ["pawnbroker", "pawnbroker"], "两条线加口供，说谎的只有掌柜")
+	expect_eq(RunBot.deduce(r.file), [["pawnbroker"], ["pawnbroker"]], "两条线加口供，说谎的只有掌柜")
 	expect_eq(r.accuse("pawnbroker", "pawnbroker"), "end_alone")
 
 
@@ -335,6 +383,91 @@ func test_doors_never_trigger_form() -> void:
 	r.heart = 5
 	r.enter(1)
 	expect_eq(r.heart, 5)
+
+
+# ---------- 四人同谋 ----------
+
+## 抽到四人同谋的一卷，真证齐全
+func _crowd(from := 1):
+	for s in range(from, from + 200):
+		var r = Tables.new_run(s, [], Tables.CROWD)
+		r.file.known = _all(r.file)
+		if r.file.crowd(): return r
+	return null
+
+
+## 名字写全才算判中；写进一个无辜的人，整栏作废；只写出几个，算漏网
+func test_four_names_must_be_complete() -> void:
+	for s in range(1, 120, 7):
+		var r = _crowd(s)
+		var f = r.file
+		var four: Array = f.truth.crowd_ids
+		var yin: String = f.truth.yin_id
+		var clean: Array = f.doc.cast_ids.filter(func(x): return not four.has(x) and x != yin)
+		expect_eq(f.accuse(four, yin), "end_crowd")
+		expect_eq([f.jailed(), f.escaped()], [[yin], []], "法不责众，只拿布局的人")
+		expect_eq(f.pardoned().size(), 4 - int(four.has(yin)), "其余的具结放还")
+		expect_eq(f.accuse(four.slice(0, 2), yin), "end_one")
+		expect_eq(f.ending().text, f.doc.ends.end_part)
+		expect_eq(f.escaped(), four.slice(2).filter(func(x): return x != yin), "没写出来的，就是漏掉的")
+		expect_eq(f.accuse(four, ""), "end_one")
+		expect_eq([f.jailed(), f.escaped()], [[], [yin]], "布局的人还在外面，哪怕他也动了手")
+		expect_eq(f.accuse(four.slice(0, 1), ""), "end_one", "只写一个也算写中")
+		expect_eq(f.accuse(four.slice(0, 3) + clean.slice(0, 1), ""), "end_wrong" if not clean.is_empty() else "end_one", "混进一个无辜的，整栏作废")
+		expect_eq(f.accuse([], []), "end_open")
+		expect_eq(f.escaped().size(), four.size() + int(not four.has(yin)))
+
+
+## 写全四个名字：布局的人入狱，留一张罪证；人情可以收两份，放还的人也在送的人里
+func test_the_released_four_owe_you() -> void:
+	for s in range(1, 120, 11):
+		var r = _crowd(s)
+		r.accuse(r.file.truth.crowd_ids, r.file.truth.yin_id)
+		expect_eq(r.sentence(), [r.people[r.file.truth.yin_id].card_id])
+		expect_eq(r.gifts(), 2)
+		var gift: Array = r.favors()
+		expect_eq(gift.size(), r.file.pardoned().size())
+		expect_true(gift.all(func(id): return not r.deck.has(id) and r.file.pardoned().any(func(who): return r.people[who].card_id == id)), "送人情的该是具结放还的人：" + str(gift))
+		for id in gift.slice(0, 2): r.accept(id)
+		expect_eq(r.spoils.size(), 3)
+		r.next()
+		expect_eq([r.file.caught, r.file.loose], [[r.past.truth.yin_id], []])
+
+
+## 漏掉的超过两个，后案的两个名字都从他们里面出；不超过两个，个个都在
+func test_many_missing_hands_fill_the_second_case() -> void:
+	var sizes := {}
+	for s in range(1, 200, 3):
+		for keep in [0, 2, 3]:
+			var r = _crowd(s)
+			r.accuse(r.file.truth.crowd_ids.slice(0, keep), r.file.truth.yin_id if s % 2 else "")
+			r.next()
+			var t: Dictionary = r.file.truth
+			sizes[r.file.loose.size()] = true
+			if r.file.loose.size() > 2: expect_true(r.file.loose.has(t.yang_id) and r.file.loose.has(t.yin_id), "两个名字都该是漏掉的人")
+			else: expect_true(r.file.loose.all(func(x): return x in [t.yang_id, t.yin_id]), "漏掉的人没有再出现")
+			expect_true(not r.file.caught.has(t.yang_id) and not r.file.caught.has(t.yin_id))
+			# 后案抓到其中一个，前案就补全了
+			r.file.known = _all(r.file)
+			var was: bool = r.past.solved(1)
+			r.accuse(t.yang_id, t.yin_id)
+			expect_eq(r.past.solved(1), was or r.past.later.any(func(x): return r.past.truth.crowd_ids.has(x)))
+	expect_true(sizes.size() >= 4, "漏掉几个的情形都见过：%s" % [sizes.keys()])
+
+
+## 几个名字的判决写进存档，再打开还认得；早先的存档里，每栏只是一个名字
+func test_old_and_new_saves_both_load() -> void:
+	var r = _crowd()
+	r.accuse(r.file.truth.crowd_ids, "")
+	r.sentence()
+	var book: Dictionary = JSON.parse_string(JSON.stringify(r.book()))
+	var b = Tables.new_run(99, [], Tables.CASE, r.file.case_seed + r.THEN, book)
+	expect_eq([b.past.over, b.past.picks], [r.file.over, r.file.picks])
+	r = _judged(3, func(f): return [f.truth.yang_id, ""])
+	book = JSON.parse_string(JSON.stringify(r.book()))
+	book.picks = [r.file.truth.yang_id, ""]
+	b = Tables.new_run(99, [], Tables.CASE, r.file.case_seed + r.THEN, book)
+	expect_eq([b.past.over, b.past.jailed()], [r.file.over, r.file.jailed()])
 
 
 # ---------- 一卷两案 ----------
@@ -371,7 +504,7 @@ func test_jailed_names_cannot_be_written_again() -> void:
 		r.next()
 		r.file.known = _all(r.file)
 		for who in r.file.caught: expect_true(not r.file.backed(1, who) and not r.file.backed(-1, who), "狱中的人还能写进名栏")
-		expect_eq(RunBot.deduce(r.file), [r.file.truth.yang_id, r.file.truth.yin_id])
+		expect_eq(RunBot.deduce(r.file), [[r.file.truth.yang_id], [r.file.truth.yin_id]])
 
 
 ## 判中谁，得谁的牌；一个都没判中，添一张冤案；两栏空着，什么都没有

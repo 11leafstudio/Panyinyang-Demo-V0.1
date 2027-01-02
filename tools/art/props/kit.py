@@ -283,7 +283,7 @@ def rope(path, r, m, pitch=0.34, strands=3, parent=None, outline=True):
     return d, fr
 
 
-def text(body, font, size, depth, m, loc, rot, parent=None):
+def text(body, font, size, depth, m, loc, rot, parent=None, outline=True):
     c = bpy.data.curves.new("text", "FONT")
     c.body = body
     c.font = bpy.data.fonts.load(font)
@@ -291,7 +291,7 @@ def text(body, font, size, depth, m, loc, rot, parent=None):
     c.extrude = depth
     c.align_x = "CENTER"
     c.align_y = "CENTER"
-    o = put(bpy.data.objects.new("text", c), m, parent)
+    o = put(bpy.data.objects.new("text", c), m, parent, outline)
     o.location = loc
     o.rotation_euler = rot
     return o

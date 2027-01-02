@@ -68,7 +68,7 @@ func build() -> void:
 	await teach("tip_trace")
 	await teach("tip_scene")
 	if run.past: await teach("tip_past")
-	if file.truth_list(true).any(func(a): return not p.answers.has(a)): await teach("tip_cross")
+	if file.truth_list(true).any(func(a): return not p.answers.has(a)): await teach("tip_crowd" if file.doc.get("crowd", false) else "tip_cross")
 
 
 func _seal_button() -> void:
@@ -257,7 +257,8 @@ func _slam() -> void:
 func _verdict(o: Dictionary) -> String:
 	var a: Dictionary = o.answer
 	var head := Words.tone(a.pol, "[k]%s[/k]" % WORD[a.pol]) + "　"
-	if o.ok: return head + "真证：[k]%s[/k]。%s与%s，其中一人%s。" % [run.marks[a.mark_id].name, run.people[a.to_ids[0]].name, run.people[a.to_ids[1]].name, "动的手" if a.pol > 0 else "布的局"]
+	var which := "至少一人" if a.pol > 0 and file.doc.get("crowd", false) else "其中一人"
+	if o.ok: return head + "真证：[k]%s[/k]。%s与%s，%s%s。" % [run.marks[a.mark_id].name, run.people[a.to_ids[0]].name, run.people[a.to_ids[1]].name, which, "动的手" if a.pol > 0 else "布的局"]
 	var why: String = "此物与%s无关" % ("死因" if a.pol > 0 else "作伪") if not o.item else "证物无误，%s" % ("人物有一人不符" if o.who == 1 else "两名人物均不符")
 	return head + "%s，%s。" % [why, "心劫向%s加剧 %d" % [Words.tone(signi(o.move), Pal.side_name(signi(o.move))), absi(o.move)] if o.move != 0 else "心劫已临失控，不再加剧"]
 

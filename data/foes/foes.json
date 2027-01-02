@@ -6,6 +6,7 @@
 {"id":"talisman","name":"符纸数据灵","en":"TALISMAN SPIRIT","pol":-1,"seals":6,"limit":5,"push":[1,2,1],"quirk":"jam","text":"[k]乱码[/k]　每回合封锁 1 个卦槽，不能成卦","art":"talisman","height":560,"lift":30},
 {"id":"cauldron","name":"赤鼎力士","en":"CRIMSON CAULDRON","pol":1,"seals":10,"limit":6,"push":[2,2,1],"quirk":"weight","text":"[k]千斤[/k]　遭到倾覆后，下回合施压 +2","art":"cauldron","height":650,"lift":0},
 {"id":"froststring","name":"霜弦","en":"FROSTSTRING","pol":-1,"seals":10,"limit":6,"push":[2,1,2],"quirk":"slide","text":"[k]滑音[/k]　落定后，余势向[n]阴[/n]偏移 1","art":"froststring","height":640,"lift":0},
+{"id":"puppet","name":"无面戏傀","en":"FACELESS PUPPET","pol":-1,"seals":10,"limit":5,"push":[2,1,2],"quirk":"mimic","text":"[k]借面[/k]　下回合施压，等于你打出的最重一张牌","art":"puppet","height":700,"lift":0},
 {"id":"swarm","name":"墨蛉群","en":"INKMITE SWARM","pol":1,"seals":10,"limit":5,"push":[3,4,3],"quirk":"swarm","text":"[k]群噬[/k]　定印每破 3 枚，施压减少 1","art":"swarm","height":520,"lift":0},
 {"id":"wuchang","name":"无常机傀","en":"WUCHANG","pol":1,"seals":18,"limit":6,"push":[2,2,3],"quirk":"swap","text":"[k]无常[/k]　每次破印后，施压方向反转","art":"wuchang","height":690,"lift":20}
 ]}
